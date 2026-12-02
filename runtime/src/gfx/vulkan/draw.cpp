@@ -64,6 +64,7 @@
 #include "vertex_snapshot_history.h"
 #include "pass_reuse.h"
 #include "hud_coverage.h"
+#include "great_sea_tags.h"
 #include "reproj.h"
 #include "../draw_batch.h"   // (same-state draw runs: batch_draw.h)
 #include "batch_glsl.h"
@@ -1055,6 +1056,45 @@ const std::vector<uint32_t>* coverage_words(const vk::Shader* ps, uint32_t& loca
   location = kept.location;
   return kept.words.empty() ? nullptr : &kept.words;
 }
+// ---------------------------------------------------------------- Great Sea material tags
+// The material of a pixel shader (great_sea::classify, from the translation's metadata, which is rebuilt
+// even for SPIR-V from the disk cache) and its variant that writes the tag (great_sea_tags.h), or null:
+// Other, a depth or HUD program, no colour output 0, or its SPIR-V not ready yet.
+std::unordered_map<uint64_t, std::vector<uint32_t>> tagVariants;  // by pixel shader key; empty: none
+great_sea::Material great_sea_material(const vk::Shader* ps) {
+  if (!ps || !ps->dec) return great_sea::Material::Other;
+  const auto& d = *ps->dec;
+  great_sea::ShaderTraits t;
+  t.textures = d.textureUnitListCount;
+  if (t.textures)
+    t.firstIsArray = d.textureUnitDim[*std::min_element(d.textureUnitList, d.textureUnitList + t.textures)] == Latte::E_DIM::DIM_2D_ARRAY;
+  t.blocks = (int)d.list_remappedUniformEntries_bufferGroups.size();
+  t.registers = (int)d.list_remappedUniformEntries_register.size();
+  const auto m = great_sea::classify(t);
+  return m == great_sea::Material::Other || ps->kind != gfx::ProgramKind::Other || d.depthMask || !(d.pixelColorOutputMask & 1)
+             ? great_sea::Material::Other : m;
+}
+const std::vector<uint32_t>* great_sea_tag_words(const vk::Shader* ps) {
+  if (!ps) return nullptr;
+  if (auto it = tagVariants.find(ps->key); it != tagVariants.end()) return it->second.empty() ? nullptr : &it->second;
+  const auto m = great_sea_material(ps);
+  std::vector<uint32_t> words;
+  if (m != great_sea::Material::Other) {
+    words = ps->spirv();
+    if (words.empty() && ps->binary) {
+      if (!vk::shader_binary_ready(ps->binary)) return nullptr;  // (asked again at its next draw)
+      words = vk::shader_binary_words(ps->binary);
+    }
+    if (words.empty()) return nullptr;
+    if (!great_sea_tags::add_tag_store(words, great_sea::tag_alpha(m))) {
+      static int failures = 0;
+      if (failures++ < 8) LOG("[greatsea] pixel shader %016llx: no tagged variant", (unsigned long long)ps->key);
+      words.clear();
+    }
+  }
+  auto& kept = tagVariants[ps->key] = std::move(words);
+  return kept.empty() ? nullptr : &kept;
+}
 // the coverage attachment's blend from the picture's: what the draw leaves of the picture behind
 VkPipelineColorBlendAttachmentState coverage_blend(const VkPipelineColorBlendAttachmentState& c0) {
   VkPipelineColorBlendAttachmentState c{};
@@ -1083,6 +1123,9 @@ struct PipelineVariant {
   uint32_t clearMask = 0;
   // 60 fps (generated), hud_coverage.h: the colour slot the pixel shader's HUD coverage variant writes
   uint32_t covSlot = 0;
+  // Great Sea (great_sea_tags.h): the pixel shader's variant that writes its material tag into colour 0's
+  // alpha (great_sea::Material, 0: none); asked for in the background lane only (never a recipe)
+  uint32_t tag = 0;
   // compiled only in the background lane (begin_pipeline_background), never on the render thread and
   // never waited for; never recorded as a recipe (pipeline database, template), never filed by the
   // setup's sweeps, not taken from or counted as warm-up. A miss the lane has no room for (or with
@@ -1118,7 +1161,9 @@ Pipeline &pipeline(const uint32_t *r, vk::Shader *vs, vk::Shader *ps,
   const uint32_t clearMask = variant.clearMask;
   // (the setup's preparation: never a coverage variant)
   const uint32_t covSlot = g_recipeSink ? 0 : variant.covSlot;
-  const PipelineKey key = pipeline_key(r, vs, ps, fs, topology, colors, depth, clearMask, covSlot);
+  PipelineKey key = pipeline_key(r, vs, ps, fs, topology, colors, depth, clearMask, covSlot);
+  const uint32_t tag = g_recipeSink ? 0 : variant.tag;
+  if (tag) key.ps ^= 0x9E3779B97F4A7C15ull * tag;  // the tagged variant: a pipeline of its own
   // the setup's model sweep: every pipeline a swept archive's models use is filed under that archive (once each)
   if (!covSlot && !variant.background && pipeline_groups::sweeping() && !pipeline_groups::sweeping_new_only()) {
     static std::unordered_set<uint64_t> noted;
@@ -1245,6 +1290,11 @@ Pipeline &pipeline(const uint32_t *r, vk::Shader *vs, vk::Shader *ps,
     uint32_t location = 0;
     const auto* words = coverage_words(ps, location);
     if (!words || location != covSlot) exception_report::raise("HUD coverage variant missing");
+    recipeSpirv[1] = *words;
+  }
+  if (tag) {  // Great Sea: the tagged variant (the draw checked it can be made)
+    const auto* words = great_sea_tag_words(ps);
+    if (!words) exception_report::raise("Great Sea tagged variant missing");
     recipeSpirv[1] = *words;
   }
   for (int st = 0; st < 2; st++) {
@@ -1490,6 +1540,7 @@ Pipeline &pipeline(const uint32_t *r, vk::Shader *vs, vk::Shader *ps,
             : b.colorBlendOp;
   }
   if (covSlot && covSlot < ncolor) cb[covSlot] = coverage_blend(cb[0]);  // (60 fps (generated): hud_coverage.h)
+  if (tag && ncolor) cb[0].colorWriteMask |= VK_COLOR_COMPONENT_A_BIT;  // (Great Sea: the tag is the alpha)
   VkPipelineColorBlendStateCreateInfo bs{
       VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
   bs.attachmentCount = ncolor;
@@ -3038,7 +3089,7 @@ uint32_t take_pass_subset(const uint32_t* r, const vk::Shader* vs, const vk::Sha
 // pipeline still compiling, while it is not ready; one finished in the background is taken here.
 Pipeline* masked_variant(Pipeline& own, const uint32_t* r, vk::Shader* vs, vk::Shader* ps, LatteFetchShader* fs,
                          VkPrimitiveTopology topology, const std::array<Surface*, 8>& colors, Surface* depth,
-                         uint32_t absent) {
+                         uint32_t absent, uint32_t tag) {
   const uint32_t clear = pass_reuse::clear_mask(absent);
   std::array<VkFormat, 8> formats{};
   for (int i = 0; i < 8; i++)
@@ -3048,7 +3099,7 @@ Pipeline* masked_variant(Pipeline& own, const uint32_t* r, vk::Shader* vs, vk::S
   Pipeline* v = same ? link.pipeline : nullptr;
   if (!v) {
     if (same && link.declinedFrame == R.frame) return nullptr;  // no room this frame: asked again next frame
-    Pipeline& got = pipeline(r, vs, ps, fs, topology, colors, depth, PipelineVariant{.clearMask = clear, .background = true});
+    Pipeline& got = pipeline(r, vs, ps, fs, topology, colors, depth, PipelineVariant{.clearMask = clear, .tag = tag, .background = true});
     if (&got == &declined_pipeline_storage()) {
       link = {clear, formats, nullptr, R.frame};
       return nullptr;
@@ -4811,14 +4862,23 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
   const bool partialPipeline = partialSameTargets && topology == continued.topology &&
                                !(partialChanged & gx2::kSgPartialPipelineMask);
   Pipeline* pp = nullptr;
+  // Great Sea: an unblended draw into the scene target writes its material tag (great_sea_tags.h) once its
+  // tagged pipeline is ready (made in the background lane, never waited for: until then the draw is untagged)
+  const uint32_t gsTag = !covSlot && !replay && !backdropReplay && !aoPrivateReplay && great_sea::tags_active() && colors[0] &&
+      colors[0]->addr == great_sea::scene_target() && !((r[REGADDR::CB_COLOR_CONTROL] >> 8) & 1) && great_sea_tag_words(ps)
+      ? uint32_t(great_sea_material(ps)) : 0;
+  auto background_ready = [&](PipelineVariant v) -> Pipeline* {
+    Pipeline& got = pipeline(r, vs, ps, fs, topology, colors, depth, v);
+    if (&got != &declined_pipeline_storage() && !got.pipeline && got.pendingCompile && !got.compileError)
+      resolve_pending_pipeline(got, false);
+    return &got == &declined_pipeline_storage() || !got.pipeline || got.pendingCompile ? nullptr : &got;
+  };
+  uint32_t ownTag = 0;  // the tag the chosen pipeline writes (its pass-subset variant keeps it)
   if (batch) [[unlikely]] {
     // the variant's pipeline: made in the background lane only (never on the render thread, never a recipe); until it
     // is ready nothing is drawn here and gx2 draws the run's pieces one by one
-    Pipeline& got = pipeline(r, vs, ps, fs, topology, colors, depth, PipelineVariant{.background = true});
-    if (&got != &declined_pipeline_storage() && !got.pipeline && got.pendingCompile && !got.compileError)
-      resolve_pending_pipeline(got, false);
-    if (&got == &declined_pipeline_storage() || !got.pipeline || got.pendingCompile) { batch->declined = true; return; }
-    pp = &got;
+    if (gsTag && (pp = background_ready(PipelineVariant{.tag = gsTag, .background = true}))) ownTag = gsTag;
+    else if (!(pp = background_ready(PipelineVariant{.background = true}))) { batch->declined = true; return; }
   } else
   pp = fast || partialPipeline ? continued.ownPipeline
       : !backdropReplay && replay && replay->formats == target_formats(colors, depth) ? replay->pipeline
@@ -4832,6 +4892,9 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
       pp = &pipeline(r, vs, ps, fs, topology, colors, depth);
     }
   }
+  // (a continued draw keeps the pipeline its run started with)
+  if (gsTag && !batch && !fast && !partialPipeline && pp->pipeline && !pp->pendingCompile)
+    if (Pipeline* t = background_ready(PipelineVariant{.tag = gsTag, .background = true})) pp = t, ownTag = gsTag;
   // the draw's own pipeline, exactly as without the pass subset
   auto &own = *pp;
   // Pass subset (take_pass_subset): colour slots taken over from the open pass, written by nothing. Only
@@ -4859,7 +4922,7 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
     }
     if (subsetAbsent) {
       subsetPipeline = (fast || partialPipeline) && subsetAbsent == continued.subsetAbsent && continued.subsetColors == colors
-          ? continued.pipeline : masked_variant(own, r, vs, ps, fs, topology, colors, depth, subsetAbsent);
+          ? continued.pipeline : masked_variant(own, r, vs, ps, fs, topology, colors, depth, subsetAbsent, ownTag);
       if (!subsetPipeline || !subsetPipeline->pipeline) {
         // its variant isn't ready (compiling, not admitted, or failed): drawn as before, in its own pass
         subsetPipeline = nullptr;

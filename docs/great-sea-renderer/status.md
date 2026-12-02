@@ -81,11 +81,11 @@ the grade's few percent; Vulkan and Metal splits look the same.
   capture, fixed). Beach grade-only, tags on vs off after the fix: no visible difference (94,839 differing
   pixels, the same scale as two identical runs, clouds and waves).
 - **Characters**: a light rim (2 pixels at 720p) on characters, visible at normal size (captures `v3/day3_*`
-  in `~/code/gs-captures`). An ink outline outside the silhouette was tried and removed: it looked wrong. Metal only; Vulkan still runs the pass without tags.
+  in `~/code/gs-captures`). An ink outline outside the silhouette was tried and removed: it looked wrong. Metal and Vulkan.
 - **Shadows & contact** (`great_sea_contact.h`, slider 0..200%, Performance 0, Balanced 100, Cinematic 130):
   creases from four symmetric depth pairs (plane-exact: flat ground at any angle gives none) on world pixels,
   tinted by the sky colour. A contact shade under characters' feet was tried and removed (it doubled the game's
-  own character shadow); pixels with a character among their taps are untouched. Metal only (needs the tags).
+  own character shadow); pixels with a character among their taps are untouched. Metal and Vulkan (needs the tags).
   Captures `contact/day3_*`, `contact/day4_*` in `~/code/gs-captures`.
 - Tests: 774/774 (`great_sea` gained the materials checks: classification, tag round trip at 2 and 8 bits, the
   source rewrite, the flag packing).
@@ -118,7 +118,12 @@ slot 3) and checked with interpolant views (`WWHD_GREAT_SEA_LIGHT_DEBUG=1..6`):
 
 **Material tags**: the rule is measured on Outset Island only; a program the rule misreads gets the wrong
 tag (worst case: a rim on a world object, or none on a character). Blended layers (shallows, effects) are not
-tagged: a pixel keeps the tag of the solid surface under it. Vulkan has no tags yet.
+tagged: a pixel keeps the tag of the solid surface under it.
+On Vulkan the tag is a SPIR-V patch of the compiled pixel shader (`gfx/vulkan/great_sea_tags.h`: colour 0's
+alpha set before each return), a background-only pipeline variant, also for same-state batches and pass-subset
+variants. A continued draw (fast path) keeps the pipeline its run started with, so a run that began before its
+tagged pipeline was ready stays untagged until the run breaks. Captures `vulkan/outset_day3_dbg4tags2`,
+`vulkan/s2_tags_compare`, `vulkan/s3_tags_compare` in `~/code/gs-captures`: the classification matches Metal's.
 
 **Backend limitations**: Vulkan per-pass GPU timing is not implemented (Metal only). HDR output not checked on
 an HDR display. Stereo modes skip the pass (Vulkan). The GamePad screen is not treated (TV only).
@@ -135,7 +140,7 @@ combat and effects (a portable state of each is enough). The storm threshold (`k
 hand-authored ramps per character.
 
 **Shadows & contact**: one tap radius (40 units), so a crease band can show a faint second edge on thin posts;
-no temporal filtering (none needed: the kernel is fixed, no noise). Vulkan has no tags, so it is off there.
+no temporal filtering (none needed: the kernel is fixed, no noise).
 
 **Future enhancements**: material recognition → toon ramps and rim light; soft particles;
 an item-menu Settings-page entry for the mode; LUT import for artists.

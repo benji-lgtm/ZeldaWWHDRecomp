@@ -217,9 +217,10 @@ void great_sea_scene(const uint32_t* regs) {
     };
     if (!fits(depth)) depth = find_surface(R.mainDepthAddr, 0, 0, true);
     if (!fits(depth)) depth = nullptr;
+    great_sea::set_scene_target(color->addr);  // the target whose unblended draws write material tags (draw.cpp)
     great_sea::Uniforms u;
     if (!great_sea::frame_uniforms(R.frame, guestW, guestH, color->extent.width, color->extent.height, depth != nullptr, bool(R.tv.srgb),
-                                     false /* material tags: Metal only so far */, u))
+                                     true /* material tags in the scene's alpha (great_sea_tags.h) */, u))
         return;
     if (!make_layout()) {
         S.failed = true;

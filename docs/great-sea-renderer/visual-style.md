@@ -49,7 +49,7 @@ Grade values move the picture by a few percent to about fifteen (sunset, night);
 Changing a value means editing this one table (and this page), then checking the captures listed in
 [testing.md](testing.md).
 
-## Sky and air (`runtime/src/gfx/great_sea_sky.h`, Metal only)
+## Sky and air (`runtime/src/gfx/great_sea_sky.h`)
 
 Bolder than the rest of the treatment on purpose (light and air are wanted, as long as characters stay
 readable and noon is never washed out):

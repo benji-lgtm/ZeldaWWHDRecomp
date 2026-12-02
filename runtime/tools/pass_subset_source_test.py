@@ -73,7 +73,7 @@ check(not re.search(r"pipeline\([^;{]*clear_mask\(", draw),
 # 5. draw(): the subset only with the async compiler and a ready own pipeline, never during the
 #    GamePad backdrop's capture/replay; the masked variant is only polled, never waited for
 mv = body(draw, "Pipeline* masked_variant(")
-check("PipelineVariant{.clearMask = clear, .background = true}" in mv, "masked_variant(): a background request")
+check("PipelineVariant{.clearMask = clear, .tag = tag, .background = true}" in mv, "masked_variant(): a background request")
 check(re.findall(r"resolve_pending_pipeline\([^)]*\)", mv) == ["resolve_pending_pipeline(*v, false)"],
       "masked_variant(): polls only")
 d = body(draw, "void draw(const uint32_t *r, uint32_t prim")
