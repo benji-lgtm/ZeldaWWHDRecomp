@@ -85,6 +85,28 @@ the grade's few percent; Vulkan and Metal splits look the same.
 - Tests: 774/774 (`great_sea` gained the materials checks: classification, tag round trip at 2 and 8 bits, the
   source rewrite, the flag packing).
 
+## Character light (third session)
+
+Read from the translated character programs (`WWHD_DUMP_SHADERS=1`, all 24 Character programs on Outset
+slot 3) and checked with interpolant views (`WWHD_GREAT_SEA_LIGHT_DEBUG=1..6`):
+
+- The light is `mix(Sem5.rgb, cb0.rgb, L) + cb3.y × tex0`, multiplied by the albedo (tex4 at Sem10) plus the
+  game's own rim (`Sem2.rgb × pow(1 + N·V, Sem2.w) × Sem6.w`), then fogged with Sem3. Sem5 is a per-vertex
+  shade colour (grey-blue by day), cb0 (`remapped[0]`) the sun colour, tex0 the upsampled point-light buffer.
+- `L = clamp(tex2(projected Sem8).x + cb2.y) × ramp`, where the toon ramp `ramp = tex5(Sem11.x × tex3, Sem11.y).x`:
+  Sem11.x is a smooth 0..1 wrap of N·L from the vertex shader, tex3 the screen-space self shadow, Sem11.y
+  the ramp row. N = Sem7, V = Sem6, view space (camera-facing N.z ≈ −1, up +y).
+- The registers differ per program, the semantics do not; the rewrite (`runtime/src/gfx/great_sea_lighting.h`)
+  keys on them and leaves a program unchanged if any step is missing (logged once). 24/24 programs rewrite
+  and compile on the device; one has no Sem6 (no rim) and one no `cb0` read (white sun hue).
+- Tagged Character variants only: a widened ramp lookup (soft, still stepped terminator), a sky-hued shade
+  colour with a warm bounce on downward-facing surfaces, a lit side in the sun's own (warmer) colour with
+  a wrapped falloff, and a cel rim band on the sun side of the silhouette (bright when backlit). Strength:
+  the Characters control (0 = the game's light), bound as one float4 at fragment buffer 30. The pass's
+  screen-space rim is no longer applied (its silhouette still feeds the classification view).
+- World programs have no ramp texture (their light is a computed mix toward `remapped[5]`), so they are not
+  rewritten.
+
 ## Remaining issues
 
 **Renderer bugs**: none known.

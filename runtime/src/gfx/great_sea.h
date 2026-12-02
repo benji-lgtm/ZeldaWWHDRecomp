@@ -38,7 +38,7 @@ struct Controls {
     float ocean = 1.0f;       // 0..2: the sea's horizon response
     float grade = 1.0f;       // 0..1: how much of the scene profile's grade is applied
     float bloom = 1.0f;       // 0.5..1.5: multiplies the profile's bloom scale (with the Bloom strength slider)
-    float characters = 1.0f;  // 0..2: rim light on characters and props (material tags)
+    float characters = 1.0f;  // 0..2: light on characters and props, in their own shaders (great_sea_lighting.h)
 };
 constexpr float kAtmosphereMax = 2.0f, kOceanMax = 2.0f, kGradeMax = 1.0f, kBloomMin = 0.5f, kBloomMax = 1.5f,
                 kCharactersMax = 2.0f;
@@ -615,10 +615,8 @@ vec3 gs_shade(vec3 enc, float depth, vec2 uv, vec2 pixel, GS p, float alpha, vec
             c = mix(c, p.v2.xyz * 1.12 + c * 0.25, clamp(sea * fres * 0.35 * p.v3.w, 0.0, 0.6));
         }
     }
-    if (dbg != 7) {
-        float k = min(chars, 1.5);
-        c = mix(c, c * 1.8 + p.v6.xyz * 0.08, rim * 0.55 * k);
-    }
+    // (the rim itself is drawn by the characters' own shaders on the sun's side: great_sea_lighting.h; the
+    // silhouette found here only feeds the classification view)
     vec3 g = gs_grade(c, p);
     vec3 outLin = mix(c, g, p.v7.x);
     if (dbg == 1 && uv.x < 0.5) outLin = orig;
