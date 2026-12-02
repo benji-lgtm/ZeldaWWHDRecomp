@@ -50,6 +50,7 @@ struct Shader {
     ShaderSource retainedSource;
     const std::string& source_text() const { return retainedSource ? *retainedSource : glsl; }
     std::string translatedGlsl;  // verify mode only: the translation a graphics pack replaced
+    std::string greatSeaLit;  // Great Sea: the character light rewrite of the final GLSL (great_sea_lighting.h), or empty
     std::string error;
     // depth clipping in shaders (clip_emulation.h): this stage carries the rewrite (vertex: writes the
     // clip varying, pixel: reads it and discards). Decided by the final text, so aliases agree.

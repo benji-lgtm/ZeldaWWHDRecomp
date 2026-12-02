@@ -111,6 +111,13 @@ slot 3) and checked with interpolant views (`WWHD_GREAT_SEA_LIGHT_DEBUG=1..6`):
   screen-space rim is no longer applied (its silhouette still feeds the classification view).
 - World programs have no ramp texture (their light is a computed mix toward `remapped[5]`), so they are not
   rewritten.
+- **Vulkan** (`add_character_lighting_glsl`): the same steps on the decompiler's GLSL (interpolants as globals,
+  `intBitsToFloat(uf_remappedPS[i])`, CRLF line ends, main ends with one `passPixelColor0` write), kept with
+  the translation and compiled only when a character draws (one background compile per program at a time,
+  never waited for: the draw keeps its plain tagged variant until then). Game draws have no push constants,
+  so the strength is a constant of the variant, in tenths: a new slider position builds new variants in
+  the background. On Outset (slots 2, 3) 17 of the 18 character programs seen rewrite; Link matches Metal's
+  captures (`vulkan/link_metal_vkbefore_vkafter.png` in `~/code/gs-captures`).
 
 ## Remaining issues
 

@@ -1,6 +1,7 @@
 // Great Sea Renderer shader validation (Vulkan): the fragment shader both backends share
 // (gfx/great_sea.h) compiles to SPIR-V with the project's own GLSL compiler, as the renderer builds it.
 #include "gfx/great_sea.h"
+#include "gfx/great_sea_lighting.h"
 #include "gfx/vulkan/great_sea_tags.h"
 #include "gfx/vulkan/shader_compiler.h"
 
@@ -47,5 +48,50 @@ void main() {
     if (const char* dir = std::getenv("GREAT_SEA_TAGS_TEST_OUT"))  // for spirv-val
         if (FILE* f = std::fopen((std::string(dir) + "/tagged.spv").c_str(), "wb")) { std::fwrite(t.data(), 4, t.size(), f); std::fclose(f); }
     std::printf("tag store: %zu returns tagged\n", returns);
+    // the character light on GLSL in the decompiler's shape (great_sea_lighting.h): a small program of that
+    // shape (interpolants by semantic, the ramp sampled at Sem11's register, the shade colour mixed toward a uniform)
+    const std::string shaped = R"(#version 450
+layout(set = 1, binding = 5, std140) uniform ufBlock { ivec4 uf_remappedPS[2]; float uf_tex5LodBias; };
+layout(set = 1, binding = 4) uniform sampler2D textureUnitPS5;
+layout(location = 2) in vec4 passParameterSem3;
+layout(location = 3) in vec4 passParameterSem5;
+layout(location = 4) in vec4 passParameterSem6;
+layout(location = 5) in vec4 passParameterSem7;
+layout(location = 8) in vec4 passParameterSem11;
+layout(location = 0) out vec4 passPixelColor0;
+void main()
+{
+vec4 R0f = vec4(0.0);
+vec4 R3f = vec4(0.0);
+vec4 R8f = vec4(0.0);
+R3f = passParameterSem5;
+R8f = passParameterSem11;
+R8f.x = (texture(textureUnitPS5, vec2(R8f.x,R8f.y),uf_tex5LodBias).x);
+R0f.x = R8f.x * (-(R3f.x) + intBitsToFloat(uf_remappedPS[0].x)) + R3f.x;
+R0f = mix(R0f, passParameterSem3, passParameterSem3.w);
+passPixelColor0 = vec4(R0f.x, R0f.y, R0f.z, 1.0);
+}
+)";
+    std::string lit = shaped;
+    assert(great_sea::add_character_lighting_glsl(lit) && lit != shaped);
+    assert(lit.find("gs_ramp(textureUnitPS5, vec2(R8f.x,R8f.y), uf_tex5LodBias, gsK)") != std::string::npos);
+    assert(lit.find("intBitsToFloat(uf_remappedPS[0].xyz), gsK)") != std::string::npos);  // the sun's colour found
+    assert(great_sea::set_character_strength(lit, 1.3f) && lit.find("const float gsK = 1.300;") != std::string::npos);
+    auto lc = compile_shader(lit, ShaderStage::Fragment, 1, 1, {}, false);
+    if (lc.words.empty()) std::fprintf(stderr, "%s\n", lc.error.c_str());
+    assert(!lc.words.empty());
+    std::vector<uint32_t> lt = lc.words;
+    assert(great_sea_tags::add_tag_store(lt, great_sea::tag_alpha(great_sea::Material::Actor)));
+    // the decompiler's CRLF line ends
+    std::string crlf;
+    for (char c : shaped) crlf += c == '\n' ? std::string("\r\n") : std::string(1, c);
+    assert(great_sea::add_character_lighting_glsl(crlf));
+    assert(!compile_shader(crlf, ShaderStage::Fragment, 1, 1, {}, false).words.empty());
+    // another shape (no ramp sample at Sem11's register): untouched
+    std::string other = shaped;
+    other.replace(other.find("vec2(R8f.x,R8f.y)"), 17, "vec2(R8f.y,R8f.x)");
+    const std::string before = other;
+    assert(!great_sea::add_character_lighting_glsl(other) && other == before);
+    std::printf("character light: GLSL rewrite compiles\n");
     return 0;
 }

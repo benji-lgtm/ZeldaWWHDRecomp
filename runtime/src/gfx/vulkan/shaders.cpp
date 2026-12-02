@@ -25,6 +25,7 @@
 #endif
 #include "graphic_pack_hash.h"
 #include "gfx/area_sample.h"
+#include "gfx/great_sea_lighting.h"
 #include "gfx/sampler_lod_bias.h"
 #include "gfx/shader_linkage.h"
 #include "render_objects.h"
@@ -803,6 +804,13 @@ bool decompile(Shader& shader, const uint32_t* regs, bool vertex, LatteFetchShad
     // Rewrites and graphics-pack validation above have consumed the original
     // decompiler text. Keep its metadata, but release this independent copy;
     // exact aliases, verification and debug export use glsl/translatedGlsl.
+    // Great Sea: the character light rewrite of the final text (great_sea_lighting.h), compiled only when a
+    // character draws with it (draw.cpp great_sea_tag); empty when the program doesn't have that shape
+    if (!vertex) {
+        static const int lightDebug = getenv("WWHD_GREAT_SEA_LIGHT_DEBUG") ? atoi(getenv("WWHD_GREAT_SEA_LIGHT_DEBUG")) : 0;
+        std::string lit = shader.glsl;
+        if (great_sea::add_character_lighting_glsl(lit, lightDebug)) shader.greatSeaLit = std::move(lit);
+    }
     delete shader.dec->strBuf_shaderSource;
     shader.dec->strBuf_shaderSource = nullptr;
     return true;

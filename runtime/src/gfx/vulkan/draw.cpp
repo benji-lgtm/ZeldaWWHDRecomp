@@ -1,4 +1,5 @@
 #include "../great_sea.h"
+#include "../great_sea_lighting.h"
 #include "gamepad_backdrop.h"
 #include "gamepad_backdrop_blend.h"
 #include "gamepad_backdrop_replay.h"
@@ -93,6 +94,7 @@
 #include <array>
 #include <cmath>
 #include <chrono>
+#include <future>
 #include <cstring>
 #include <type_traits>
 #include <cstdio>
@@ -1060,7 +1062,10 @@ const std::vector<uint32_t>* coverage_words(const vk::Shader* ps, uint32_t& loca
 // The material of a pixel shader (great_sea::classify, from the translation's metadata, which is rebuilt
 // even for SPIR-V from the disk cache) and its variant that writes the tag (great_sea_tags.h), or null:
 // Other, a depth or HUD program, no colour output 0, or its SPIR-V not ready yet.
-std::unordered_map<uint64_t, std::vector<uint32_t>> tagVariants;  // by pixel shader key; empty: none
+// A variant's tag: the material (bits 0..3) and, for a character with the light rewrite
+// (great_sea_lighting.h), the Characters strength in tenths (bits 4..): its own SPIR-V and pipeline.
+std::unordered_map<uint64_t, std::vector<uint32_t>> tagVariants;  // by pixel shader key and tag; empty: none
+uint64_t tag_variant_key(const vk::Shader* ps, uint32_t tag) { return ps->key ^ (0x9E3779B97F4A7C15ull * tag); }
 great_sea::Material great_sea_material(const vk::Shader* ps) {
   if (!ps || !ps->dec) return great_sea::Material::Other;
   const auto& d = *ps->dec;
@@ -1074,26 +1079,63 @@ great_sea::Material great_sea_material(const vk::Shader* ps) {
   return m == great_sea::Material::Other || ps->kind != gfx::ProgramKind::Other || d.depthMask || !(d.pixelColorOutputMask & 1)
              ? great_sea::Material::Other : m;
 }
-const std::vector<uint32_t>* great_sea_tag_words(const vk::Shader* ps) {
-  if (!ps) return nullptr;
-  if (auto it = tagVariants.find(ps->key); it != tagVariants.end()) return it->second.empty() ? nullptr : &it->second;
+// the made variant of that tag (the plain one made here on first use; a lit one only by great_sea_tag)
+const std::vector<uint32_t>* great_sea_tag_words(const vk::Shader* ps, uint32_t tag) {
+  if (!ps || !tag) return nullptr;
+  if (auto it = tagVariants.find(tag_variant_key(ps, tag)); it != tagVariants.end()) return it->second.empty() ? nullptr : &it->second;
+  if (tag >> 4) return nullptr;
+  const auto m = great_sea::Material(tag & 15);
+  std::vector<uint32_t> words = ps->spirv();
+  if (words.empty() && ps->binary) {
+    if (!vk::shader_binary_ready(ps->binary)) return nullptr;  // (asked again at its next draw)
+    words = vk::shader_binary_words(ps->binary);
+  }
+  if (words.empty()) return nullptr;
+  if (!great_sea_tags::add_tag_store(words, great_sea::tag_alpha(m))) {
+    static int failures = 0;
+    if (failures++ < 8) LOG("[greatsea] pixel shader %016llx: no tagged variant", (unsigned long long)ps->key);
+    words.clear();
+  }
+  auto& kept = tagVariants[tag_variant_key(ps, tag)] = std::move(words);
+  return kept.empty() ? nullptr : &kept;
+}
+// characters' light rewrites compiling in the background: one per pixel shader at a time (never waited for)
+struct LitCompile { uint32_t tag = 0; std::future<std::vector<uint32_t>> words; };
+std::unordered_map<uint64_t, LitCompile> litCompiles;
+// The tag a draw with this pixel shader asks for (0: none): a character's lit variant at the current
+// strength once compiled, until then (and at strength 0) its plain tagged variant.
+uint32_t great_sea_tag(const vk::Shader* ps) {
   const auto m = great_sea_material(ps);
-  std::vector<uint32_t> words;
-  if (m != great_sea::Material::Other) {
-    words = ps->spirv();
-    if (words.empty() && ps->binary) {
-      if (!vk::shader_binary_ready(ps->binary)) return nullptr;  // (asked again at its next draw)
-      words = vk::shader_binary_words(ps->binary);
-    }
-    if (words.empty()) return nullptr;
-    if (!great_sea_tags::add_tag_store(words, great_sea::tag_alpha(m))) {
+  const uint32_t plain = uint32_t(m);
+  if (!great_sea_tag_words(ps, plain)) return 0;
+  if (m != great_sea::Material::Actor || ps->greatSeaLit.empty()) return plain;
+  const float k = std::clamp(great_sea::controls().characters, 0.0f, great_sea::kCharactersMax);
+  const uint32_t step = uint32_t(std::lround(k * 10.0f));
+  if (!step) return plain;
+  const uint32_t lit = plain | step << 4;
+  if (auto it = tagVariants.find(tag_variant_key(ps, lit)); it != tagVariants.end()) return it->second.empty() ? plain : lit;
+  auto& job = litCompiles[ps->key];
+  if (job.words.valid()) {
+    if (job.words.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return plain;
+    std::vector<uint32_t> words = job.words.get();
+    if (words.empty() || !great_sea_tags::add_tag_store(words, great_sea::tag_alpha(m))) {
       static int failures = 0;
-      if (failures++ < 8) LOG("[greatsea] pixel shader %016llx: no tagged variant", (unsigned long long)ps->key);
+      if (failures++ < 8) LOG("[greatsea] pixel shader %016llx: character light variant failed, tag only", (unsigned long long)ps->key);
       words.clear();
     }
+    else {
+      static int made = 0;
+      if (made++ < 8) LOG("[greatsea] pixel shader %016llx: character light variant ready (strength %.1f)", (unsigned long long)ps->key,
+                          float(job.tag >> 4) / 10.0f);
+    }
+    tagVariants[tag_variant_key(ps, job.tag)] = std::move(words);
+    if (job.tag == lit) return great_sea_tag_words(ps, lit) ? lit : plain;
   }
-  auto& kept = tagVariants[ps->key] = std::move(words);
-  return kept.empty() ? nullptr : &kept;
+  std::string text = ps->greatSeaLit;
+  if (!great_sea::set_character_strength(text, float(step) / 10.0f)) return plain;
+  job.tag = lit;
+  job.words = std::async(std::launch::async, [text = std::move(text)] { return vk::compile_glsl(text, false); });
+  return plain;
 }
 // the coverage attachment's blend from the picture's: what the draw leaves of the picture behind
 VkPipelineColorBlendAttachmentState coverage_blend(const VkPipelineColorBlendAttachmentState& c0) {
@@ -1293,7 +1335,7 @@ Pipeline &pipeline(const uint32_t *r, vk::Shader *vs, vk::Shader *ps,
     recipeSpirv[1] = *words;
   }
   if (tag) {  // Great Sea: the tagged variant (the draw checked it can be made)
-    const auto* words = great_sea_tag_words(ps);
+    const auto* words = great_sea_tag_words(ps, tag);
     if (!words) exception_report::raise("Great Sea tagged variant missing");
     recipeSpirv[1] = *words;
   }
@@ -4865,8 +4907,7 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
   // Great Sea: an unblended draw into the scene target writes its material tag (great_sea_tags.h) once its
   // tagged pipeline is ready (made in the background lane, never waited for: until then the draw is untagged)
   const uint32_t gsTag = !covSlot && !replay && !backdropReplay && !aoPrivateReplay && great_sea::tags_active() && colors[0] &&
-      colors[0]->addr == great_sea::scene_target() && !((r[REGADDR::CB_COLOR_CONTROL] >> 8) & 1) && great_sea_tag_words(ps)
-      ? uint32_t(great_sea_material(ps)) : 0;
+      colors[0]->addr == great_sea::scene_target() && !((r[REGADDR::CB_COLOR_CONTROL] >> 8) & 1) ? great_sea_tag(ps) : 0;
   auto background_ready = [&](PipelineVariant v) -> Pipeline* {
     Pipeline& got = pipeline(r, vs, ps, fs, topology, colors, depth, v);
     if (&got != &declined_pipeline_storage() && !got.pipeline && got.pendingCompile && !got.compileError)
@@ -6005,6 +6046,7 @@ NativeShaders* native_shaders(const PacketCapture& cap, const native_draw::Packe
     n->binary.reset();
     n->glsl.clear();
     n->translatedGlsl.clear();
+    n->greatSeaLit.clear();  // (its text is the batch rewrite's, not the translation's)
     n->retainedSource = std::make_shared<const std::string>(text);
     return n;
   };

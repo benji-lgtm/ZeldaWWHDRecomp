@@ -45,7 +45,7 @@ camera while active; the stage name), `cloud_proto.cpp` (take the sky snapshot w
 ## Recommended next steps
 
 1. Vulkan tags (done: `gfx/vulkan/great_sea_tags.h` patches the compiled SPIR-V; the pipeline variant writes
-   alpha). Still Metal only: the character lighting inside actor programs (its patterns are MSL).
+   alpha); the character lighting too (`add_character_lighting_glsl`, the strength baked per variant).
 2. Verify the rule on more scenes (Windfall, a dungeon, the open sea, interiors) with the shader map; add
    rules for foliage and effects.
 3. Lighting inside the recognised character programs (toon ramp, light-side rim from the sun direction),
