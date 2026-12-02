@@ -1,3 +1,4 @@
+#include "../great_sea.h"
 #include "gamepad_backdrop.h"
 #include "gamepad_backdrop_blend.h"
 #include "gamepad_backdrop_replay.h"
@@ -3380,7 +3381,7 @@ StageResources bind_stage(const uint32_t *r, vk::Shader *sh,
   if (!sh->vertex && (r[mmSQ_PGM_START_PS] << 8) == 0x44F91200 &&
       sh->uniforms.offset_remapped >= 0 && size_t(sh->uniforms.offset_remapped) < supportUniforms.size())
     render::scale_bloom_uniforms(supportUniforms.data() + sh->uniforms.offset_remapped,
-                                supportUniforms.size() - sh->uniforms.offset_remapped);
+                                supportUniforms.size() - sh->uniforms.offset_remapped, great_sea::bloom_scale());
   // Metal AO mode 2 tiles noise per 960x540 output pixel rather than 640x360.
   const int remapped = sh->uniforms.offset_remapped;
   if (sunShadow && eyeOffset != 0 && remapped >= 0 &&

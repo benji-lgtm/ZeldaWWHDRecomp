@@ -1,3 +1,4 @@
+#include "../great_sea.h"
 #include "../renderer.h"
 // Settings overlay on the SDL host (Vulkan-only builds: Windows, Linux, Android): hostui.h on top of
 // the SDL windows and the Vulkan renderer's settings. Options are kept in <config dir>/settings.ini
@@ -238,6 +239,17 @@ void graphics_changed() {
     put("fullLight", {"WWHD_FULL_LIGHT"}, render::full_light() ? "1" : "0");
     put("cloudStyle", {"WWHD_CLOUD_STYLE"}, std::to_string(render::cloud_style()));
     put("fxaa", {"WWHD_FXAA"}, gfxvk::fxaa_enabled() ? "1" : "0");
+    // Great Sea Renderer (gfx/great_sea.h)
+    put("greatSeaMode", {"WWHD_GREAT_SEA"}, std::to_string(int(great_sea::mode())));
+    {
+        const great_sea::Controls gs = great_sea::controls();
+        put("greatSeaPreset", {"WWHD_GREAT_SEA_PRESET"}, std::to_string(int(great_sea::preset())));
+        put("greatSeaAtmosphere", {"WWHD_GREAT_SEA_PRESET"}, std::to_string(gs.atmosphere));
+        put("greatSeaOcean", {"WWHD_GREAT_SEA_PRESET"}, std::to_string(gs.ocean));
+        put("greatSeaGrade", {"WWHD_GREAT_SEA_PRESET"}, std::to_string(gs.grade));
+        put("greatSeaBloom", {"WWHD_GREAT_SEA_PRESET"}, std::to_string(gs.bloom));
+        put("greatSeaCharacters", {"WWHD_GREAT_SEA_PRESET"}, std::to_string(gs.characters));
+    }
 #ifdef __ANDROID__
     // the player's choice: the phone pauses interpolation by itself (platform/perf_hint.cpp)
     put("fps60", {"WWHD_INTERP", "WWHD_TRUE60", "WWHD_INTERP_FPS"}, perf_hint::fps60_chosen() ? "1" : "0");
@@ -314,6 +326,12 @@ void load_saved_options() {
     if (saved("fullLight", {"WWHD_FULL_LIGHT"})) render::set_full_light(num("fullLight") != 0);
     if (saved("cloudStyle", {"WWHD_CLOUD_STYLE"})) render::set_cloud_style((int)num("cloudStyle"));
     if (saved("fxaa", {"WWHD_FXAA"})) gfxvk::set_fxaa(num("fxaa") != 0);
+    if (saved("greatSeaMode", {"WWHD_GREAT_SEA"})) great_sea::set_mode(great_sea::Mode((int)num("greatSeaMode")));
+    if (saved("greatSeaPreset", {"WWHD_GREAT_SEA_PRESET"})) great_sea::set_preset(great_sea::Preset((int)num("greatSeaPreset")));
+    if (great_sea::preset() == great_sea::Preset::Custom && saved("greatSeaAtmosphere", {"WWHD_GREAT_SEA_PRESET"}))
+        great_sea::set_controls({(float)num("greatSeaAtmosphere"), (float)num("greatSeaOcean"), (float)num("greatSeaGrade"),
+                                 saved("greatSeaBloom", {}) ? (float)num("greatSeaBloom") : 1.0f,
+                                 saved("greatSeaCharacters", {}) ? (float)num("greatSeaCharacters") : 1.0f});
     if (saved("interpFps", {"WWHD_INTERP_FPS"})) interp::set_fps((int)num("interpFps"));
     if (saved("fps60", {"WWHD_INTERP", "WWHD_TRUE60", "WWHD_INTERP_FPS"})) interp::set_mode((int)num("fps60"));
     if (saved("fpsGenerated", {"WWHD_FRAMEGEN"})) framegen::set_chosen(num("fpsGenerated") != 0);  // (after fps60: it clears it)

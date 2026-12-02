@@ -1,3 +1,4 @@
+#include "gfx/great_sea.h"
 #include "mods/map_hud.h"
 #include "mods/game_progress_host.h"
 #include "mods/player_models.h"
@@ -551,7 +552,15 @@ extern "C" void hook_024FFC40(Cpu* c) {
     editor::camera_drawn(cam);
     // 60 fps (generated, framegen.h; only while WWHD_FRAMEGEN=1): the camera this frame's scene is drawn
     // with; the renderer makes no in-between frame while another mode already does
-    if (framegen::requested())
+    // (and the Great Sea Renderer, gfx/great_sea.h: its atmosphere reconstructs distance and height from it)
+    if (great_sea::scene_pass_active()) {
+        char stage[9] = {};
+        std::memcpy(stage, mem::ptr(GD(0x1046F0B0) + 0x5134), 8);  // dStage_startStage_c name (savestate.cpp stage_name)
+        for (char& ch : stage)
+            if (ch && (ch < 0x20 || ch > 0x7E)) { stage[0] = 0; break; }
+        great_sea::set_stage(stage);
+    }
+    if (framegen::requested() || great_sea::scene_pass_active())
         framegen::camera_drawn(cam, (interp::interp_on() ? framegen::kInterp : 0u) |
                                         (mods::fast_forward_active() ? framegen::kFastForward : 0u));
 }

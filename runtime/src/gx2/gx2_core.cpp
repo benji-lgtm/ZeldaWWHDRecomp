@@ -1,3 +1,5 @@
+#include "gfx/great_sea.h"
+#include "../framegen.h"
 #include "gfx/depth_peek.h"
 #include "platform/present_observer.h"
 #include "platform/r5_slow_render.h"
@@ -1227,6 +1229,7 @@ static void execute_op(Op op, const uint32* p, uint32 n) {
     case OP_CLOUDS_BEGIN:
         cloud_proto::g_active_seq = n ? p[0] : 0;
         cloud_proto::g_drawn = false;
+        great_sea::on_sky(cloud_proto::g_active_seq);
         if (render::g_backend->sky_clouds_begin && cloud_proto::g_active_seq)
             render::g_backend->sky_clouds_begin(g_regs, cloud_proto::g_active_seq);
         break;
@@ -1244,11 +1247,15 @@ static void execute_op(Op op, const uint32* p, uint32 n) {
         break;
     }
     // 60 fps (generated, framegen.h): only emitted while it is on
+    // (also emitted while the Great Sea Renderer runs, gfx/great_sea.h: its pass runs first, so the
+    // generated in-between frames are made from the treated scene)
     case OP_FRAMEGEN_CAMERA:
-        if (render::g_backend->framegen_camera) render::g_backend->framegen_camera(p, n);
+        great_sea::on_camera(p, n);
+        if (framegen::requested() && render::g_backend->framegen_camera) render::g_backend->framegen_camera(p, n);
         break;
     case OP_FRAMEGEN_LAYOUT:
-        if (render::g_backend->framegen_layout)
+        if (render::g_backend->scene_complete) render::g_backend->scene_complete(g_regs);
+        if (framegen::requested() && render::g_backend->framegen_layout)
             render::g_backend->framegen_layout(g_regs[mmCB_COLOR0_BASE], g_regs[mmCB_COLOR0_TILE] & 0xFFFF, g_regs[mmCB_COLOR0_FRAG],
                                                g_regs[mmDB_DEPTH_BASE]);
         break;
