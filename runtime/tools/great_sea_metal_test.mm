@@ -47,6 +47,8 @@ int main() {
             id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:rp];
             [e setRenderPipelineState:pipe];
             [e setFragmentBytes:&u length:sizeof u atIndex:0];
+            const SeaUniforms sea{};
+            [e setFragmentBytes:&sea length:sizeof sea atIndex:1];
             [e setFragmentTexture:in atIndex:0];
             [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
             [e endEncoding];

@@ -94,6 +94,8 @@ void great_sea_scene(const uint32_t* regs) {
     if (!great_sea::frame_uniforms(R.frame, guestW, guestH, uint32_t(color->tex.width), uint32_t(color->tex.height), depth != nullptr,
                                      R.tv.srgb.load(), true, u))
         return;
+    great_sea::SeaUniforms sea;
+    great_sea::frame_sea(sea);
     id<MTLRenderPipelineState> pipe = pipeline_for(color->tex.pixelFormat);
     if (!pipe || !ensure_copy(color->tex)) return;
     const bool timed = great_sea::timing();
@@ -110,6 +112,7 @@ void great_sea_scene(const uint32_t* regs) {
     id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:rp];
     [e setRenderPipelineState:pipe];
     [e setFragmentBytes:&u length:sizeof u atIndex:0];
+    [e setFragmentBytes:&sea length:sizeof sea atIndex:1];
     [e setFragmentTexture:G.copy atIndex:0];
     [e setFragmentTexture:depth ? depth->tex : nil atIndex:1];
     [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];

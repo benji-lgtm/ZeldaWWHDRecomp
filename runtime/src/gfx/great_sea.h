@@ -20,6 +20,8 @@
 #include <cstring>
 #include <string>
 
+#include "great_sea_sea.h"
+
 namespace great_sea {
 
 // ---------------------------------------------------------------- modes, presets, controls
@@ -521,7 +523,7 @@ inline bool add_tag_write(std::string& src, const std::string& output, const std
 // game drew, the raw depth (GX2: 0..1, D3D-style, 1 = cleared / sky), the pixel's uv (0,0 = top left)
 // and its pixel position (dither), and returns the display-encoded result.
 inline const char* shader_common() {
-    return R"common(
+    static const std::string src = std::string(R"common(
 struct GS { vec4 v0; vec4 v1; vec4 v2; vec4 v3; vec4 v4; vec4 v5; vec4 v6; vec4 v7; };
 float gs_lin1(float c) { c = max(c, 0.0); return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4); }
 float gs_enc1(float c) { c = max(c, 0.0); return c <= 0.0031308 ? c * 12.92 : 1.055 * pow(c, 1.0 / 2.4) - 0.055; }
@@ -563,9 +565,11 @@ int gs_flags(GS p) { return int(p.v7.z + 0.5); }
 bool gs_has_depth(GS p) { return (gs_flags(p) & 1) != 0; }
 int gs_tag(float a) { return int(clamp(a * 3.0 + 0.5, 0.0, 3.0)); }  // 0 other, 1 world, 2 water, 3 character
 float gs_viewz(float d, GS p) { return p.v0.z * p.v0.w / (p.v0.w - min(d, 0.99999) * (p.v0.w - p.v0.z)); }
+)common") + sea_shader() + R"common(
 // enc: the scene's colour; depth and alpha (the material tag) at this pixel; nTag / nDepth: the tags and depths
-// one rim width to the left, right, above and below
-vec3 gs_shade(vec3 enc, float depth, vec2 uv, vec2 pixel, GS p, float alpha, vec4 nTag, vec4 nDepth) {
+// one rim width to the left, right, above and below; seaIn, fTag, fDepth: gs_sea's inputs (great_sea_sea.h)
+vec3 gs_shade(vec3 enc, float depth, vec2 uv, vec2 pixel, GS p, float alpha, vec4 nTag, vec4 nDepth, GSSea seaIn, vec4 fTag,
+              vec4 fDepth) {
     int dbg = int(p.v7.y + 0.5);
     int flags = gs_flags(p);
     bool linearIn = (flags & 2) != 0;
@@ -614,6 +618,8 @@ vec3 gs_shade(vec3 enc, float depth, vec2 uv, vec2 pixel, GS p, float alpha, vec
             float fres = grazing * grazing * grazing * grazing * grazing;
             c = mix(c, p.v2.xyz * 1.12 + c * 0.25, clamp(sea * fres * 0.35 * p.v3.w, 0.0, 0.6));
         }
+        // the sea's own look (great_sea_sea.h)
+        if (p.v3.w > 0.0 && dbg != 7) c = gs_sea(c, p, seaIn, mat, tags, z, dist, height, dy, rx, ry, haze, uv, pixel, nTag, nDepth, fTag, fDepth);
     }
     if (dbg != 7) {
         float k = min(chars, 1.5);
@@ -657,6 +663,7 @@ vec3 gs_shade(vec3 enc, float depth, vec2 uv, vec2 pixel, GS p, float alpha, vec
     return linearIn ? gs_lin(o) : o;
 }
 )common";
+    return src.c_str();
 }
 
 // GLSL 450 fragment shader (Vulkan): the scene copy at binding 0, the depth at binding 1, the push constant
@@ -690,7 +697,21 @@ void main() {
             nDepth[i] = textureLod(depthImg, (vec2(q) + 0.5) / size, 0.0).r;
         }
     }
-    result = vec4(gs_shade(c.rgb, d, uv, gl_FragCoord.xy, p, c.a, nTag, nDepth), tags ? 0.0 : c.a);
+    // no room for the sea block in Vulkan's push constant: no sun or camera basis (great_sea_sea.h), a clock from the seed
+    GSSea sea = GSSea(vec4(0.0, 1.0, 0.0, 0.0), vec4(0.0), vec4(0.0), vec4(p.v7.w / 60.0, 0.0, 0.0, 0.0));
+    vec4 fTag = vec4(0.0);
+    vec4 fDepth = vec4(1.0);
+    if (tags && p.v3.w > 0.0 && gs_tag(c.a) == 2) {  // foam: four diagonal neighbours of open water
+        int r = max(4, int(size.y / 144.0 + 0.5));
+        ivec2 lim = ivec2(size) - 1;
+        ivec2 o[4] = ivec2[4](ivec2(-r, -r), ivec2(r, -r), ivec2(-r, r), ivec2(r, r));
+        for (int i = 0; i < 4; i++) {
+            ivec2 q = clamp(px + o[i], ivec2(0), lim);
+            fTag[i] = texelFetch(sceneImg, q, 0).a;
+            fDepth[i] = textureLod(depthImg, (vec2(q) + 0.5) / size, 0.0).r;
+        }
+    }
+    result = vec4(gs_shade(c.rgb, d, uv, gl_FragCoord.xy, p, c.a, nTag, nDepth, sea, fTag, fDepth), tags ? 0.0 : c.a);
 }
 )glsl";
 }
@@ -707,8 +728,8 @@ vertex GsVOut gs_vs(uint vid [[vertex_id]]) {
     o.pos = float4(q * 2.0 - 1.0, 0.0, 1.0);
     return o;
 }
-fragment float4 gs_fs(GsVOut in [[stage_in]], constant GS& p [[buffer(0)]], texture2d<float> scene [[texture(0)]],
-                      depth2d<float> depth [[texture(1)]]) {
+fragment float4 gs_fs(GsVOut in [[stage_in]], constant GS& p [[buffer(0)]], constant GSSea& sea [[buffer(1)]],
+                      texture2d<float> scene [[texture(0)]], depth2d<float> depth [[texture(1)]]) {
     uint2 px = uint2(in.pos.xy);
     float2 size = float2(scene.get_width(), scene.get_height());
     float2 uv = in.pos.xy / size;
@@ -731,7 +752,18 @@ fragment float4 gs_fs(GsVOut in [[stage_in]], constant GS& p [[buffer(0)]], text
             nDepth[i] = depth.read(min(uint2((float2(q) + 0.5) / size * dsize), uint2(dsize) - 1));
         }
     }
-    return float4(gs_shade(c.rgb, d, uv, in.pos.xy, p, c.a, nTag, nDepth), tags ? 0.0 : c.a);
+    float4 fTag = float4(0.0);
+    float4 fDepth = float4(1.0);
+    if (tags && p.v3.w > 0.0 && gs_tag(c.a) == 2) {  // foam: four diagonal neighbours of open water
+        int r = max(4, int(size.y / 144.0 + 0.5));
+        int2 o[4] = {int2(-r, -r), int2(r, -r), int2(-r, r), int2(r, r)};
+        for (int i = 0; i < 4; i++) {
+            uint2 q = uint2(clamp(int2(px) + o[i], int2(0), int2(size) - 1));
+            fTag[i] = scene.read(q).a;
+            fDepth[i] = depth.read(min(uint2((float2(q) + 0.5) / size * dsize), uint2(dsize) - 1));
+        }
+    }
+    return float4(gs_shade(c.rgb, d, uv, in.pos.xy, p, c.a, nTag, nDepth, sea, fTag, fDepth), tags ? 0.0 : c.a);
 }
 )msl";
 }
