@@ -62,7 +62,7 @@ float3 gs_char_light(float3 c, float4 n, float4 v, bool view, float wrap, float 
     if (view) {  // a cel band at the silhouette, on the side the sun reaches
         float f = 1.0 + dot(gs_unit(n.xyz), gs_unit(v.xyz));
         float band = smoothstep(0.42, 0.6, f) * smoothstep(0.40, 0.62, wrap) * lit;
-        c += (c * 0.8 + warm * sl * 0.25) * band * min(1.0 * k, 1.6);
+        c += (c * 0.55 + warm * sl * 0.2) * band * min(1.0 * k, 1.6);
     }
     return c;
 }
