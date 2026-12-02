@@ -66,7 +66,8 @@ readable and noon is never washed out):
 - **Haze over water.** Water (the material tag, else the sea-level band) takes about 0.7x the haze of land at
   the same distance, so the sea keeps its deep blue (more haze washed it out to a pale periwinkle).
 
-All three scale with the Atmosphere slider. On Vulkan they are off (the push constant is full).
+All three scale with the Atmosphere slider. On Vulkan the sky and sea values travel in a small uniform buffer
+(binding 2), because the 128-byte push constant is full.
 `WWHD_GREAT_SEA_SUN=x,y,z` forces the sun's world direction (the saved states are daytime with the sun mostly
 off-screen); the pass log line prints the sun's direction, screen position, shaft strength and the camera's
 view vector to aim it.

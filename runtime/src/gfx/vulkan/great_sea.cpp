@@ -14,6 +14,7 @@
 #include "stereo.h"
 #include "runtime.h"
 
+#include <cstring>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -22,6 +23,13 @@ namespace gfxvk {
 namespace {
 
 constexpr VkShaderStageFlags kStages = VK_SHADER_STAGE_FRAGMENT_BIT;
+
+// binding 2 (GLSL "GX"): what does not fit the 128-byte push constant
+struct Extras {
+    great_sea::SkyUniforms sky;
+    great_sea::SeaUniforms sea;
+};
+static_assert(sizeof(Extras) == 112, "std140: seven vec4");
 
 const char* kVertex = R"glsl(#version 450
 void main() {
@@ -75,10 +83,11 @@ bool make_layout() {
     if (S.device && S.device != R.device) S = State{};  // a new device: the old objects went with it
     S.device = R.device;
     if (S.layout) return true;
-    VkDescriptorSetLayoutBinding b[2];
+    VkDescriptorSetLayoutBinding b[3];
     for (uint32_t i = 0; i < 2; i++) b[i] = {i, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, kStages, nullptr};
+    b[2] = {2, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, kStages, nullptr};  // the sky and sea blocks (Extras)
     VkDescriptorSetLayoutCreateInfo dci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
-    dci.bindingCount = 2;
+    dci.bindingCount = 3;
     dci.pBindings = b;
     if (vkCreateDescriptorSetLayout(R.device, &dci, nullptr, &S.dsl) != VK_SUCCESS) return false;
     VkPushConstantRange push{kStages, 0, sizeof(great_sea::Uniforms)};
@@ -219,6 +228,13 @@ void great_sea_scene(const uint32_t* regs) {
     }
     const VkPipeline pipe = pipeline_for(color->fmt.pixel);
     if (!pipe || !ensure_copy(color)) return;
+    UploadSlice extras = allocate_upload(sizeof(Extras), 256);
+    {
+        Extras x;
+        x.sky = great_sea::sky_uniforms();
+        great_sea::frame_sea(x.sea);
+        std::memcpy(extras.mapped, &x, sizeof x);
+    }
     VkCommandBuffer cmd = command_buffer();
     // copy the scene aside
     transition_image(color, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_READ_BIT);
@@ -240,16 +256,18 @@ void great_sea_scene(const uint32_t* regs) {
     vk_check(vkAllocateDescriptorSets(R.device, &allocation, &set), "great sea descriptor set");
     VkDescriptorImageInfo ii[2] = {{S.nearest, S.copy->view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
                                    {S.nearest, (depth ? depth : S.copy.get())->view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
-    VkWriteDescriptorSet wr[2]{};
-    for (int k = 0; k < 2; k++) {
+    VkDescriptorBufferInfo bi{extras.buffer, extras.offset, sizeof(Extras)};
+    VkWriteDescriptorSet wr[3]{};
+    for (int k = 0; k < 3; k++) {
         wr[k].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
         wr[k].dstSet = set;
         wr[k].dstBinding = uint32_t(k);
         wr[k].descriptorCount = 1;
-        wr[k].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        wr[k].pImageInfo = &ii[k];
+        wr[k].descriptorType = k < 2 ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER : VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+        if (k < 2) wr[k].pImageInfo = &ii[k];
+        else wr[k].pBufferInfo = &bi;
     }
-    vkUpdateDescriptorSets(R.device, 2, wr, 0, nullptr);
+    vkUpdateDescriptorSets(R.device, 3, wr, 0, nullptr);
     transition_image(color, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
                      VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT);
     VkRenderingAttachmentInfo attachment{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};

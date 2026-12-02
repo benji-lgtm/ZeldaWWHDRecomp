@@ -5,8 +5,7 @@
 // Inputs per frame: the camera (great_sea.cpp on_camera) and the game's sun (cloud_proto Snapshot::sunPos,
 // read from g_env_light.mpSunPacket (+0xA34) -> +0x98, the position the game draws the sun at around the
 // eye; sky_frame.h turns it into the direction sun[0..2] with daylight sun[3] and warmth lit[3]).
-// Metal binds SkyUniforms as fragment buffer 1; Vulkan passes zeros (the push constant is full), so there
-// this whole file is a no-op.
+// Metal binds SkyUniforms as fragment buffer 1; Vulkan puts it at the start of the uniform buffer at binding 2.
 #pragma once
 #include <algorithm>
 #include <cmath>

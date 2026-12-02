@@ -674,11 +674,13 @@ vec3 gs_shade(vec3 enc, float depth, vec2 uv, vec2 pixel, GS p, float alpha, vec
     return src.c_str();
 }
 
-// GLSL 450 fragment shader (Vulkan): the scene copy at binding 0, the depth at binding 1, the push constant
+// GLSL 450 fragment shader (Vulkan): the scene copy at binding 0, the depth at binding 1, the push constant,
+// and at binding 2 the sky and sea blocks (VulkanExtras: 128 bytes is all a push constant is sure to hold)
 inline const char* shader_glsl_prefix() {
     return "#version 450\n"
            "layout(set=0,binding=0) uniform sampler2D sceneImg;\n"
            "layout(set=0,binding=1) uniform sampler2D depthImg;\n"
+           "layout(set=0,binding=2) uniform GX { vec4 k0; vec4 k1; vec4 k2; vec4 e0; vec4 e1; vec4 e2; vec4 e3; } gx;\n"
            "layout(location=0) out vec4 result;\n"
            "layout(push_constant) uniform PC { vec4 v0; vec4 v1; vec4 v2; vec4 v3; vec4 v4; vec4 v5; vec4 v6; vec4 v7; } pc;\n";
 }
@@ -728,9 +730,22 @@ void main() {
             contact = gs_contact(p, d, k, tA, tB);
         }
     }
-    GSSky s = GSSky(vec4(0.0), vec4(0.0), vec4(0.0));  // [sky] off on Vulkan (the push constant is full)
-    // no room for the sea block in Vulkan's push constant: no sun or camera basis (great_sea_sea.h), a clock from the seed
-    GSSea sea = GSSea(vec4(0.0, 1.0, 0.0, 0.0), vec4(0.0), vec4(0.0), vec4(p.v7.w / 60.0, 0.0, 0.0, 0.0));
+    // [sky] sun shafts: open-sky taps towards the sun (great_sea_sky.h), as the Metal main
+    GSSky s = GSSky(gx.k0, gx.k1, gx.k2);
+    s.s2.w = 0.0;
+    float aspect = size.x / size.y;
+    if (s.s0.z > 0.0 && gs_has_depth(p) && gss_falloff(uv, s, aspect) > 0.004) {
+        float j = gss_jitter(gl_FragCoord.xy);
+        float sum = 0.0;
+        for (int i = 0; i < 12; i++) {
+            vec2 q = clamp(gss_tap(uv, s, i, j), vec2(0.0), vec2(1.0));
+            if (textureLod(depthImg, q, 0.0).r < 0.99999) continue;  // geometry blocks the light
+            vec3 e = texelFetch(sceneImg, min(ivec2(q * size), ivec2(size) - 1), 0).rgb;
+            sum += gss_light((gs_flags(p) & 2) != 0 ? sqrt(max(e, vec3(0.0))) : e, q, s, aspect);  // (sqrt: about display-encoded)
+        }
+        s.s2.w = gss_shafts(sum, uv, s, aspect);
+    }
+    GSSea sea = GSSea(gx.e0, gx.e1, gx.e2, gx.e3);  // the sea block (great_sea_sea.h)
     vec4 fTag = vec4(0.0);
     vec4 fDepth = vec4(1.0);
     if (tags && p.v3.w > 0.0 && gs_tag(c.a) == 2) {  // foam: four diagonal neighbours of open water
