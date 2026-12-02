@@ -98,7 +98,7 @@ bool make_layout() {
 
 VkPipeline pipeline_for(VkFormat format) {
     if (auto it = S.pipelines.find(uint32_t(format)); it != S.pipelines.end()) return it->second;
-    const std::string fsSrc = std::string(great_sea::shader_glsl_prefix()) + great_sea::shader_common() + great_sea::shader_glsl_main();
+    const std::string fsSrc = std::string(great_sea::shader_glsl_prefix()) + great_sea::shader_common() + great_sea::contact_shader() + great_sea::shader_glsl_main();
     VkShaderModule vs = shader_module(kVertex, true), fs = shader_module(fsSrc, false);
     VkPipeline pipe = VK_NULL_HANDLE;
     if (vs && fs) {

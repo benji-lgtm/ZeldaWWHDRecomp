@@ -82,6 +82,11 @@ the grade's few percent; Vulkan and Metal splits look the same.
   pixels, the same scale as two identical runs, clouds and waves).
 - **Characters**: a light rim (2 pixels at 720p) on characters, visible at normal size (captures `v3/day3_*`
   in `~/code/gs-captures`). An ink outline outside the silhouette was tried and removed: it looked wrong. Metal only; Vulkan still runs the pass without tags.
+- **Shadows & contact** (`great_sea_contact.h`, slider 0..200%, Performance 0, Balanced 100, Cinematic 130):
+  creases from four symmetric depth pairs (plane-exact: flat ground at any angle gives none) on world pixels,
+  tinted by the sky colour. A contact shade under characters' feet was tried and removed (it doubled the game's
+  own character shadow); pixels with a character among their taps are untouched. Metal only (needs the tags).
+  Captures `contact/day3_*`, `contact/day4_*` in `~/code/gs-captures`.
 - Tests: 774/774 (`great_sea` gained the materials checks: classification, tag round trip at 2 and 8 bits, the
   source rewrite, the flag packing).
 
@@ -107,5 +112,8 @@ combat and effects (a portable state of each is enough). The storm threshold (`k
 **Art assets required from human artists**: none for this slice; per-material work (next milestone) may want
 hand-authored ramps per character.
 
-**Future enhancements**: material recognition → toon ramps and rim light; contact shadows; soft particles;
+**Shadows & contact**: one tap radius (40 units), so a crease band can show a faint second edge on thin posts;
+no temporal filtering (none needed: the kernel is fixed, no noise). Vulkan has no tags, so it is off there.
+
+**Future enhancements**: material recognition → toon ramps and rim light; soft particles;
 an item-menu Settings-page entry for the mode; LUT import for artists.

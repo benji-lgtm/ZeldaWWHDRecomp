@@ -19,6 +19,12 @@ adds what a painter adds to a background plate, not what a physically based rend
 - **Characters read first.** A rim of light just inside character silhouettes (only where the background is
   farther), so Link and the NPCs separate from busy backgrounds. Only characters and props get it. No ink
   outlines: tried, and they fought the game's own look.
+- **Painted creases.** ("Shadows & contact", `great_sea_contact.h`.) Concave corners of the world (wall meets
+  ground, posts, beams against walls) get a short shade band, quantised into two soft steps. The shade takes
+  the sky's colour mixed with the profile's shade tint, never grey, only on world surfaces, fading out by 6000
+  units. Nothing darkens on or around characters: the game draws their shadows, and a contact shade under the
+  feet doubled it (tried, removed). The game's own shadow maps and its broad 960x540 occlusion stay as they
+  are; this adds the small scale they cannot resolve.
 
 ## Must not
 

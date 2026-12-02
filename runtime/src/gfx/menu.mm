@@ -127,7 +127,8 @@ static void load_prefs() {
     if (great_sea::preset() == great_sea::Preset::Custom && pref(@"greatSeaAtmosphere") != nil)
         great_sea::set_controls({[pref(@"greatSeaAtmosphere") floatValue], [pref(@"greatSeaOcean") floatValue],
                                  [pref(@"greatSeaGrade") floatValue], [pref(@"greatSeaBloom") floatValue],
-                                 pref(@"greatSeaCharacters") ? [pref(@"greatSeaCharacters") floatValue] : 1.0f});
+                                 pref(@"greatSeaCharacters") ? [pref(@"greatSeaCharacters") floatValue] : 1.0f,
+                                 pref(@"greatSeaShadows") ? [pref(@"greatSeaShadows") floatValue] : 1.0f});
     // frame rate: fps60 is the mode (0 30 fps, 1 frame interpolation; a saved 2, the retired True 60,
     // loads as 60 fps interpolation; the key predates
     // 120/240 fps), interpFps the interpolation's rate; "keep game speed" for 60 and for 120/240 fps
@@ -161,6 +162,7 @@ static void save_prefs() {
         set_pref(@"greatSeaGrade", @(gs.grade));
         set_pref(@"greatSeaBloom", @(gs.bloom));
         set_pref(@"greatSeaCharacters", @(gs.characters));
+        set_pref(@"greatSeaShadows", @(gs.shadows));
     }
     if (!env_set({"WWHD_INTERP", "WWHD_TRUE60", "WWHD_INTERP_FPS"})) set_pref(@"fps60", @(interp::mode()));
     if (!env_set({"WWHD_INTERP_FPS"})) set_pref(@"interpFps", @(interp::fps()));

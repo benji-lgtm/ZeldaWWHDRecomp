@@ -20,6 +20,8 @@
 #include <cstring>
 #include <string>
 
+#include "great_sea_contact.h"
+
 namespace great_sea {
 
 // ---------------------------------------------------------------- modes, presets, controls
@@ -39,9 +41,10 @@ struct Controls {
     float grade = 1.0f;       // 0..1: how much of the scene profile's grade is applied
     float bloom = 1.0f;       // 0.5..1.5: multiplies the profile's bloom scale (with the Bloom strength slider)
     float characters = 1.0f;  // 0..2: rim light on characters and props (material tags)
+    float shadows = 1.0f;     // 0..2: contact shadows and creases (great_sea_contact.h)
 };
 constexpr float kAtmosphereMax = 2.0f, kOceanMax = 2.0f, kGradeMax = 1.0f, kBloomMin = 0.5f, kBloomMax = 1.5f,
-                kCharactersMax = 2.0f;
+                kCharactersMax = 2.0f, kShadowsMax = 2.0f;
 
 inline Controls clamp(Controls c) {
     auto fix = [](float v, float lo, float hi, float def) { return std::isfinite(v) ? std::clamp(v, lo, hi) : def; };
@@ -50,16 +53,17 @@ inline Controls clamp(Controls c) {
     c.grade = fix(c.grade, 0.0f, kGradeMax, 1.0f);
     c.bloom = fix(c.bloom, kBloomMin, kBloomMax, 1.0f);
     c.characters = fix(c.characters, 0.0f, kCharactersMax, 1.0f);
+    c.shadows = fix(c.shadows, 0.0f, kShadowsMax, 1.0f);
     return c;
 }
 
 // deterministic preset values (Custom: whatever the player set)
 inline Controls preset_controls(Preset p) {
     switch (p) {
-    case Preset::Performance: return {0.75f, 0.0f, 1.0f, 1.0f, 1.0f};   // no sea response: the cheapest path
-    case Preset::Cinematic: return {1.3f, 1.3f, 1.0f, 1.1f, 1.4f};
+    case Preset::Performance: return {0.75f, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f};   // no sea response, no contact taps: the cheapest path
+    case Preset::Cinematic: return {1.3f, 1.3f, 1.0f, 1.1f, 1.4f, 1.3f};
     case Preset::Balanced:
-    default: return {1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+    default: return {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
     }
 }
 // the preset these controls are (Custom when they match none): the Settings window shows Custom after a slider moved
@@ -68,7 +72,7 @@ inline Preset match_preset(const Controls& c) {
         const Controls p = preset_controls(Preset(i));
         auto same = [](float a, float b) { return std::fabs(a - b) < 0.005f; };
         if (same(c.atmosphere, p.atmosphere) && same(c.ocean, p.ocean) && same(c.grade, p.grade) && same(c.bloom, p.bloom) &&
-            same(c.characters, p.characters))
+            same(c.characters, p.characters) && same(c.shadows, p.shadows))
             return Preset(i);
     }
     return Preset::Custom;
@@ -445,10 +449,11 @@ inline void build_uniforms(const Profile& p, const FrameInputs& in, Uniforms& u)
     u.v[7][0] = c.grade;
     u.v[7][1] = float(int(in.debug));
     // flags: 1 depth, 2 linear input, 4 material tags; above them the characters' strength in hundredths
-    // (the block stays 128 bytes, Vulkan's guaranteed push-constant size)
+    // (0..200, 8 bits) and above that the shadows' strength in hundredths (great_sea_contact.h); the largest
+    // value, 8 * (200 + 256 * 200), is exact in a float (the block stays 128 bytes, Vulkan's push-constant size)
     const bool tags = depth && in.tags;
     u.v[7][2] = float((depth ? 1 : 0) + (in.linearInput ? 2 : 0) + (tags ? 4 : 0) +
-                      8 * (tags ? int(std::lround(c.characters * 100.0f)) : 0));
+                      8 * (tags ? int(std::lround(c.characters * 100.0f)) + 256 * int(std::lround(c.shadows * 100.0f)) : 0));
     u.v[7][3] = float(in.seed & 0xFFFF);
 }
 inline Grade grade_of(const Uniforms& u) {
@@ -564,16 +569,18 @@ bool gs_has_depth(GS p) { return (gs_flags(p) & 1) != 0; }
 int gs_tag(float a) { return int(clamp(a * 3.0 + 0.5, 0.0, 3.0)); }  // 0 other, 1 world, 2 water, 3 character
 float gs_viewz(float d, GS p) { return p.v0.z * p.v0.w / (p.v0.w - min(d, 0.99999) * (p.v0.w - p.v0.z)); }
 // enc: the scene's colour; depth and alpha (the material tag) at this pixel; nTag / nDepth: the tags and depths
-// one rim width to the left, right, above and below
-vec3 gs_shade(vec3 enc, float depth, vec2 uv, vec2 pixel, GS p, float alpha, vec4 nTag, vec4 nDepth) {
+// one rim width to the left, right, above and below; contact: the shadows-and-contact multiplier
+// (great_sea_contact.h gs_contact, 1 = none)
+vec3 gs_shade(vec3 enc, float depth, vec2 uv, vec2 pixel, GS p, float alpha, vec4 nTag, vec4 nDepth, vec3 contact) {
     int dbg = int(p.v7.y + 0.5);
     int flags = gs_flags(p);
     bool linearIn = (flags & 2) != 0;
     bool tags = (flags & 4) != 0;
-    float chars = float(flags / 8) / 100.0;
+    float chars = float((flags / 8) % 256) / 100.0;
     int mat = tags ? gs_tag(alpha) : 0;
     vec3 orig = linearIn ? max(enc, vec3(0.0)) : gs_lin(enc);
     vec3 c = orig;
+    if (dbg != 7) c = c * contact;  // hook: shadows & contact (great_sea_contact.h), before the haze covers it
     float haze = 0.0;
     float dist = 0.0;
     float height = 0.0;
@@ -690,7 +697,30 @@ void main() {
             nDepth[i] = textureLod(depthImg, (vec2(q) + 0.5) / size, 0.0).r;
         }
     }
-    result = vec4(gs_shade(c.rgb, d, uv, gl_FragCoord.xy, p, c.a, nTag, nDepth), tags ? 0.0 : c.a);
+    // shadows & contact (great_sea_contact.h): four symmetric pairs of depth taps on world pixels,
+    // their tags only where a pair is in a crease
+    vec3 contact = vec3(1.0);
+    float cr = gs_contact_radius(p, d, c.a, size.y);
+    if (cr > 0.0) {
+        vec4 dA = vec4(1.0), dB = vec4(1.0);
+        ivec2 lim = ivec2(size) - 1;
+        for (int i = 0; i < 4; i++) {
+            ivec2 o = ivec2(round(gs_contact_dir(i) * cr));
+            dA[i] = textureLod(depthImg, (vec2(clamp(px + o, ivec2(0), lim)) + 0.5) / size, 0.0).r;
+            dB[i] = textureLod(depthImg, (vec2(clamp(px - o, ivec2(0), lim)) + 0.5) / size, 0.0).r;
+        }
+        vec4 k = gs_crease(p, d, dA, dB);
+        if (dot(k, vec4(1.0)) > 0.0) {
+            vec4 tA, tB;
+            for (int i = 0; i < 4; i++) {
+                ivec2 o = ivec2(round(gs_contact_dir(i) * cr));
+                tA[i] = texelFetch(sceneImg, clamp(px + o, ivec2(0), lim), 0).a;
+                tB[i] = texelFetch(sceneImg, clamp(px - o, ivec2(0), lim), 0).a;
+            }
+            contact = gs_contact(p, d, k, tA, tB);
+        }
+    }
+    result = vec4(gs_shade(c.rgb, d, uv, gl_FragCoord.xy, p, c.a, nTag, nDepth, contact), tags ? 0.0 : c.a);
 }
 )glsl";
 }
@@ -731,7 +761,30 @@ fragment float4 gs_fs(GsVOut in [[stage_in]], constant GS& p [[buffer(0)]], text
             nDepth[i] = depth.read(min(uint2((float2(q) + 0.5) / size * dsize), uint2(dsize) - 1));
         }
     }
-    return float4(gs_shade(c.rgb, d, uv, in.pos.xy, p, c.a, nTag, nDepth), tags ? 0.0 : c.a);
+    // shadows & contact (great_sea_contact.h): four symmetric pairs of depth taps on world pixels,
+    // their tags only where a pair is in a crease
+    float3 contact = float3(1.0);
+    float cr = gs_contact_radius(p, d, c.a, size.y);
+    if (cr > 0.0) {
+        float4 dA = float4(1.0), dB = float4(1.0);
+        int2 lim = int2(size) - 1;
+        for (int i = 0; i < 4; i++) {
+            int2 o = int2(round(gs_contact_dir(i) * cr));
+            dA[i] = depth.read(min(uint2((float2(clamp(int2(px) + o, int2(0), lim)) + 0.5) / size * dsize), uint2(dsize) - 1));
+            dB[i] = depth.read(min(uint2((float2(clamp(int2(px) - o, int2(0), lim)) + 0.5) / size * dsize), uint2(dsize) - 1));
+        }
+        float4 k = gs_crease(p, d, dA, dB);
+        if (dot(k, float4(1.0)) > 0.0) {
+            float4 tA, tB;
+            for (int i = 0; i < 4; i++) {
+                int2 o = int2(round(gs_contact_dir(i) * cr));
+                tA[i] = scene.read(uint2(clamp(int2(px) + o, int2(0), lim))).a;
+                tB[i] = scene.read(uint2(clamp(int2(px) - o, int2(0), lim))).a;
+            }
+            contact = gs_contact(p, d, k, tA, tB);
+        }
+    }
+    return float4(gs_shade(c.rgb, d, uv, in.pos.xy, p, c.a, nTag, nDepth, contact), tags ? 0.0 : c.a);
 }
 )msl";
 }
