@@ -5,7 +5,7 @@
 // looking down into open water, greener shallows, and a slow drifting variation of the open sea.
 //
 // Per-frame inputs that do not fit the pass's 128-byte block live in a second small block (SeaUniforms, Metal
-// fragment buffer 1). Vulkan has no room for it (128 bytes is its guaranteed push-constant size) and no
+// fragment buffer 2). Vulkan has no room for it (128 bytes is its guaranteed push-constant size) and no
 // material tags yet: its main passes a block without sun or camera basis, so it gets the colour depth and the
 // variation only (no sparkles, no foam).
 #pragma once

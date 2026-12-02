@@ -571,7 +571,7 @@ int gs_flags(GS p) { return int(p.v7.z + 0.5); }
 bool gs_has_depth(GS p) { return (gs_flags(p) & 1) != 0; }
 int gs_tag(float a) { return int(clamp(a * 3.0 + 0.5, 0.0, 3.0)); }  // 0 other, 1 world, 2 water, 3 character
 float gs_viewz(float d, GS p) { return p.v0.z * p.v0.w / (p.v0.w - min(d, 0.99999) * (p.v0.w - p.v0.z)); }
-)common") + sea_shader() + R"common(
+)common" + sea_shader() + R"common(
 // enc: the scene's colour; depth and alpha (the material tag) at this pixel; nTag / nDepth: the tags and depths
 // one rim width to the left, right, above and below; contact: the shadows-and-contact multiplier
 // (great_sea_contact.h gs_contact, 1 = none); s: sky and air (great_sea_sky.h; zeros: off), s.s2.w the
