@@ -1,0 +1,319 @@
+// Great Sea Renderer host-side checks (runtime/src/gfx/great_sea.h): colour conversions, the highlight
+// shoulder, the grade's guarantees (no clipping of what the game drew at or below white, protected blacks
+// and skin), profile blending and smoothing, presets, stage classification, uniform packing.
+#include "gfx/great_sea.h"
+
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+
+using namespace great_sea;
+
+static bool near(float a, float b, float eps = 1e-4f) { return std::fabs(a - b) <= eps; }
+
+static void colour_conversions() {
+    for (int i = 0; i <= 255; i++) {
+        const float e = float(i) / 255.0f;
+        assert(near(linear_to_srgb(srgb_to_linear(e)), e, 1e-5f));
+    }
+    assert(near(srgb_to_linear(0.0f), 0.0f) && near(srgb_to_linear(1.0f), 1.0f));
+    assert(near(srgb_to_linear(0.5f), 0.21404f, 1e-4f));  // the IEC 61966-2-1 curve
+    assert(srgb_to_linear(-0.1f) == 0.0f);
+    // monotonic
+    float prev = -1;
+    for (int i = 0; i <= 1000; i++) {
+        const float v = linear_to_srgb(float(i) / 1000.0f);
+        assert(v >= prev);
+        prev = v;
+    }
+}
+
+static void shoulder_curve() {
+    // identity without headroom
+    for (float m : {0.0f, 0.3f, 1.0f, 1.4f}) assert(shoulder(m, 1.0f) == m);
+    for (float H : {1.02f, 1.1f, 1.25f, 1.5f}) {
+        const float k = shoulder_knee(H);
+        assert(near(k, 2.0f - H));
+        assert(near(shoulder(H, H), 1.0f, 1e-6f));  // the grade's maximum lands on white
+        assert(shoulder(k * 0.5f, H) == k * 0.5f);  // below the knee: untouched
+        // C1 at the knee: slope 1
+        const float d = 1e-3f * (H - 1.0f);  // the slope there is 1 - t, t = d / (2(H - 1))
+        assert(near((shoulder(k + d, H) - shoulder(k, H)) / d, 1.0f, 2e-3f));
+        // monotonic and never above white within [0, H]
+        float prev = -1;
+        for (int i = 0; i <= 400; i++) {
+            const float m = H * float(i) / 400.0f;
+            const float y = shoulder(m, H);
+            assert(y >= prev - 1e-7f && y <= 1.0f + 1e-6f);
+            prev = y;
+        }
+    }
+}
+
+static Grade grade_for(ProfileId id, float intensity = 1.0f) {
+    FrameInputs in;
+    in.controls.grade = intensity;
+    Uniforms u;
+    build_uniforms(profile(id), in, u);
+    return grade_of(u);
+}
+
+static void grade_guarantees() {
+    for (int id = 0; id < kProfiles; id++) {
+        const Grade g = grade_for(ProfileId(id));
+        assert(g.headroom >= 1.0f);
+        // nothing the game drew at or below white leaves [0, 1]: no clipped character colours
+        for (int r = 0; r <= 8; r++)
+            for (int gg = 0; gg <= 8; gg++)
+                for (int b = 0; b <= 8; b++) {
+                    const float in[3] = {r / 8.0f, gg / 8.0f, b / 8.0f};
+                    float out[3];
+                    grade(g, in, out);
+                    for (float v : out) assert(v >= 0.0f && v <= 1.0f + 1e-5f && std::isfinite(v));
+                }
+        // black stays black; deep shadows are not crushed below 85% of their value
+        const float black[3] = {0, 0, 0};
+        float out[3];
+        grade(g, black, out);
+        assert(out[0] == 0 && out[1] == 0 && out[2] == 0);
+        const float deep[3] = {0.004f, 0.004f, 0.004f};
+        grade(g, deep, out);
+        assert(luma(out) >= 0.85f * luma(deep));
+    }
+    // intensity 0 is the identity
+    const Grade off = grade_for(ProfileId::Sunset, 0.0f);
+    const float c[3] = {0.3f, 0.5f, 0.7f};
+    float o[3];
+    grade(off, c, o);
+    assert(near(o[0], c[0], 1e-6f) && near(o[1], c[1], 1e-6f) && near(o[2], c[2], 1e-6f));
+    // skin is protected: a skin tone's saturation changes less than a sky blue's under the same grade
+    const Grade day = grade_for(ProfileId::Day);
+    auto sat = [](const float* v) {
+        const float mx = std::fmax(v[0], std::fmax(v[1], v[2])), mn = std::fmin(v[0], std::fmin(v[1], v[2]));
+        return mx > 0 ? (mx - mn) / mx : 0.0f;
+    };
+    const float skin[3] = {srgb_to_linear(0.94f), srgb_to_linear(0.78f), srgb_to_linear(0.66f)};
+    const float sky[3] = {srgb_to_linear(0.35f), srgb_to_linear(0.65f), srgb_to_linear(0.95f)};
+    assert(skin_weight(skin) > 0.5f && skin_weight(sky) == 0.0f);
+    // with a saturation boost, protection keeps a skin tone's saturation nearer to the original
+    Grade boost = day, unprotected = day;
+    boost.saturation = unprotected.saturation = 1.15f;
+    unprotected.skinProtect = 0.0f;
+    float gp[3], gu[3];
+    grade(boost, skin, gp);
+    grade(unprotected, skin, gu);
+    assert(std::fabs(sat(gp) - sat(skin)) < std::fabs(sat(gu) - sat(skin)));
+    // the treatment stays close to the original: mid tones move by at most a few percent of luminance
+    for (int id = 0; id < kProfiles; id++) {
+        const Grade g = grade_for(ProfileId(id));
+        const float mid[3] = {0.2f, 0.2f, 0.2f};
+        grade(g, mid, o);
+        assert(std::fabs(luma(o) / luma(mid) - 1.0f) < 0.2f);
+    }
+}
+
+static void profiles_and_blending() {
+    // a single weight is that profile
+    for (int id = 0; id < kProfiles; id++) {
+        const Profile b = blend(single(ProfileId(id)));
+        const Profile& p = profile(ProfileId(id));
+        assert(near(b.density, p.density, 1e-9f) && near(b.maxOpacity, p.maxOpacity) && near(b.contrast, p.contrast));
+        assert(p.maxOpacity <= 0.5f);  // silhouettes stay readable
+        assert(p.exposureEv >= -0.25f && p.exposureEv <= 0.25f);
+    }
+    // weights are normalised; a half blend is the midpoint
+    Weights w;
+    w.w[int(ProfileId::Day)] = 2, w.w[int(ProfileId::Night)] = 2;
+    const Profile mid = blend(w);
+    assert(near(mid.start, 0.5f * (profile(ProfileId::Day).start + profile(ProfileId::Night).start), 1e-2f));
+    // no weights: Day
+    assert(near(blend(Weights{}).contrast, profile(ProfileId::Day).contrast));
+    // outdoor weights
+    auto sum = [](const Weights& x) {
+        float s = 0;
+        for (float v : x.w) s += v;
+        return s;
+    };
+    const Weights noon = outdoor_weights(1, 0, 0);
+    assert(near(noon.w[int(ProfileId::Day)], 1) && near(sum(noon), 1));
+    const Weights dusk = outdoor_weights(1, 1, 0);
+    assert(near(dusk.w[int(ProfileId::Sunset)], 1));
+    const Weights night = outdoor_weights(0, 0, 0);
+    assert(near(night.w[int(ProfileId::Night)], 1));
+    const Weights storm = outdoor_weights(1, 0, 1);
+    assert(near(storm.w[int(ProfileId::Storm)], 1) && near(sum(storm), 1));
+    assert(near(sum(outdoor_weights(0.3f, 0.6f, 0.4f)), 1, 1e-5f));
+    assert(near(sum(outdoor_weights(NAN, NAN, NAN)), 1));
+    // storm calibration: clear below the start, full above the end, smooth in between
+    assert(storm_amount(0.0f) == 0 && storm_amount(kStormStart) == 0 && near(storm_amount(kStormFull), 1) && storm_amount(NAN) == 0);
+    assert(storm_amount(0.75f) > 0 && storm_amount(0.75f) < 1);
+}
+
+static void smoothing() {
+    // converges, without overshoot, and in the time constant's proportion
+    float v = 0;
+    for (int i = 0; i < 60; i++) v = approach(v, 1.0f, 1.0f / 60.0f, kProfileTau);
+    assert(near(v, 1.0f - std::exp(-1.0f / kProfileTau), 1e-3f));
+    for (int i = 0; i < 6000; i++) v = approach(v, 1.0f, 1.0f / 60.0f, kProfileTau);
+    assert(v <= 1.0f && near(v, 1.0f, 1e-4f));
+    // a long gap (loading) snaps; a NaN state recovers
+    assert(approach(0.0f, 1.0f, 2.0f, kProfileTau) == 1.0f);
+    assert(approach(NAN, 0.5f, 0.016f, kProfileTau) == 0.5f);
+    // frame-rate independent: 60 steps of 1/60 s equal 30 steps of 1/30 s
+    float a = 0, b = 0;
+    for (int i = 0; i < 60; i++) a = approach(a, 1.0f, 1.0f / 60.0f, kProfileTau);
+    for (int i = 0; i < 30; i++) b = approach(b, 1.0f, 1.0f / 30.0f, kProfileTau);
+    assert(near(a, b, 1e-4f));
+}
+
+static void presets_and_modes() {
+    for (int i = 0; i < kPresetCount - 1; i++) {
+        const Controls c = preset_controls(Preset(i));
+        assert(match_preset(c) == Preset(i));  // deterministic and recognised
+        const Controls k = clamp(c);
+        assert(near(k.atmosphere, c.atmosphere) && near(k.ocean, c.ocean) && near(k.grade, c.grade) && near(k.bloom, c.bloom));
+    }
+    Controls custom = preset_controls(Preset::Balanced);
+    custom.atmosphere = 0.42f;
+    assert(match_preset(custom) == Preset::Custom);
+    // Performance skips the sea response
+    assert(preset_controls(Preset::Performance).ocean == 0.0f);
+    // clamping: out of range and NaN (a hand-edited settings file)
+    Controls bad{NAN, 99.0f, -3.0f, 0.0f};
+    bad = clamp(bad);
+    assert(bad.atmosphere == 1.0f && bad.ocean == kOceanMax && bad.grade == 0.0f && bad.bloom == kBloomMin);
+    Mode m;
+    assert(parse_mode("vanilla", m) && m == Mode::Vanilla);
+    assert(parse_mode("GreatSea", m) && m == Mode::GreatSea);
+    assert(parse_mode("1", m) && m == Mode::Enhanced);
+    assert(!parse_mode("bogus", m) && !parse_mode(nullptr, m) && !parse_mode("", m));
+    ProfileId p;
+    assert(parse_profile("sunset", p) && p == ProfileId::Sunset && !parse_profile("sun", p));
+    // the default mode is Vanilla (a fresh or older settings file changes nothing)
+    assert(int(Mode::Vanilla) == 0);
+}
+
+static void stages() {
+    assert(classify_stage("M_NewD2") == SceneClass::Dungeon);
+    assert(classify_stage("kindan") == SceneClass::Dungeon);
+    assert(classify_stage("LinkRM") == SceneClass::Interior);
+    assert(classify_stage("sea") == SceneClass::Interior);  // (only used for frames without a sky)
+    assert(classify_stage("") == SceneClass::Unknown && classify_stage(nullptr) == SceneClass::Unknown);
+}
+
+static void uniforms_and_geometry() {
+    // a level camera looking along +z from 500 above the sea
+    FrameInputs in;
+    in.cam.eye[0] = 0, in.cam.eye[1] = 500, in.cam.eye[2] = 0;
+    in.cam.center[0] = 0, in.cam.center[1] = 500, in.cam.center[2] = 1000;
+    in.cam.up[0] = 0, in.cam.up[1] = 1, in.cam.up[2] = 0;
+    in.cam.znear = 10, in.cam.zfar = 200000, in.cam.tanY = 0.5f, in.cam.valid = true;
+    in.depthValid = true;
+    in.outdoors = true;
+    in.aspect = 21.0f / 9.0f;  // ultrawide: tanX follows the target
+    Uniforms u;
+    build_uniforms(profile(ProfileId::Day), in, u);
+    assert(near(u.v[0][0], 0.5f * 21.0f / 9.0f) && near(u.v[0][1], 0.5f));
+    assert(near(u.v[1][0], 0.0f) && near(u.v[1][1], 0.0f) && near(u.v[1][2], 1.0f) && near(u.v[1][3], 500.0f));
+    // the ray through the bottom edge (ndc y = -1) descends tanY per unit of depth: it meets the sea at z = 1000
+    const float dy = u.v[1][0] + (-1.0f * u.v[0][1]) * u.v[1][2];
+    assert(near(u.v[1][3] + 1000.0f * dy, 0.0f, 1e-3f));
+    assert(u.v[2][3] > 0 && u.v[3][3] > 0 && u.v[7][2] == 1.0f);
+    in.linearInput = true;  // flags: depth 1 + linear 2
+    build_uniforms(profile(ProfileId::Day), in, u);
+    assert(u.v[7][2] == 3.0f);
+    in.linearInput = false;
+    // looking down 45 degrees: forward.y = -0.7071
+    in.cam.center[1] = 500 - 1000, in.cam.center[2] = 1000;
+    build_uniforms(profile(ProfileId::Day), in, u);
+    assert(near(u.v[1][0], -0.70711f, 1e-4f) && near(u.v[1][2], 0.70711f, 1e-4f));
+    // without depth or camera: no atmosphere, no sea response, the grade still applies
+    in.depthValid = false;
+    build_uniforms(profile(ProfileId::Day), in, u);
+    assert(u.v[2][3] == 0 && u.v[3][3] == 0 && u.v[7][2] == 0 && u.v[7][0] == 1.0f);
+    in.depthValid = true;
+    in.cam.valid = false;
+    build_uniforms(profile(ProfileId::Day), in, u);
+    assert(u.v[2][3] == 0);
+    // indoors: the game's fog colour is not used, the sea response is off
+    in.cam.valid = true;
+    in.outdoors = false;
+    in.gameFog[0] = 1, in.gameFog[1] = 0, in.gameFog[2] = 0;
+    build_uniforms(profile(ProfileId::Interior), in, u);
+    assert(near(u.v[2][0], profile(ProfileId::Interior).haze[0]) && u.v[3][3] == 0);
+    // atmosphere control scales opacity, capped
+    in.controls.atmosphere = 2.0f;
+    build_uniforms(profile(ProfileId::Storm), in, u);
+    assert(u.v[2][3] <= 0.75f);
+    for (auto& row : u.v)
+        for (float v : row) assert(std::isfinite(v));
+    // the TV picture test
+    assert(is_tv_scene(1280, 720) && is_tv_scene(1920, 1080) && !is_tv_scene(854, 480) && !is_tv_scene(640, 360 * 2));
+}
+
+static void shader_source() {
+    // both backends compile the same body (great_sea_shader_test compiles them); the entry points exist
+    assert(std::strstr(shader_common(), "vec3 gs_shade("));
+    assert(std::strstr(shader_glsl_main(), "gs_shade(") && std::strstr(shader_msl_main(), "fragment float4 gs_fs"));
+    // no GLSL-only constructs that MSL rejects
+    for (const char* bad : {"inout ", "texture(", "gl_", "uniform "}) assert(!std::strstr(shader_common(), bad));
+}
+
+static void materials() {
+    // the traits measured on Outset Island (tools/great_sea_shader_map.py)
+    ShaderTraits link{6, true, 2, 0}, prop{6, true, 2, 0}, ground{5, true, 3, 0}, cliff{4, true, 3, 0}, sea{5, false, 3, 0},
+        surf{3, false, 3, 0}, hud{1, false, 0, 2}, sky{1, false, 0, 0}, regsOnly{6, true, 2, 4};
+    assert(classify(link) == Material::Actor && classify(prop) == Material::Actor);
+    assert(classify(ground) == Material::World && classify(cliff) == Material::World);
+    assert(classify(sea) == Material::Water && classify(surf) == Material::Water);
+    assert(classify(hud) == Material::Other && classify(sky) == Material::Other && classify(regsOnly) == Material::Other);
+    // the tag survives a two-bit alpha (RGB10A2) and an 8-bit one
+    for (Material m : {Material::Other, Material::World, Material::Water, Material::Actor}) {
+        const float a = tag_alpha(m);
+        assert(tag_of(a) == m);
+        assert(tag_of(std::round(a * 3.0f) / 3.0f) == m && tag_of(std::round(a * 255.0f) / 255.0f) == m);
+    }
+    assert(tag_of(-1.0f) == Material::Other && tag_of(2.0f) == Material::Actor);
+    // the rewrite: the tag before every return of the entry point, after the shader's own output
+    std::string src = "out.passPixelColor0 = x;\nif (a) { return out; }\nreturn out;\n";
+    assert(add_tag_write(src, "out.passPixelColor0", "return out;", Material::Actor));
+    assert(src == "out.passPixelColor0 = x;\nif (a) { out.passPixelColor0.w = 1.000000;\nreturn out; }\n"
+                  "out.passPixelColor0.w = 1.000000;\nreturn out;\n");
+    std::string none = "return out;";
+    assert(!add_tag_write(none, "out.passPixelColor0", "return out;", Material::World) && none == "return out;");
+    std::string noReturn = "out.passPixelColor0 = x;";
+    assert(!add_tag_write(noReturn, "out.passPixelColor0", "return out;", Material::World));
+    // the flags: tags only with depth; the characters' strength packed above them
+    FrameInputs in;
+    in.depthValid = true;
+    in.cam.eye[0] = 0, in.cam.eye[1] = 500, in.cam.eye[2] = 0;
+    in.cam.center[0] = 0, in.cam.center[1] = 500, in.cam.center[2] = 1000;
+    in.cam.up[0] = 0, in.cam.up[1] = 1, in.cam.up[2] = 0;
+    in.cam.znear = 10, in.cam.zfar = 200000, in.cam.tanY = 0.5f, in.cam.valid = true;
+    in.tags = true;
+    in.controls.characters = 1.4f;
+    Uniforms u;
+    build_uniforms(profile(ProfileId::Day), in, u);
+    const int flags = int(u.v[7][2] + 0.5f);
+    assert((flags & 1) && (flags & 4) && flags / 8 == 140);
+    in.depthValid = false;
+    build_uniforms(profile(ProfileId::Day), in, u);
+    assert(!(int(u.v[7][2] + 0.5f) & 4));
+    assert(clamp(Controls{1, 1, 1, 1, 9.0f}).characters == kCharactersMax);
+}
+
+int main() {
+    materials();
+    colour_conversions();
+    shoulder_curve();
+    grade_guarantees();
+    profiles_and_blending();
+    smoothing();
+    presets_and_modes();
+    stages();
+    uniforms_and_geometry();
+    shader_source();
+    std::puts("great_sea: ok");
+    return 0;
+}

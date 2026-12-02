@@ -1,3 +1,4 @@
+#include "great_sea.h"
 #include "gamepad_backdrop.h"
 #include "metal_gamepad_backdrop.h"
 #include "metal_draw_replay.h"
@@ -392,6 +393,10 @@ struct Shader {
     // depth attachment (gfx/msl_depth_output.h, get_pipeline); compiled on first use. Same key (recipes
     // name the shader), own copy of the translation's metadata (depthMask off) and source.
     Shader* noDepth = nullptr;
+    // Great Sea: what the program draws (great_sea::classify) and, for a 3D material, the same program writing
+    // its tag into colour 0's alpha; used only while the mode runs, for draws into the scene (get_pipeline)
+    great_sea::Material material = great_sea::Material::Other;
+    Shader* tagged = nullptr;
 };
 
 // A Metal compile or pipeline build can fail for reasons that have nothing to do with the source:
@@ -946,6 +951,7 @@ static void verify_key(const uint32_t* regs, bool vertex, LatteFetchShader* fs, 
 
 // the variant of a depth-writing pixel shader without its depth output (Shader::noDepth), or nullptr. Made
 // while the translation's text is still there; compiled on first use (compile_deferred).
+static Shader* make_variant(const Shader* s, const std::string& src);
 static Shader* make_no_depth_variant(const Shader* s) {
     if (!s->dec || !s->dec->depthMask || !s->dec->strBuf_shaderSource) return nullptr;
     std::string src = s->dec->strBuf_shaderSource->c_str();
@@ -954,12 +960,33 @@ static Shader* make_no_depth_variant(const Shader* s) {
             (unsigned long long)s->key);
         return nullptr;
     }
+    Shader* v = make_variant(s, src);
+    v->dec->depthMask = false;
+    return v;
+}
+// Great Sea: the material of a translated pixel shader, and its tag-writing variant (great_sea.h materials)
+static Shader* make_tagged_variant(Shader* s) {
+    const auto& d = *s->dec;
+    great_sea::ShaderTraits t;
+    t.textures = d.textureUnitListCount;
+    if (t.textures) t.firstIsArray = d.textureUnitDim[*std::min_element(d.textureUnitList, d.textureUnitList + t.textures)] ==
+                                     Latte::E_DIM::DIM_2D_ARRAY;
+    t.blocks = (int)d.list_remappedUniformEntries_bufferGroups.size();
+    t.registers = (int)d.list_remappedUniformEntries_register.size();
+    s->material = great_sea::classify(t);
+    if (s->material == great_sea::Material::Other || s->kind != gfx::ProgramKind::Other || d.depthMask ||
+        !(d.pixelColorOutputMask & 1) || !d.strBuf_shaderSource)
+        return nullptr;
+    std::string src = d.strBuf_shaderSource->c_str();
+    if (!great_sea::add_tag_write(src, "out.passPixelColor0", "return out;", s->material)) return nullptr;
+    return make_variant(s, src);
+}
+static Shader* make_variant(const Shader* s, const std::string& src) {
     auto* v = new Shader();
     v->key = s->key;
     v->kind = s->kind;
     v->gatherUnits = s->gatherUnits;
     v->dec = new LatteDecompilerShader(*s->dec);  // bindings and outputs as translated (no owned pointers but the text)
-    v->dec->depthMask = false;
     v->dec->strBuf_shaderSource = new StringBuf((uint32)src.size() + 1);
     v->dec->strBuf_shaderSource->add(std::string_view(src));
     v->state = CS_DEFERRED;
@@ -1004,8 +1031,20 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
         use.failed = s;  // per linkage: the variant words need the program's analysis
         return s;
     }
+    if (!vertex && getenv("WWHD_GREAT_SEA_SHADER_LOG")) {  // material work: what each pixel shader reads
+        const auto& d = *s->dec;
+        std::string units;
+        for (uint32_t i = 0; i < d.textureUnitListCount; ++i) {
+            const uint8_t u = d.textureUnitList[i];
+            units += std::to_string(u) + ":" + std::to_string((int)d.textureUnitDim[u]) + (d.textureUsesDepthCompare[u] ? "c " : " ");
+        }
+        LOG("[gs shader] ps %08X size %u hash %016llx out %x uniforms %zu+%zu tex %s", addr, size,
+            (unsigned long long)program_hash(addr, size), d.pixelColorOutputMask, d.list_remappedUniformEntries_register.size(),
+            d.list_remappedUniformEntries_bufferGroups.size(), units.c_str());
+    }
     if (!vertex) s->gatherUnits = gfx::area_sample::gathered_units(s->dec->strBuf_shaderSource->c_str(), true);
     if (!vertex) s->noDepth = make_no_depth_variant(s);
+    if (!vertex) s->tagged = make_tagged_variant(s);
     if (!use.known) {
         const auto& dec = *s->dec;
         use.unitCount = (uint8_t)std::clamp((int)dec.textureUnitListCount, 0, (int)LATTE_NUM_MAX_TEX_UNITS);
@@ -1199,7 +1238,19 @@ struct TargetFormats {
 static void cache_record_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, uint64_t fsKey, const TargetFormats& t);
 
 static id<MTLRenderPipelineState> get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, LatteFetchShader* fs,
-                                               uint64_t fsKey, const TargetFormats& tf, unsigned backdropCoverage = 0) {
+                                               uint64_t fsKey, const TargetFormats& tf, unsigned backdropCoverage = 0,
+                                               bool tag = false) {
+    // Great Sea: the program that also writes its material tag, colour 0's alpha written (great_sea.h)
+    if (tag && ps->tagged && tf.color[0]) {
+        retry_failed_compile(ps->tagged);
+        compile_deferred(ps->tagged);
+        // never waited for: the untagged program draws until the variant is ready (no stall when the mode is
+        // turned on; the pass treats untagged pixels as before)
+        if (ps->tagged->state.load(std::memory_order_acquire) == CS_READY) ps = ps->tagged;
+        else tag = false;
+    } else {
+        tag = false;
+    }
     // no depth attachment: a pixel shader that writes depth goes in without its depth output. Metal refuses
     // the pipeline otherwise and then also every other pipeline of that fragment function, depth attachment
     // or not, for the rest of the session (gfx/msl_depth_output.h)
@@ -1227,6 +1278,7 @@ static id<MTLRenderPipelineState> get_pipeline(const uint32_t* regs, Shader* vs,
     h = hash_regs(regs, REGADDR::CB_COLOR_CONTROL, 1, h);
     h = hash_regs(regs, REGADDR::CB_TARGET_MASK, 1, h);
     if (backdropCoverage) h = hash_bytes(&backdropCoverage, sizeof backdropCoverage, h);
+    if (tag) h ^= 0x9E3779B97F4A7C15ull;
     auto it = g_pipelines.find(h);
     Pipeline* pl;
     if (it != g_pipelines.end()) {
@@ -1240,7 +1292,7 @@ static id<MTLRenderPipelineState> get_pipeline(const uint32_t* regs, Shader* vs,
         pl = new Pipeline();
         g_pipelines[h] = pl;
         render_objects::set_pipelines(g_pipelines.size());
-        if (!backdropCoverage) cache_record_pipeline(regs, vs, ps, fsKey, tf);
+        if (!backdropCoverage && !tag) cache_record_pipeline(regs, vs, ps, fsKey, tf);
         pipeline_groups::note_created();
         // the setup's model sweep, record only (WWHD_DSWEEP_RECORD_ONLY=1): the recipe is appended, the pipeline never
         // built; its draws are left out (nobody sees the hidden sweep)
@@ -1317,6 +1369,7 @@ static id<MTLRenderPipelineState> get_pipeline(const uint32_t* regs, Shader* vs,
                 ca.destinationAlphaBlendFactor = ca.destinationRGBBlendFactor;
             }
         }
+        if (tag && i == 0) ca.writeMask |= MTLColorWriteMaskAlpha;  // unblended only (draw): the tag is the alpha
     }
     if (backdropCoverage)
         gamepad_capture_coverage(d.colorAttachments[0], backdropCoverage == 2);
@@ -1720,7 +1773,7 @@ static void bind_stage(id<MTLRenderCommandEncoder> enc, const uint32_t* regs, Sh
             }
             // Apply once before the Gaussian/mip chain, preserving the game's threshold and haze.
             if (!vertex && (regs[mmSQ_PGM_START_PS] << 8) == 0x44F91200)
-                render::scale_bloom_uniforms(dst, buf.size() - dec->uniform.loc_remapped);
+                render::scale_bloom_uniforms(dst, buf.size() - dec->uniform.loc_remapped, great_sea::bloom_scale());
             // AO mode 2: the occlusion pass's VS (44BDF900) scales its noise coordinates by remapped[0].w
             // for a 640x360 grid; the pass draws 960x540, so tile the 4x4 noise per output pixel instead
             if (vertex && ao_mode() == 2 && sh->kind == gfx::ProgramKind::OcclusionVertex)
@@ -2780,7 +2833,11 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     for (int i = 0; i < 8; i++)
         if (colors[i]) tf.color[i] = colors[i]->format;
     if (depth) tf.depth = depth->format;
-    id<MTLRenderPipelineState> pipe = get_pipeline(regs, vs, ps, fs, fsKey, tf, backdropReplay ? backdropCapture->coverage : 0);
+    // blended draws keep their own alpha: their colour blend reads it (the sea's shallows over the sand)
+    const bool blended = (regs[REGADDR::CB_COLOR_CONTROL] >> 8) & 1;
+    const bool tag = !backdropReplay && !blended && ps->tagged && colors[0] && great_sea::tags_active() &&
+                     colors[0]->addr == great_sea::scene_target();
+    id<MTLRenderPipelineState> pipe = get_pipeline(regs, vs, ps, fs, fsKey, tf, backdropReplay ? backdropCapture->coverage : 0, tag);
     if (!pipe) {
         g_skip[SK_PIPE_COMPILING]++;
         if (!g_draw_must_run) leftOut();  // else the build failed for good
@@ -2918,7 +2975,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         if (const char* e = getenv("WWHD_DUMP_DRAWS")) {
             char* p;
             dumpFrame = strtoull(e, &p, 10);
-            while (*p == ':' || *p == ',') { p++; d.insert(strtoull(p, &p, 10)); }
+            while ((*p == ':' || *p == ',') && strcmp(p, ":all")) { p++; d.insert(strtoull(p, &p, 10)); }
         }
         return d;
     }();
@@ -3009,10 +3066,18 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
                  regs[mmSQ_PGM_START_PS] << 8, regs[mmCB_COLOR0_BASE]);
         dump_texture(colors[0]->tex, name, false, false);
     }
-    if (R.frame == dumpFrame && dumpDraws.count(thisDraw)) {
+    // WWHD_DUMP_DRAWS=frame:all dumps after every draw of that frame, named by pixel shader and target (the
+    // shader map, tools/great_sea_shader_map.py)
+    if (R.frame == dumpFrame && (dumpDraws.empty() || dumpDraws.count(thisDraw))) {
         void dump_texture(id<MTLTexture>, const char*, bool, bool);
-        char name[64];
-        snprintf(name, sizeof name, "draw_%llu_%llu.png", (unsigned long long)R.frame, (unsigned long long)thisDraw);
+        char name[96];
+        if (dumpDraws.empty())
+            snprintf(name, sizeof name, "draw_%llu_%05llu_PS%08X_%016llx_CB%08X.png", (unsigned long long)R.frame,
+                     (unsigned long long)thisDraw, regs[mmSQ_PGM_START_PS] << 8,
+                     (unsigned long long)program_hash(regs[mmSQ_PGM_START_PS] << 8, regs[mmSQ_PGM_START_PS + 1] << 3),
+                     regs[mmCB_COLOR0_BASE]);
+        else
+            snprintf(name, sizeof name, "draw_%llu_%llu.png", (unsigned long long)R.frame, (unsigned long long)thisDraw);
         for (auto* c : colors) if (c) { dump_texture(c->tex, name, false, false); break; }
         if (depth) {
             snprintf(name, sizeof name, "draw_%llu_%llu_depth.png", (unsigned long long)R.frame, (unsigned long long)thisDraw);

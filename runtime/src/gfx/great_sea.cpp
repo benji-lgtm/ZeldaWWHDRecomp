@@ -1,0 +1,241 @@
+// SPDX-License-Identifier: MPL-2.0
+// Great Sea Renderer: settings and the per-frame scene state shared by the Metal and Vulkan passes
+// (great_sea.h; docs/great-sea-renderer/spec.md).
+#include "great_sea.h"
+#include "renderer.h"
+#include "../cloud_proto.h"
+#include "runtime.h"
+
+#include <atomic>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+namespace great_sea {
+namespace {
+
+int env_int(const char* name, int def) {
+    const char* e = std::getenv(name);
+    return e && *e ? std::atoi(e) : def;
+}
+Mode env_mode(bool& set) {
+    Mode m = Mode::Vanilla;
+    set = parse_mode(std::getenv("WWHD_GREAT_SEA"), m);
+    return m;
+}
+
+std::atomic<int> g_mode{[] {
+    bool set = false;
+    return int(env_mode(set));
+}()};
+std::atomic<int> g_preset{std::clamp(env_int("WWHD_GREAT_SEA_PRESET", int(Preset::Balanced)), 0, kPresetCount - 2)};
+std::atomic<float> g_atmosphere{1.0f}, g_ocean{1.0f}, g_grade{1.0f}, g_bloom{1.0f};
+std::atomic<int> g_debug{std::clamp(env_int("WWHD_GREAT_SEA_DEBUG", 0), 0, int(Debug::Count) - 1)};
+std::atomic<int> g_forced{[] {
+    ProfileId p;
+    return parse_profile(std::getenv("WWHD_GREAT_SEA_PROFILE"), p) ? int(p) : -1;
+}()};
+std::atomic<int> g_scene_class{int(SceneClass::Unknown)};  // game thread -> render thread
+std::atomic<float> g_bloom_scale{1.0f};
+std::atomic<float> g_shown[kProfiles] = {};  // the blended weights, for the Settings window
+std::atomic<bool> g_shown_valid{false};
+
+const bool g_preset_env = std::getenv("WWHD_GREAT_SEA_PRESET") != nullptr;
+const bool g_init_controls = [] {
+    const Controls c = preset_controls(Preset(g_preset.load()));
+    g_atmosphere = c.atmosphere, g_ocean = c.ocean, g_grade = c.grade, g_bloom = c.bloom;
+    return true;
+}();
+
+// ---- render thread only
+struct RenderState {
+    Camera cam;
+    uint64_t camSeq = 0, usedCamSeq = 0;
+    uint64_t lastFrame = ~0ull;
+    bool skySeen = false;  // since the last scene
+    float daylight = 1, warmth = 0, cloudStrength = 0;
+    float fog[3] = {0, 0, 0};
+    Weights smoothed;
+    bool haveSmoothed = false;
+    std::chrono::steady_clock::time_point last{};
+    uint32_t seed = 0;
+    uint64_t passes = 0;
+} R;
+
+std::atomic<uint64_t> g_time_ns{0}, g_time_n{0};
+
+}  // namespace
+
+Mode mode() { return Mode(g_mode.load(std::memory_order_relaxed)); }
+bool mode_env_override() {
+    bool set = false;
+    env_mode(set);
+    return set;
+}
+void set_mode(Mode m) {
+    if (mode_env_override()) return;
+    const int v = std::clamp(int(m), 0, kModeCount - 1);
+    if (g_mode.exchange(v) != v) LOG("[greatsea] renderer mode: %s", mode_name(Mode(v)));
+}
+Preset preset() { return Preset(g_preset.load(std::memory_order_relaxed)); }
+void set_preset(Preset p) {
+    if (g_preset_env) return;
+    const int v = std::clamp(int(p), 0, kPresetCount - 1);
+    g_preset.store(v);
+    if (Preset(v) == Preset::Custom) return;
+    const Controls c = preset_controls(Preset(v));
+    g_atmosphere = c.atmosphere, g_ocean = c.ocean, g_grade = c.grade, g_bloom = c.bloom;
+}
+Controls controls() {
+    Controls c;
+    c.atmosphere = g_atmosphere.load(std::memory_order_relaxed);
+    c.ocean = g_ocean.load(std::memory_order_relaxed);
+    c.grade = g_grade.load(std::memory_order_relaxed);
+    c.bloom = g_bloom.load(std::memory_order_relaxed);
+    return c;
+}
+void set_controls(const Controls& in) {
+    const Controls c = clamp(in);
+    g_atmosphere = c.atmosphere, g_ocean = c.ocean, g_grade = c.grade, g_bloom = c.bloom;
+    g_preset.store(int(match_preset(c)));
+}
+Debug debug() { return Debug(g_debug.load(std::memory_order_relaxed)); }
+void set_debug(Debug d) { g_debug.store(std::clamp(int(d), 0, int(Debug::Count) - 1)); }
+int forced_profile() { return g_forced.load(std::memory_order_relaxed); }
+void set_forced_profile(int id) { g_forced.store(id < 0 || id >= kProfiles ? -1 : id); }
+bool scene_pass_active() { return mode() == Mode::GreatSea; }
+// WWHD_GREAT_SEA_TAGS=0: no material tags (the pass as before the material work), for comparisons
+static const bool g_tags_allowed = [] { const char* e = std::getenv("WWHD_GREAT_SEA_TAGS"); return !e || std::strcmp(e, "0"); }();
+static std::atomic<uint32_t> g_scene_target{0};
+bool tags_active() { return g_tags_allowed && scene_pass_active(); }
+void set_scene_target(uint32_t addr) { g_scene_target.store(addr, std::memory_order_relaxed); }
+uint32_t scene_target() { return g_scene_target.load(std::memory_order_relaxed); }
+
+void apply_enhanced_defaults() {
+    render::set_aniso(true);
+    render::set_ao_mode(2);  // centre + noise fix
+    render::set_full_light(true);
+    LOG("[greatsea] existing enhancements set to their recommended values (16x AF, AO centre + noise fix, full-size torchlight)");
+}
+
+void set_stage(const char* name) { g_scene_class.store(int(classify_stage(name)), std::memory_order_relaxed); }
+
+void on_camera(const uint32_t* words, uint32_t n) {
+    if (!scene_pass_active() || n < 13) return;
+    float v[13];
+    std::memcpy(v, words, sizeof v);
+    Camera c;
+    for (int i = 0; i < 3; i++) c.eye[i] = v[i], c.center[i] = v[3 + i], c.up[i] = v[6 + i];
+    c.fovyDeg = v[9], c.znear = v[10], c.zfar = v[11], c.tanY = v[12];
+    c.valid = std::isfinite(c.znear) && std::isfinite(c.zfar) && c.znear > 0 && c.zfar > c.znear && c.tanY > 0;
+    R.cam = c;
+    R.camSeq++;
+}
+
+void on_sky(uint32_t seq) {
+    if (!scene_pass_active() || !seq) return;
+    const cloud_proto::Snapshot* s = cloud_proto::snapshot(seq);
+    if (!s) return;
+    sky::SkyFrame sf;
+    cloud_proto::sky_frame(*s, 16.0f / 9.0f, 0.0f, sf);
+    R.skySeen = true;
+    R.daylight = sf.sun[3];
+    R.warmth = sf.lit[3];
+    R.cloudStrength = s->strength;
+    for (int i = 0; i < 3; i++) R.fog[i] = std::clamp(s->fogColor[i], 0.0f, 1.0f);
+}
+
+bool frame_uniforms(uint64_t frame, uint32_t guestW, uint32_t guestH, uint32_t pixelW, uint32_t pixelH, bool depthValid,
+                    bool linearInput, bool tagsWritten, Uniforms& out) {
+    if (!scene_pass_active()) {
+        g_bloom_scale.store(1.0f, std::memory_order_relaxed);
+        g_shown_valid.store(false, std::memory_order_relaxed);
+        R.haveSmoothed = false;
+        return false;
+    }
+    if (frame == R.lastFrame || !is_tv_scene(guestW, guestH) || !pixelW || !pixelH) return false;
+    // a 3D camera drew this frame (menus and the title screen have none: no treatment)
+    if (!R.cam.valid || R.camSeq == R.usedCamSeq) return false;
+    R.lastFrame = frame;
+    R.usedCamSeq = R.camSeq;
+    const bool outdoors = R.skySeen;
+    R.skySeen = false;
+
+    Weights target;
+    const int forced = forced_profile();
+    const SceneClass sc = SceneClass(g_scene_class.load(std::memory_order_relaxed));
+    if (forced >= 0) target = single(ProfileId(forced));
+    else if (outdoors) target = outdoor_weights(R.daylight, R.warmth, storm_amount(R.cloudStrength));
+    else target = single(sc == SceneClass::Dungeon ? ProfileId::Dungeon : ProfileId::Interior);
+    const auto now = std::chrono::steady_clock::now();
+    const float dt = R.haveSmoothed ? std::chrono::duration<float>(now - R.last).count() : 1e9f;
+    R.last = now;
+    R.smoothed = R.haveSmoothed ? approach(R.smoothed, target, dt, kProfileTau) : target;
+    R.haveSmoothed = true;
+    const Profile p = blend(R.smoothed);
+
+    FrameInputs in;
+    in.cam = R.cam;
+    in.aspect = float(pixelW) / float(pixelH);
+    in.depthValid = depthValid;
+    in.linearInput = linearInput;
+    in.tags = tagsWritten && tags_active();
+    in.outdoors = outdoors;
+    for (int i = 0; i < 3; i++) in.gameFog[i] = R.fog[i];
+    in.controls = controls();
+    in.debug = debug();
+    in.seed = ++R.seed;
+    build_uniforms(p, in, out);
+
+    g_bloom_scale.store(p.bloom * in.controls.bloom, std::memory_order_relaxed);
+    float sum = 0;
+    for (float w : R.smoothed.w) sum += std::max(w, 0.0f);
+    for (int i = 0; i < kProfiles; i++) g_shown[i].store(sum > 0 ? std::max(R.smoothed.w[i], 0.0f) / sum : 0.0f, std::memory_order_relaxed);
+    g_shown_valid.store(true, std::memory_order_relaxed);
+
+    static const bool logOn = std::getenv("WWHD_GREAT_SEA_LOG") != nullptr;
+    if (R.passes++ == 0 || (logOn && R.passes % 300 == 0)) {
+        char d[128];
+        describe(d, sizeof d);
+        LOG("[greatsea] pass %llu: %ux%u (guest %ux%u), %s, depth %s, camera near %.1f far %.0f tanY %.3f, cloud strength %.3f, "
+            "daylight %.2f warmth %.2f, stage class %d, profile %s, %s input",
+            (unsigned long long)R.passes, pixelW, pixelH, guestW, guestH, outdoors ? "outdoors" : "no sky", depthValid ? "yes" : "no",
+            R.cam.znear, R.cam.zfar, R.cam.tanY, R.cloudStrength, R.daylight, R.warmth, int(sc), d, linearInput ? "linear" : "display-encoded");
+    }
+    return true;
+}
+
+float bloom_scale() { return scene_pass_active() ? g_bloom_scale.load(std::memory_order_relaxed) : 1.0f; }
+
+void describe(char* out, size_t size) {
+    if (!size) return;
+    out[0] = 0;
+    if (!scene_pass_active() || !g_shown_valid.load(std::memory_order_relaxed)) return;
+    size_t n = 0;
+    for (int i = 0; i < kProfiles && n + 1 < size; i++) {
+        const float w = g_shown[i].load(std::memory_order_relaxed);
+        if (w < 0.01f) continue;
+        const int k = std::snprintf(out + n, size - n, "%s%s %.0f%%", n ? ", " : "", profile_name(ProfileId(i)), w * 100.0f);
+        if (k < 0) break;
+        n += size_t(k);
+    }
+    if (forced_profile() >= 0 && n + 1 < size) std::snprintf(out + n, size - n, " (frozen)");
+}
+
+bool timing() {
+    static const bool on = env_int("WWHD_GREAT_SEA_TIME", 0) != 0;
+    return on;
+}
+void report_gpu_time(double seconds) {
+    if (!(seconds > 0)) return;
+    g_time_ns += uint64_t(seconds * 1e9);
+    const uint64_t n = ++g_time_n;
+    if (n >= 300) {
+        LOG("[greatsea] GPU time: %.3f ms per pass over %llu passes", double(g_time_ns.load()) / 1e6 / double(n), (unsigned long long)n);
+        g_time_ns = 0;
+        g_time_n = 0;
+    }
+}
+
+}  // namespace great_sea
