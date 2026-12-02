@@ -2,6 +2,7 @@
 // shoulder, the grade's guarantees (no clipping of what the game drew at or below white, protected blacks
 // and skin), profile blending and smoothing, presets, stage classification, uniform packing.
 #include "gfx/great_sea.h"
+#include "gfx/great_sea_lighting.h"
 
 #include <cassert>
 #include <cmath>
@@ -303,8 +304,50 @@ static void materials() {
     assert(clamp(Controls{1, 1, 1, 1, 9.0f}).characters == kCharactersMax);
 }
 
+static size_t count(const std::string& s, const std::string& what) {
+    size_t n = 0;
+    for (size_t p = s.find(what); p != std::string::npos; p = s.find(what, p + 1)) n++;
+    return n;
+}
+// the character light rewrite (great_sea_lighting.h) on a made-up program of the translated shape
+static void character_lighting() {
+    const std::string head =
+        "struct FragmentIn {\nfloat4 position [[position]];\nfloat4 passParameterSem5 [[user(locn0)]];\n"
+        "float4 passParameterSem6 [[user(locn1)]];\nfloat4 passParameterSem7 [[user(locn2)]];\n"
+        "float4 passParameterSem11 [[user(locn3)]];\n};\n"
+        "fragment FragmentOut main0(FragmentIn in [[stage_in]], constant SupportBuffer& supportBuffer [[buffer(0)]], "
+        "texture2d<float> tex5 [[texture(5)]], sampler samplr5 [[sampler(5)]]) {\nFragmentOut out;\r\n"
+        "R2f = in.passParameterSem5;\nR8f = in.passParameterSem11;\nR8f.x = mul_nonIEEE(R8f.x, R9f.x);\n"
+        "R12f.y = -(R2f.x) + as_type<float>(supportBuffer.remapped[0].x);\n";
+    const std::string ramp = "R8f.x = (tex5.sample(samplr5, float2(R8f.x,R8f.y), bias(supportBuffer.tex5LodBias)).x);\n";
+    const std::string tail = "out.passPixelColor0 = R0f;\nif (a) { return out; }\nreturn out;\n}\n";
+    std::string src = head + ramp + tail;
+    assert(add_character_lighting(src));
+    assert(count(src, "gs_ramp(tex5, samplr5, float2(R8f.x,R8f.y), supportBuffer.tex5LodBias, gsLight.x).x); gsRamp = R8f.x;") == 1);
+    assert(count(src, "R2f = gs_shade_colour(in.passParameterSem5, in.passParameterSem7, gsLight.x);") == 1);
+    assert(count(src, "constant float4& gsLight [[buffer(30)]]") == 1 && count(src, "float gsRamp = 1.0;") == 1);
+    assert(count(src, "gs_char_light(out.passPixelColor0.xyz, in.passParameterSem7, in.passParameterSem6, true") == 2 &&
+           count(src, "gsRamp, as_type<float3>(supportBuffer.remapped[0].xyz), gsLight.x)") == 2 && count(src, "template<typename T> float4 gs_ramp") == 1);
+    assert(src.find("gs_char_light(out") < src.find("return out; }"));  // before each return, after the output
+    assert(add_tag_write(src, "out.passPixelColor0", "return out;", Material::Actor));  // the tag still follows
+    // no view vector (Sem6): the light, no rim
+    std::string noView = head + ramp + tail;
+    noView.erase(noView.find("float4 passParameterSem6"), std::strlen("float4 passParameterSem6 [[user(locn1)]];\n"));
+    assert(add_character_lighting(noView) && count(noView, "float4(0.0), false") == 2 && count(noView, "gs_ramp(tex5") == 1);
+    // the shape differs: unchanged
+    std::string noShade = head + ramp + tail;
+    noShade.replace(noShade.find("R2f = in.passParameterSem5;"), 27, "R2f = R3f;");
+    for (std::string bad : {head + tail, head + ramp + ramp + tail, noShade}) {  // no ramp, two, no shade colour read
+        const std::string before = bad;
+        assert(!add_character_lighting(bad) && bad == before);
+    }
+    std::string otherReg = head + "R8f.x = (tex5.sample(samplr5, float2(R7f.x,R7f.y), bias(supportBuffer.tex5LodBias)).x);\n" + tail;
+    assert(!add_character_lighting(otherReg));  // a sample not at the ramp coordinate is not the ramp
+}
+
 int main() {
     materials();
+    character_lighting();
     colour_conversions();
     shoulder_curve();
     grade_guarantees();
