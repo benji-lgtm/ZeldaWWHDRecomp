@@ -238,6 +238,8 @@ bool frame_uniforms(uint64_t frame, uint32_t guestW, uint32_t guestH, uint32_t p
     }
     static const auto t0 = std::chrono::steady_clock::now();
     sea.seconds = std::fmod(std::chrono::duration<double>(now - t0).count(), double(kSeaTimeWrap));
+    // [sea: moon] the moon's direction for moonlight on the water (great_sea_sea_glint.h): sea.moon, sea.moonVisible
+    // [sea: rain] how hard it rains (great_sea_sea_weather.h): sea.rain
 
     g_bloom_scale.store(p.bloom * in.controls.bloom, std::memory_order_relaxed);
     float sum = 0;
