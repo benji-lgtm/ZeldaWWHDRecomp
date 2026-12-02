@@ -576,7 +576,7 @@ float gs_viewz(float d, GS p) { return p.v0.z * p.v0.w / (p.v0.w - min(d, 0.9999
 // (great_sea_contact.h gs_contact, 1 = none); s: sky and air (great_sea_sky.h; zeros: off), s.s2.w the
 // pixel's shaft amount; seaIn, fTag, fDepth: gs_sea's inputs (great_sea_sea.h)
 vec3 gs_shade(vec3 enc, float depth, vec2 uv, vec2 pixel, GS p, float alpha, vec4 nTag, vec4 nDepth, vec3 contact,
-              GSSky s, GSSea seaIn, vec4 fTag, vec4 fDepth) {
+              GSSky s, GSSea seaIn, vec4 fTag, vec4 fDepth, GS_TEXP) {
     int dbg = int(p.v7.y + 0.5);
     int flags = gs_flags(p);
     bool linearIn = (flags & 2) != 0;
@@ -628,8 +628,10 @@ vec3 gs_shade(vec3 enc, float depth, vec2 uv, vec2 pixel, GS p, float alpha, vec
             c = mix(c, p.v2.xyz * 1.12 + c * 0.25, clamp(sea * fres * 0.35 * p.v3.w, 0.0, 0.6));
         }
         // the sea's own look (great_sea_sea.h)
-        if (p.v3.w > 0.0 && dbg != 7) c = gs_sea(c, p, seaIn, mat, tags, z, dist, height, dy, rx, ry, haze, uv, pixel, nTag, nDepth, fTag, fDepth);
+        if (p.v3.w > 0.0 && dbg != 7) c = gs_sea(c, p, seaIn, mat, tags, z, dist, height, dy, rx, ry, haze, uv, pixel, nTag, nDepth, fTag, fDepth, GS_TEXA);
     }
+    // the horizon glow, sky included (great_sea_sea_reflect.h)
+    if (p.v3.w > 0.0 && dbg != 7) c = gs_sea_horizon(c, p, seaIn, sky, hasDepth, uv, pixel, dist, height, haze, GS_TEXA);
     // (the rim itself is drawn by the characters' own shaders on the sun's side: great_sea_lighting.h; the
     // silhouette found here only feeds the classification view)
     if (dbg != 7) c = gss_air(c, sky, p.v2.w > 0.0 ? haze / p.v2.w : 0.0, uv, p.v0, p.v1, s);  // [sky] horizon, shafts
@@ -680,9 +682,13 @@ inline const char* shader_glsl_prefix() {
     return "#version 450\n"
            "layout(set=0,binding=0) uniform sampler2D sceneImg;\n"
            "layout(set=0,binding=1) uniform sampler2D depthImg;\n"
-           "layout(set=0,binding=2) uniform GX { vec4 k0; vec4 k1; vec4 k2; vec4 e0; vec4 e1; vec4 e2; vec4 e3; } gx;\n"
+           "layout(set=0,binding=2) uniform GX { vec4 k0; vec4 k1; vec4 k2; vec4 e0; vec4 e1; vec4 e2; vec4 e3; vec4 e4; vec4 e5;"
+           " vec4 e6; vec4 e7; vec4 e8; vec4 e9; } gx;\n"
            "layout(location=0) out vec4 result;\n"
-           "layout(push_constant) uniform PC { vec4 v0; vec4 v1; vec4 v2; vec4 v3; vec4 v4; vec4 v5; vec4 v6; vec4 v7; } pc;\n";
+           "layout(push_constant) uniform PC { vec4 v0; vec4 v1; vec4 v2; vec4 v3; vec4 v4; vec4 v5; vec4 v6; vec4 v7; } pc;\n"
+           // the scene and depth from shared code (great_sea_sea.h): globals here, so the parameter is a placeholder
+           "#define GS_TEXP int gsNoTex\n#define GS_TEXA 0\n"
+           "#define GS_SCENE(uv) textureLod(sceneImg, (uv), 0.0)\n#define GS_DEPTH(uv) textureLod(depthImg, (uv), 0.0).r\n";
 }
 inline const char* shader_glsl_main() {
     return R"glsl(
@@ -745,7 +751,7 @@ void main() {
         }
         s.s2.w = gss_shafts(sum, uv, s, aspect);
     }
-    GSSea sea = GSSea(gx.e0, gx.e1, gx.e2, gx.e3);  // the sea block (great_sea_sea.h)
+    GSSea sea = GSSea(gx.e0, gx.e1, gx.e2, gx.e3, gx.e4, gx.e5, gx.e6, gx.e7, gx.e8, gx.e9);  // the sea block (great_sea_sea.h)
     vec4 fTag = vec4(0.0);
     vec4 fDepth = vec4(1.0);
     if (tags && p.v3.w > 0.0 && gs_tag(c.a) == 2) {  // foam: four diagonal neighbours of open water
@@ -758,13 +764,17 @@ void main() {
             fDepth[i] = textureLod(depthImg, (vec2(q) + 0.5) / size, 0.0).r;
         }
     }
-    result = vec4(gs_shade(c.rgb, d, uv, gl_FragCoord.xy, p, c.a, nTag, nDepth, contact, s, sea, fTag, fDepth), tags ? 0.0 : c.a);
+    result = vec4(gs_shade(c.rgb, d, uv, gl_FragCoord.xy, p, c.a, nTag, nDepth, contact, s, sea, fTag, fDepth, GS_TEXA), tags ? 0.0 : c.a);
 }
 )glsl";
 }
 // MSL (Metal): vertex gs_vs (full-screen triangle), fragment gs_fs
 inline const char* shader_msl_prefix() {
-    return "#include <metal_stdlib>\nusing namespace metal;\n#define vec2 float2\n#define vec3 float3\n#define vec4 float4\n";
+    return "#include <metal_stdlib>\nusing namespace metal;\n#define vec2 float2\n#define vec3 float3\n#define vec4 float4\n"
+           // the scene and depth from shared code (great_sea_sea.h): the main's textures, passed down
+           "constexpr sampler gsNearest(filter::nearest, address::clamp_to_edge);\n"
+           "#define GS_TEXP texture2d<float> gsSceneTex, depth2d<float> gsDepthTex\n#define GS_TEXA gsSceneTex, gsDepthTex\n"
+           "#define GS_SCENE(uv) gsSceneTex.sample(gsNearest, (uv))\n#define GS_DEPTH(uv) gsDepthTex.sample(gsNearest, (uv))\n";
 }
 inline const char* shader_msl_main() {
     return R"msl(
@@ -849,7 +859,7 @@ fragment float4 gs_fs(GsVOut in [[stage_in]], constant GS& p [[buffer(0)]], cons
             fDepth[i] = depth.read(min(uint2((float2(q) + 0.5) / size * dsize), uint2(dsize) - 1));
         }
     }
-    return float4(gs_shade(c.rgb, d, uv, in.pos.xy, p, c.a, nTag, nDepth, contact, s, sea, fTag, fDepth), tags ? 0.0 : c.a);
+    return float4(gs_shade(c.rgb, d, uv, in.pos.xy, p, c.a, nTag, nDepth, contact, s, sea, fTag, fDepth, scene, depth), tags ? 0.0 : c.a);
 }
 )msl";
 }
