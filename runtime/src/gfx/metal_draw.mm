@@ -1,4 +1,5 @@
 #include "great_sea.h"
+#include "great_sea_lighting.h"
 #include "gamepad_backdrop.h"
 #include "metal_gamepad_backdrop.h"
 #include "metal_draw_replay.h"
@@ -978,6 +979,13 @@ static Shader* make_tagged_variant(Shader* s) {
         !(d.pixelColorOutputMask & 1) || !d.strBuf_shaderSource)
         return nullptr;
     std::string src = d.strBuf_shaderSource->c_str();
+    // characters: the game's own light, rewritten (great_sea_lighting.h); unchanged when the shape differs
+    static const int lightDebug = getenv("WWHD_GREAT_SEA_LIGHT_DEBUG") ? atoi(getenv("WWHD_GREAT_SEA_LIGHT_DEBUG")) : 0;
+    if (s->material == great_sea::Material::Actor && !great_sea::add_character_lighting(src, lightDebug)) {
+        static bool logged = false;
+        if (!logged) LOG("[gs light] character program %016llx: light pattern not found, tag only", (unsigned long long)s->key);
+        logged = true;
+    }
     if (!great_sea::add_tag_write(src, "out.passPixelColor0", "return out;", s->material)) return nullptr;
     return make_variant(s, src);
 }
@@ -2929,6 +2937,10 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         R.binding = true;
         bind_stage(enc, regs, vs, true, colors, captureDraw ? &capturedBindings->bindings : nullptr);
         bind_stage(enc, regs, ps, false, colors, captureDraw ? &capturedBindings->bindings : nullptr);
+        if (tag) {  // the character light's strength (great_sea_lighting.h; only the tagged variants read it)
+            const float light[4] = {great_sea::controls().characters, 0.0f, 0.0f, 0.0f};
+            [enc setFragmentBytes:light length:sizeof light atIndex:great_sea::kLightBuffer];
+        }
         R.binding = false;
     }
     }
