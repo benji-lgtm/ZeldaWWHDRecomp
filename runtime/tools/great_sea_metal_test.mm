@@ -47,6 +47,8 @@ int main() {
             id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:rp];
             [e setRenderPipelineState:pipe];
             [e setFragmentBytes:&u length:sizeof u atIndex:0];
+            const SkyUniforms sky{};  // sky and air off: the grade alone
+            [e setFragmentBytes:&sky length:sizeof sky atIndex:1];
             [e setFragmentTexture:in atIndex:0];
             [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
             [e endEncoding];

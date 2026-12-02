@@ -20,6 +20,8 @@
 #include <cstring>
 #include <string>
 
+#include "great_sea_sky.h"
+
 namespace great_sea {
 
 // ---------------------------------------------------------------- modes, presets, controls
@@ -521,7 +523,8 @@ inline bool add_tag_write(std::string& src, const std::string& output, const std
 // game drew, the raw depth (GX2: 0..1, D3D-style, 1 = cleared / sky), the pixel's uv (0,0 = top left)
 // and its pixel position (dither), and returns the display-encoded result.
 inline const char* shader_common() {
-    return R"common(
+    // the feature headers' functions first (great_sea_sky.h), then the body
+    static const std::string src = std::string(sky_shader()) + R"common(
 struct GS { vec4 v0; vec4 v1; vec4 v2; vec4 v3; vec4 v4; vec4 v5; vec4 v6; vec4 v7; };
 float gs_lin1(float c) { c = max(c, 0.0); return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4); }
 float gs_enc1(float c) { c = max(c, 0.0); return c <= 0.0031308 ? c * 12.92 : 1.055 * pow(c, 1.0 / 2.4) - 0.055; }
@@ -565,7 +568,8 @@ int gs_tag(float a) { return int(clamp(a * 3.0 + 0.5, 0.0, 3.0)); }  // 0 other,
 float gs_viewz(float d, GS p) { return p.v0.z * p.v0.w / (p.v0.w - min(d, 0.99999) * (p.v0.w - p.v0.z)); }
 // enc: the scene's colour; depth and alpha (the material tag) at this pixel; nTag / nDepth: the tags and depths
 // one rim width to the left, right, above and below
-vec3 gs_shade(vec3 enc, float depth, vec2 uv, vec2 pixel, GS p, float alpha, vec4 nTag, vec4 nDepth) {
+// s: sky and air (great_sea_sky.h; zeros: off), s.s2.w the pixel's shaft amount
+vec3 gs_shade(vec3 enc, float depth, vec2 uv, vec2 pixel, GS p, float alpha, vec4 nTag, vec4 nDepth, GSSky s) {
     int dbg = int(p.v7.y + 0.5);
     int flags = gs_flags(p);
     bool linearIn = (flags & 2) != 0;
@@ -605,6 +609,7 @@ vec3 gs_shade(vec3 enc, float depth, vec2 uv, vec2 pixel, GS p, float alpha, vec
         float amount = 1.0 - exp(-max(dist - p.v3.y, 0.0) * p.v3.x);
         amount = amount * exp(-max(height, 0.0) * p.v3.z);
         haze = min(amount, 1.0) * p.v2.w * (mat == 3 ? 0.3 : 1.0);  // characters keep their colours
+        haze = gss_sea_haze(haze, tags, mat, height, s);  // [sky] thicker over water
         if (dbg != 7) c = mix(c, p.v2.xyz, haze);
         // the sea: the band at sea level, far enough away; a stylized Fresnel lifts it towards the horizon colour
         if (p.v3.w > 0.0 && dbg != 7) {
@@ -615,6 +620,7 @@ vec3 gs_shade(vec3 enc, float depth, vec2 uv, vec2 pixel, GS p, float alpha, vec
             c = mix(c, p.v2.xyz * 1.12 + c * 0.25, clamp(sea * fres * 0.35 * p.v3.w, 0.0, 0.6));
         }
     }
+    if (dbg != 7) c = gss_air(c, sky, p.v2.w > 0.0 ? haze / p.v2.w : 0.0, uv, p.v0, p.v1, s);  // [sky] horizon, shafts
     if (dbg != 7) {
         float k = min(chars, 1.5);
         c = mix(c, c * 1.8 + p.v6.xyz * 0.08, rim * 0.55 * k);
@@ -657,6 +663,7 @@ vec3 gs_shade(vec3 enc, float depth, vec2 uv, vec2 pixel, GS p, float alpha, vec
     return linearIn ? gs_lin(o) : o;
 }
 )common";
+    return src.c_str();
 }
 
 // GLSL 450 fragment shader (Vulkan): the scene copy at binding 0, the depth at binding 1, the push constant
@@ -690,7 +697,8 @@ void main() {
             nDepth[i] = textureLod(depthImg, (vec2(q) + 0.5) / size, 0.0).r;
         }
     }
-    result = vec4(gs_shade(c.rgb, d, uv, gl_FragCoord.xy, p, c.a, nTag, nDepth), tags ? 0.0 : c.a);
+    GSSky s = GSSky(vec4(0.0), vec4(0.0), vec4(0.0));  // [sky] off on Vulkan (the push constant is full)
+    result = vec4(gs_shade(c.rgb, d, uv, gl_FragCoord.xy, p, c.a, nTag, nDepth, s), tags ? 0.0 : c.a);
 }
 )glsl";
 }
@@ -707,8 +715,8 @@ vertex GsVOut gs_vs(uint vid [[vertex_id]]) {
     o.pos = float4(q * 2.0 - 1.0, 0.0, 1.0);
     return o;
 }
-fragment float4 gs_fs(GsVOut in [[stage_in]], constant GS& p [[buffer(0)]], texture2d<float> scene [[texture(0)]],
-                      depth2d<float> depth [[texture(1)]]) {
+fragment float4 gs_fs(GsVOut in [[stage_in]], constant GS& p [[buffer(0)]], constant GSSky& sky [[buffer(1)]],
+                      texture2d<float> scene [[texture(0)]], depth2d<float> depth [[texture(1)]]) {
     uint2 px = uint2(in.pos.xy);
     float2 size = float2(scene.get_width(), scene.get_height());
     float2 uv = in.pos.xy / size;
@@ -731,7 +739,22 @@ fragment float4 gs_fs(GsVOut in [[stage_in]], constant GS& p [[buffer(0)]], text
             nDepth[i] = depth.read(min(uint2((float2(q) + 0.5) / size * dsize), uint2(dsize) - 1));
         }
     }
-    return float4(gs_shade(c.rgb, d, uv, in.pos.xy, p, c.a, nTag, nDepth), tags ? 0.0 : c.a);
+    // [sky] sun shafts: open-sky taps towards the sun (great_sea_sky.h)
+    GSSky s = sky;
+    s.s2.w = 0.0;
+    float aspect = size.x / size.y;
+    if (s.s0.z > 0.0 && gs_has_depth(p) && gss_falloff(uv, s, aspect) > 0.004) {
+        float j = gss_jitter(in.pos.xy);
+        float sum = 0.0;
+        for (int i = 0; i < 12; i++) {
+            float2 q = clamp(gss_tap(uv, s, i, j), float2(0.0), float2(1.0));
+            if (depth.read(min(uint2(q * dsize), uint2(dsize) - 1)) < 0.99999) continue;  // geometry blocks the light
+            float3 e = scene.read(min(uint2(q * size), uint2(size) - 1)).rgb;
+            sum += gss_light((gs_flags(p) & 2) != 0 ? sqrt(max(e, float3(0.0))) : e, q, s, aspect);  // (sqrt: about display-encoded)
+        }
+        s.s2.w = gss_shafts(sum, uv, s, aspect);
+    }
+    return float4(gs_shade(c.rgb, d, uv, in.pos.xy, p, c.a, nTag, nDepth, s), tags ? 0.0 : c.a);
 }
 )msl";
 }
@@ -770,6 +793,8 @@ void on_sky(uint32_t seq);
 // target this frame (off, not the TV picture, already done this frame, no 3D camera); else the uniforms
 bool frame_uniforms(uint64_t frame, uint32_t guestW, uint32_t guestH, uint32_t pixelW, uint32_t pixelH, bool depthValid,
                     bool linearInput, bool tagsWritten, Uniforms& out);
+// the sky and air values of the frame frame_uniforms last accepted (great_sea_sky.h; Metal buffer 1)
+const SkyUniforms& sky_uniforms();
 // the bloom intensity factor of the current profile and controls (1 while the pass is off)
 float bloom_scale();
 // the blended profile for the Settings window ("Day 72%, Sunset 28%"); "" while off

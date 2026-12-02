@@ -43,6 +43,27 @@ Grade values move the picture by a few percent to about fifteen (sunset, night);
 Changing a value means editing this one table (and this page), then checking the captures listed in
 [testing.md](testing.md).
 
+## Sky and air (`runtime/src/gfx/great_sea_sky.h`, Metal only)
+
+Bolder than the rest of the treatment on purpose (light and air are wanted, as long as characters stay
+readable and noon is never washed out):
+
+- **Sun shafts.** The sky around the game's sun (g_env_light's sun packet: the position the game draws the
+  sun at) shines along the lines towards it; geometry in front of that disc (palms, roofs, islands) leaves
+  dark gaps, so the light between them reads as rays, and the open sky around the sun glows. 12 jittered taps
+  per pixel, screen-blended (never past white): at most 45% at golden hour, 25% by day, none at night, in
+  storms, or with the sun behind the camera or more than half a screen off it.
+- **The horizon band.** About 17 degrees either side of the horizon lean towards the time of day's colour
+  (pale by day 12%, amber at golden hour 55%, cool blue at night 22%), warmer towards the sun; on the sky, and
+  on far things in proportion to their haze (aerial perspective lifting them towards the sky).
+- **Haze over water.** Water (the material tag, else the sea-level band) takes up to 1.6x the haze of land at
+  the same distance; islands keep the profile's cap.
+
+All three scale with the Atmosphere slider. On Vulkan they are off (the push constant is full).
+`WWHD_GREAT_SEA_SUN=x,y,z` forces the sun's world direction (the saved states are daytime with the sun mostly
+off-screen); the pass log line prints the sun's direction, screen position, shaft strength and the camera's
+view vector to aim it.
+
 ## Debug palette
 
 The classification view uses the Okabe–Ito colours (readable with the common colour-vision deficiencies):
