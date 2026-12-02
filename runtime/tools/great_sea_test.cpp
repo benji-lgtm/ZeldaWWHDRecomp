@@ -362,7 +362,76 @@ static void character_lighting() {
     assert(!add_character_lighting(otherReg));  // a sample not at the ramp coordinate is not the ramp
 }
 
+static void sky_and_air() {
+    const float eye[3] = {0, 100, 0}, center[3] = {0, 100, 1000}, up[3] = {0, 1, 0};
+    float uv[2], v[3];
+    // straight ahead: the screen centre; up and to the right: upper right (uv origin top left); behind: none
+    const float ahead[3] = {0, 0, 1};
+    assert(sun_on_screen(eye, center, up, 0.5f, 16.0f / 9.0f, ahead, uv, v) && near(uv[0], 0.5f) && near(uv[1], 0.5f) && near(v[2], 1.0f));
+    float ur[3] = {-0.2f, 0.2f, 1.0f};  // (looking along +z with y up, right is -x: r = forward x up)
+    assert(sun_on_screen(eye, center, up, 0.5f, 16.0f / 9.0f, ur, uv, v) && uv[0] > 0.5f && uv[1] < 0.5f);
+    // the right edge: x / (z tanY aspect) = 1
+    float edge[3] = {-0.5f * 16.0f / 9.0f, 0, 1};
+    assert(sun_on_screen(eye, center, up, 0.5f, 16.0f / 9.0f, edge, uv, v) && near(uv[0], 1.0f, 1e-4f));
+    const float behind[3] = {0, 0.3f, -1};
+    assert(!sun_on_screen(eye, center, up, 0.5f, 16.0f / 9.0f, behind, uv, v));
+    assert(!sun_on_screen(eye, eye, up, 0.5f, 16.0f / 9.0f, ahead, uv, v));  // degenerate camera
+
+    SkyInputs in;
+    for (int i = 0; i < 3; i++) in.eye[i] = eye[i], in.center[i] = center[i], in.up[i] = up[i];
+    const float low[3] = {0.1f, 0.15f, 1.0f};
+    for (int i = 0; i < 3; i++) in.sun[i] = low[i];
+    in.sunValid = true, in.outdoors = true, in.depth = true;
+    SkyUniforms s;
+    build_sky(in, s);
+    assert(s.v[0][2] > 0.1f && s.v[0][2] <= kShaftMax && s.v[0][3] > 0 && s.v[1][3] > 0);
+    const SkyUniforms day = s;
+    // sunset: a warmer light and a stronger band; night: no shafts, a cool band
+    in.warmth = 1;
+    build_sky(in, s);
+    assert(s.v[2][0] / s.v[2][2] > day.v[2][0] / day.v[2][2] && s.v[1][3] > day.v[1][3]);
+    in.warmth = 0, in.daylight = 0;
+    build_sky(in, s);
+    assert(s.v[0][2] == 0 && s.v[2][2] > s.v[2][0] && s.v[1][3] > 0);
+    in.daylight = 1;
+    // the sun behind the camera, or set: no shafts, the band stays
+    for (int i = 0; i < 3; i++) in.sun[i] = behind[i];
+    build_sky(in, s);
+    assert(s.v[0][2] == 0 && s.v[1][3] > 0);
+    in.sun[0] = 0, in.sun[1] = -0.3f, in.sun[2] = 1;
+    build_sky(in, s);
+    assert(s.v[0][2] == 0);
+    // off: indoors, without depth, without a sun (shafts only), with the atmosphere at 0, in a storm (shafts, band)
+    for (int i = 0; i < 3; i++) in.sun[i] = low[i];
+    in.sunValid = false;
+    build_sky(in, s);
+    assert(s.v[0][2] == 0 && s.v[1][3] > 0);
+    in.sunValid = true;
+    in.storm = 1;
+    build_sky(in, s);
+    assert(s.v[0][2] == 0 && s.v[1][3] == 0);
+    in.storm = 0;
+    in.atmosphere = 0;
+    build_sky(in, s);
+    assert(s.v[0][2] == 0 && s.v[0][3] == 0 && s.v[1][3] == 0);
+    in.atmosphere = 1;
+    in.outdoors = false;
+    build_sky(in, s);
+    for (auto& row : s.v)
+        for (float x : row) assert(x == 0);
+    in.outdoors = true, in.depth = false;
+    build_sky(in, s);
+    assert(s.v[0][2] == 0 && s.v[1][3] == 0);
+    // the developer override
+    float d[3];
+    assert(parse_sun("0,2,0", d) && near(d[1], 1.0f) && !parse_sun("x", d) && !parse_sun(nullptr, d) && !parse_sun("0,0,0", d));
+    // the body has the sky functions, in the common subset
+    assert(std::strstr(shader_common(), "struct GSSky") && std::strstr(shader_common(), "vec3 gss_air("));
+    for (const char* bad : {"inout ", "texture(", "gl_", "uniform "}) assert(!std::strstr(sky_shader(), bad));
+}
+
 int main() {
+    sky_and_air();
     materials();
     character_lighting();
     colour_conversions();

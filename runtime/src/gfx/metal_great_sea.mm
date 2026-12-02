@@ -110,6 +110,7 @@ void great_sea_scene(const uint32_t* regs) {
     id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:rp];
     [e setRenderPipelineState:pipe];
     [e setFragmentBytes:&u length:sizeof u atIndex:0];
+    [e setFragmentBytes:&great_sea::sky_uniforms() length:sizeof(great_sea::SkyUniforms) atIndex:1];  // sky and air
     [e setFragmentTexture:G.copy atIndex:0];
     [e setFragmentTexture:depth ? depth->tex : nil atIndex:1];
     [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
