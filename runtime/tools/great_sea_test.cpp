@@ -178,6 +178,10 @@ static void presets_and_modes() {
     Controls custom = preset_controls(Preset::Balanced);
     custom.atmosphere = 0.42f;
     assert(match_preset(custom) == Preset::Custom);
+    custom = preset_controls(Preset::Balanced);
+    custom.shadows = 0.3f;  // the shadows control alone makes it Custom
+    assert(match_preset(custom) == Preset::Custom);
+    assert(preset_controls(Preset::Performance).shadows == 0.0f);  // no contact taps in Performance
     // Performance skips the sea response
     assert(preset_controls(Preset::Performance).ocean == 0.0f);
     // clamping: out of range and NaN (a hand-edited settings file)
@@ -258,7 +262,13 @@ static void shader_source() {
     assert(std::strstr(shader_common(), "vec3 gs_shade("));
     assert(std::strstr(shader_glsl_main(), "gs_shade(") && std::strstr(shader_msl_main(), "fragment float4 gs_fs"));
     // no GLSL-only constructs that MSL rejects
-    for (const char* bad : {"inout ", "texture(", "gl_", "uniform "}) assert(!std::strstr(shader_common(), bad));
+    for (const char* bad : {"inout ", "texture(", "gl_", "uniform "})
+        assert(!std::strstr(shader_common(), bad) && !std::strstr(contact_shader(), bad));
+    // the contact hook: both mains sample the pairs and pass the multiplier in
+    assert(std::strstr(contact_shader(), "vec3 gs_contact(") && std::strstr(contact_shader(), "float gs_contact_radius("));
+    // nothing darkens on or around characters: world pixels only, and a character among the taps leaves the pixel alone
+    assert(std::strstr(contact_shader(), "gs_tag(alpha) != 1") && std::strstr(contact_shader(), "== 3) return vec3(1.0);"));
+    assert(std::strstr(shader_glsl_main(), "gs_contact(") && std::strstr(shader_msl_main(), "gs_contact("));
 }
 
 static void materials() {
@@ -297,11 +307,18 @@ static void materials() {
     Uniforms u;
     build_uniforms(profile(ProfileId::Day), in, u);
     const int flags = int(u.v[7][2] + 0.5f);
-    assert((flags & 1) && (flags & 4) && flags / 8 == 140);
+    assert((flags & 1) && (flags & 4) && (flags / 8) % 256 == 140 && flags / 2048 == 100);
+    // both strengths at their maximum stay exact in the float and do not overlap
+    in.controls.characters = kCharactersMax, in.controls.shadows = kShadowsMax;
+    build_uniforms(profile(ProfileId::Day), in, u);
+    const float packed = u.v[7][2];
+    assert(packed == std::floor(packed) && (int(packed) / 8) % 256 == 200 && int(packed) / 2048 == 200);
+    in.controls.characters = 1.4f, in.controls.shadows = 1.0f;
     in.depthValid = false;
     build_uniforms(profile(ProfileId::Day), in, u);
     assert(!(int(u.v[7][2] + 0.5f) & 4));
     assert(clamp(Controls{1, 1, 1, 1, 9.0f}).characters == kCharactersMax);
+    assert(clamp(Controls{1, 1, 1, 1, 1, -2.0f}).shadows == 0.0f && clamp(Controls{1, 1, 1, 1, 1, NAN}).shadows == 1.0f);
 }
 
 static size_t count(const std::string& s, const std::string& what) {

@@ -44,7 +44,7 @@ id<MTLRenderPipelineState> pipeline_for(MTLPixelFormat format) {
     }
     if (auto it = G.pipes.find(NSUInteger(format)); it != G.pipes.end()) return it->second;
     if (!G.lib) {
-        const std::string src = std::string(great_sea::shader_msl_prefix()) + great_sea::shader_common() + great_sea::shader_msl_main();
+        const std::string src = std::string(great_sea::shader_msl_prefix()) + great_sea::shader_common() + great_sea::contact_shader() + great_sea::shader_msl_main();
         NSError* err = nil;
         G.lib = [R.device newLibraryWithSource:[NSString stringWithUTF8String:src.c_str()] options:nil error:&err];
         if (!G.lib) {

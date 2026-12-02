@@ -14,7 +14,7 @@ int main() {
     @autoreleasepool {
         id<MTLDevice> dev = MTLCreateSystemDefaultDevice();
         if (!dev) { std::puts("no Metal device: skipped"); return 77; }
-        const std::string src = std::string(shader_msl_prefix()) + shader_common() + shader_msl_main();
+        const std::string src = std::string(shader_msl_prefix()) + shader_common() + contact_shader() + shader_msl_main();
         NSError* err = nil;
         id<MTLLibrary> lib = [dev newLibraryWithSource:[NSString stringWithUTF8String:src.c_str()] options:nil error:&err];
         if (!lib) { std::fprintf(stderr, "%s\n", err.localizedDescription.UTF8String); return 1; }

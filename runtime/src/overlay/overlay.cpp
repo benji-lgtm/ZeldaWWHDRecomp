@@ -1278,6 +1278,10 @@ void tab_graphics() {
             changed |= slider("Characters", &c.characters, great_sea::kCharactersMax,
                               "A rim of light along the edges of characters and props, so they read against the world. "
                               "Metal renderer only for now. 0% = as the game draws them.");
+            changed |= slider("Shadows & contact", &c.shadows, great_sea::kShadowsMax,
+                              "Painted shade bands in the corners of the world: where walls, posts and beams meet the ground "
+                              "or a wall, tinted by the sky. Never on or around characters (the game draws their shadows). "
+                              "Metal renderer only for now. 0% = off.");
             if (changed) post_changed([c] { great_sea::set_controls(c); });
             char d[128];
             great_sea::describe(d, sizeof d);

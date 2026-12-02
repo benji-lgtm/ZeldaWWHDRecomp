@@ -249,6 +249,7 @@ void graphics_changed() {
         put("greatSeaGrade", {"WWHD_GREAT_SEA_PRESET"}, std::to_string(gs.grade));
         put("greatSeaBloom", {"WWHD_GREAT_SEA_PRESET"}, std::to_string(gs.bloom));
         put("greatSeaCharacters", {"WWHD_GREAT_SEA_PRESET"}, std::to_string(gs.characters));
+        put("greatSeaShadows", {"WWHD_GREAT_SEA_PRESET"}, std::to_string(gs.shadows));
     }
 #ifdef __ANDROID__
     // the player's choice: the phone pauses interpolation by itself (platform/perf_hint.cpp)
@@ -331,7 +332,8 @@ void load_saved_options() {
     if (great_sea::preset() == great_sea::Preset::Custom && saved("greatSeaAtmosphere", {"WWHD_GREAT_SEA_PRESET"}))
         great_sea::set_controls({(float)num("greatSeaAtmosphere"), (float)num("greatSeaOcean"), (float)num("greatSeaGrade"),
                                  saved("greatSeaBloom", {}) ? (float)num("greatSeaBloom") : 1.0f,
-                                 saved("greatSeaCharacters", {}) ? (float)num("greatSeaCharacters") : 1.0f});
+                                 saved("greatSeaCharacters", {}) ? (float)num("greatSeaCharacters") : 1.0f,
+                                 saved("greatSeaShadows", {}) ? (float)num("greatSeaShadows") : 1.0f});
     if (saved("interpFps", {"WWHD_INTERP_FPS"})) interp::set_fps((int)num("interpFps"));
     if (saved("fps60", {"WWHD_INTERP", "WWHD_TRUE60", "WWHD_INTERP_FPS"})) interp::set_mode((int)num("fps60"));
     if (saved("fpsGenerated", {"WWHD_FRAMEGEN"})) framegen::set_chosen(num("fpsGenerated") != 0);  // (after fps60: it clears it)

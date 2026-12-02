@@ -30,7 +30,7 @@ std::atomic<int> g_mode{[] {
     return int(env_mode(set));
 }()};
 std::atomic<int> g_preset{std::clamp(env_int("WWHD_GREAT_SEA_PRESET", int(Preset::Balanced)), 0, kPresetCount - 2)};
-std::atomic<float> g_atmosphere{1.0f}, g_ocean{1.0f}, g_grade{1.0f}, g_bloom{1.0f}, g_characters{1.0f};
+std::atomic<float> g_atmosphere{1.0f}, g_ocean{1.0f}, g_grade{1.0f}, g_bloom{1.0f}, g_characters{1.0f}, g_shadows{1.0f};
 std::atomic<int> g_debug{std::clamp(env_int("WWHD_GREAT_SEA_DEBUG", 0), 0, int(Debug::Count) - 1)};
 std::atomic<int> g_forced{[] {
     ProfileId p;
@@ -44,7 +44,8 @@ std::atomic<bool> g_shown_valid{false};
 const bool g_preset_env = std::getenv("WWHD_GREAT_SEA_PRESET") != nullptr;
 const bool g_init_controls = [] {
     const Controls c = preset_controls(Preset(g_preset.load()));
-    g_atmosphere = c.atmosphere, g_ocean = c.ocean, g_grade = c.grade, g_bloom = c.bloom, g_characters = c.characters;
+    g_atmosphere = c.atmosphere, g_ocean = c.ocean, g_grade = c.grade, g_bloom = c.bloom, g_characters = c.characters,
+    g_shadows = c.shadows;
     return true;
 }();
 
@@ -85,7 +86,8 @@ void set_preset(Preset p) {
     g_preset.store(v);
     if (Preset(v) == Preset::Custom) return;
     const Controls c = preset_controls(Preset(v));
-    g_atmosphere = c.atmosphere, g_ocean = c.ocean, g_grade = c.grade, g_bloom = c.bloom, g_characters = c.characters;
+    g_atmosphere = c.atmosphere, g_ocean = c.ocean, g_grade = c.grade, g_bloom = c.bloom, g_characters = c.characters,
+    g_shadows = c.shadows;
 }
 Controls controls() {
     Controls c;
@@ -94,11 +96,13 @@ Controls controls() {
     c.grade = g_grade.load(std::memory_order_relaxed);
     c.bloom = g_bloom.load(std::memory_order_relaxed);
     c.characters = g_characters.load(std::memory_order_relaxed);
+    c.shadows = g_shadows.load(std::memory_order_relaxed);
     return c;
 }
 void set_controls(const Controls& in) {
     const Controls c = clamp(in);
-    g_atmosphere = c.atmosphere, g_ocean = c.ocean, g_grade = c.grade, g_bloom = c.bloom, g_characters = c.characters;
+    g_atmosphere = c.atmosphere, g_ocean = c.ocean, g_grade = c.grade, g_bloom = c.bloom, g_characters = c.characters,
+    g_shadows = c.shadows;
     g_preset.store(int(match_preset(c)));
 }
 Debug debug() { return Debug(g_debug.load(std::memory_order_relaxed)); }
