@@ -24,6 +24,8 @@ void run_appkit_loop();
 }  // namespace gfx
 #endif
 
+namespace gfxvk { void great_sea_scene(const uint32_t* regs); }  // great_sea.cpp
+
 namespace render {
 const Backend& vulkan_backend() {
     static const Backend b = [] {
@@ -33,6 +35,7 @@ const Backend& vulkan_backend() {
         // 60 fps (generated, reproj.cpp): called only for the ops emitted while WWHD_FRAMEGEN=1
         b.framegen_camera = gfxvk::reproj::note_camera;
         b.framegen_layout = gfxvk::reproj::layout;
+        b.scene_complete = gfxvk::great_sea_scene;  // the Great Sea Renderer (gfx/great_sea.h)
 #if defined(__APPLE__) && !defined(WWHD_SDL_HOST)
         b.init = [] {
             gfx::display_create_windows();

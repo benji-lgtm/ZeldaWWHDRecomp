@@ -1,3 +1,4 @@
+#include "gfx/great_sea.h"
 #include "mods/map_hud.h"
 // Aspect ratio of the TV picture: 16:9 (original), the window's shape, 4:3, 16:10, 21:9 or 32:9.
 //
@@ -675,7 +676,8 @@ extern "C" void hook_02877100(Cpu* c) {
         }
     }
     // 60 fps (generated, framegen.h): the first layout on the TV picture ends its scene (only while on)
-    if (framegen::requested() && !ld32(pane + kPaneParent)) gx2::emit(gx2::OP_FRAMEGEN_LAYOUT, {});
+    // (the Great Sea Renderer's pass runs at the same point: gfx/great_sea.h)
+    if ((framegen::requested() || great_sea::scene_pass_active()) && !ld32(pane + kPaneParent)) gx2::emit(gx2::OP_FRAMEGEN_LAYOUT, {});
     if (original()) { plain ? f_02877100_orig(c) : button_glyphs::draw_pane(c, f_02877100_orig); return; }
     uint32_t parent = ld32(pane + kPaneParent);
     if (!parent) {

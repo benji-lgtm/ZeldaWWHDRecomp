@@ -1,6 +1,7 @@
 // 60 fps (generated), the game side (framegen.h). The renderer side: gfx/vulkan/reproj.cpp.
 // From Nycolazs/WindWakerHD-Android-Plus (vk/reproj.cpp 84b0ff2) via GreenNaugahyde/ZeldaWWHDRecompAndroid
 // v0.9.9 (db65d60), MPL-2.0 (their camera capture in camera_draw_orig and OP_FRAMEGEN_CAMERA).
+#include "gfx/great_sea.h"
 #include "framegen.h"
 
 #include <atomic>
@@ -47,7 +48,7 @@ bool requested() {
 // Camera layout (camera_draw, 024FFC40; interp.cpp): near +0xCC, far +0xD0, fovy +0xD4, eye +0xDC,
 // center +0xE8, up +0xF4. Read after camera_draw: the camera as the scene was drawn with it.
 void camera_drawn(uint32_t cam, uint32_t flags) {
-    if (!requested() || !cam) return;
+    if ((!requested() && !great_sea::scene_pass_active()) || !cam) return;
     float v[kCameraWords - 1];
     for (int i = 0; i < 3; i++) {
         v[i] = (float)ldf32(cam + 0xDC + 4 * i);
