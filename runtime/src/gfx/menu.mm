@@ -1,3 +1,4 @@
+#include "great_sea.h"
 #include "../mods/manager.h"
 #include "shader_prebuild.h"
 // Menu bar: app menu (Quit, which asks first while a game is in progress: quit_prompt.mm), a Window
@@ -120,6 +121,14 @@ static void load_prefs() {
     if (saved(@"fullLight", {"WWHD_FULL_LIGHT"})) render::set_full_light([pref(@"fullLight") boolValue]);
     if (saved(@"cloudStyle", {"WWHD_CLOUD_STYLE"})) render::set_cloud_style([pref(@"cloudStyle") intValue]);
     if (saved(@"fxaa", {"WWHD_FXAA"})) render::set_fxaa([pref(@"fxaa") boolValue]);
+    // Great Sea Renderer (gfx/great_sea.h): mode, preset, and the controls (Custom: the controls as saved)
+    if (saved(@"greatSeaMode", {"WWHD_GREAT_SEA"})) great_sea::set_mode(great_sea::Mode([pref(@"greatSeaMode") intValue]));
+    if (saved(@"greatSeaPreset", {"WWHD_GREAT_SEA_PRESET"})) great_sea::set_preset(great_sea::Preset([pref(@"greatSeaPreset") intValue]));
+    if (great_sea::preset() == great_sea::Preset::Custom && pref(@"greatSeaAtmosphere") != nil)
+        great_sea::set_controls({[pref(@"greatSeaAtmosphere") floatValue], [pref(@"greatSeaOcean") floatValue],
+                                 [pref(@"greatSeaGrade") floatValue], [pref(@"greatSeaBloom") floatValue],
+                                 pref(@"greatSeaCharacters") ? [pref(@"greatSeaCharacters") floatValue] : 1.0f,
+                                 pref(@"greatSeaShadows") ? [pref(@"greatSeaShadows") floatValue] : 1.0f});
     // frame rate: fps60 is the mode (0 30 fps, 1 frame interpolation; a saved 2, the retired True 60,
     // loads as 60 fps interpolation; the key predates
     // 120/240 fps), interpFps the interpolation's rate; "keep game speed" for 60 and for 120/240 fps
@@ -144,6 +153,17 @@ static void save_prefs() {
     if (!env_set({"WWHD_FULL_LIGHT"})) set_pref(@"fullLight", @(render::full_light()));
     if (!env_set({"WWHD_CLOUD_STYLE"})) set_pref(@"cloudStyle", @(render::cloud_style()));
     if (!env_set({"WWHD_FXAA"})) set_pref(@"fxaa", @(render::fxaa()));
+    if (!env_set({"WWHD_GREAT_SEA"})) set_pref(@"greatSeaMode", @(int(great_sea::mode())));
+    if (!env_set({"WWHD_GREAT_SEA_PRESET"})) {
+        const great_sea::Controls gs = great_sea::controls();
+        set_pref(@"greatSeaPreset", @(int(great_sea::preset())));
+        set_pref(@"greatSeaAtmosphere", @(gs.atmosphere));
+        set_pref(@"greatSeaOcean", @(gs.ocean));
+        set_pref(@"greatSeaGrade", @(gs.grade));
+        set_pref(@"greatSeaBloom", @(gs.bloom));
+        set_pref(@"greatSeaCharacters", @(gs.characters));
+        set_pref(@"greatSeaShadows", @(gs.shadows));
+    }
     if (!env_set({"WWHD_INTERP", "WWHD_TRUE60", "WWHD_INTERP_FPS"})) set_pref(@"fps60", @(interp::mode()));
     if (!env_set({"WWHD_INTERP_FPS"})) set_pref(@"interpFps", @(interp::fps()));
     if (!env_set({"WWHD_FRAMEGEN"})) set_pref(@"fpsGenerated", @(framegen::chosen()));

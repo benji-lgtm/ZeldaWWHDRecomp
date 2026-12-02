@@ -7,6 +7,7 @@
 // game's own draws with two render-queue ops (OP_CLOUDS_BEGIN / OP_CLOUDS_END). The renderer skips
 // the game's cards between the two and draws its own clouds instead (gfx/metal_clouds.mm). Nothing
 // is written to guest memory.
+#include "gfx/great_sea.h"
 #include <atomic>
 #include <cmath>
 #include <cstdlib>
@@ -176,7 +177,8 @@ static void state_log() {
 extern "C" void hook_02575B6C(Cpu* c) {
     state_log();
     // inactive (bit-identical to the original) unless toon clouds or a reduced horizon haze are on
-    if (!mode() && render::horizon_haze() >= 1.0f && !render::cloud_shadows()) { f_02575B6C_orig(c); return; }
+    // (the Great Sea Renderer reads the snapshot's time of day, weather and fog colour: gfx/great_sea.h)
+    if (!mode() && render::horizon_haze() >= 1.0f && !render::cloud_shadows() && !great_sea::scene_pass_active()) { f_02575B6C_orig(c); return; }
     uint32_t seq = g_seq.load(std::memory_order_relaxed) + 1;
     if (!take(g_ring[seq % kRing])) { f_02575B6C_orig(c); return; }
     g_seq.store(seq, std::memory_order_release);

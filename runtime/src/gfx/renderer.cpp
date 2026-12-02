@@ -103,9 +103,9 @@ void set_bloom_strength(float v) {
     if (!std::isfinite(v)) v = 1.0f;
     g_bloom.store(std::clamp(v, 0.0f, 2.0f), std::memory_order_relaxed);
 }
-void scale_bloom_uniforms(void* remapped, size_t size) {
+void scale_bloom_uniforms(void* remapped, size_t size, float extra) {
     constexpr size_t intensityOffset = 2 * 16 + 2 * sizeof(float);
-    const float strength = bloom_strength();
+    const float strength = bloom_strength() * (std::isfinite(extra) ? extra : 1.0f);
     if (strength == 1.0f || size < intensityOffset + sizeof(float)) return;
     auto* dst = static_cast<unsigned char*>(remapped) + intensityOffset;
     float intensity;

@@ -1,0 +1,86 @@
+# Great Sea Renderer: visual style
+
+## Intent
+
+Wind Waker is an illustration: flat colour regions, graphic silhouettes, cel shadows, painted skies. Great Sea
+adds what a painter adds to a background plate, not what a physically based renderer adds:
+
+- **Distance as colour.** Far things take on the colour of the air (aerial perspective), and lose a little
+  contrast, so the Great Sea reads larger. Islands never disappear: haze stops at a per-profile maximum
+  (about a third by day).
+- **Temperature, not darkness.** Shade gets slightly cooler and light slightly warmer (split toning of a few
+  percent). The picture does not get darker or greyer.
+- **The sea's horizon.** At grazing angles the sea lifts toward the horizon colour, a stylized Fresnel. Near
+  water keeps the game's saturated blue regions.
+- **Time and weather as palettes.** Each scene profile is a small palette shift, blended smoothly.
+- **Characters first.** Skin hues are protected from saturation changes, blacks are protected from contrast,
+  and nothing the game drew at or below white is pushed past white.
+
+- **Characters read first.** A rim of light just inside character silhouettes (only where the background is
+  farther), so Link and the NPCs separate from busy backgrounds. Only characters and props get it. No ink
+  outlines: tried, and they fought the game's own look.
+- **Painted creases.** ("Shadows & contact", `great_sea_contact.h`.) Concave corners of the world (wall meets
+  ground, posts, beams against walls) get a short shade band, quantised into two soft steps. The shade takes
+  the sky's colour mixed with the profile's shade tint, never grey, only on world surfaces, fading out by 6000
+  units. Nothing darkens on or around characters: the game draws their shadows, and a contact shade under the
+  feet doubled it (tried, removed). The game's own shadow maps and its broad 960x540 occlusion stay as they
+  are; this adds the small scale they cannot resolve.
+
+## Must not
+
+Photorealism, generic PBR, a dark or desaturated "gritty" grade, a full-screen sharpening or Sobel outline, a
+veil of bloom over daylight scenes, lens dirt, film grain, anything that moves HUD or text.
+
+## Profiles (linear light; `runtime/src/gfx/great_sea.h`)
+
+| Profile | Haze colour | Haze start / density | Max haze | Exposure | Contrast | Saturation | Shade / light tint | Bloom | Sea |
+|---|---|---|---|---|---|---|---|---|---|
+| Day | pale sky blue, 60% the game's fog colour | 500 / 1/13000 | 0.42 | +0.05 EV | 1.05 | 1.12 | cool 4% / warm 10% | 1.3 | 0.7 |
+| Sunset | amber, 70% game fog | 600 / 1/16000 | 0.40 | 0 EV | 1.08 | 1.10 | violet shade / gold light 10–16% | 1.0 | 0.7 |
+| Night | deep blue, 70% game fog | 500 / 1/15000 | 0.40 | +0.10 EV (faces stay readable) | 1.02 | 0.90 | blue shade 14–16%, warm lamps | 1.1 | 0.4 |
+| Interior | warm dark (rooms are small) | 800 / 1/12000 | 0.15 | +0.08 EV | 1.04 | 1.04 | slight | 1.0 | 0 |
+| Dungeon | cool violet | 600 / 1/8000 | 0.30 | +0.05 EV | 1.06 | 1.0 | cool shade, warm torchlight | 1.05 | 0 |
+| Storm | grey-blue, 50% game fog | 400 / 1/10000 | 0.50 | −0.05 EV | 1.10 | 0.85 | cool | 0.9 | 0.9 |
+
+Haze is `maxHaze × (1 − exp(−(distance − start) × density))`, thinner with height above the sea: at the day
+values a cliff 6000 units away gets about 7%, an island 30000 away about 25%, the horizon at most 32%.
+
+Grade values move the picture by a few percent to about fifteen (sunset, night); the largest visible change is the haze on far geometry.
+Changing a value means editing this one table (and this page), then checking the captures listed in
+[testing.md](testing.md).
+
+## Sky and air (`runtime/src/gfx/great_sea_sky.h`, Metal only)
+
+Bolder than the rest of the treatment on purpose (light and air are wanted, as long as characters stay
+readable and noon is never washed out):
+
+- **Sun shafts.** The sky around the game's sun (g_env_light's sun packet: the position the game draws the
+  sun at) shines along the lines towards it; geometry in front of that disc (palms, roofs, islands) leaves
+  dark gaps, so the light between them reads as rays, and the open sky around the sun glows. 12 jittered taps
+  per pixel, screen-blended (never past white): at most 55% at golden hour, 44% by day, none at night, in
+  storms, or with the sun behind the camera or more than 0.8 of a screen off it (so a sun just out of view
+  still lights the air).
+- **The horizon band.** About 27 degrees either side of the horizon lean towards the time of day's colour
+  (pale by day 32%, amber at golden hour 55%, cool blue at night 22%), warmer towards the sun; on the sky, and
+  on far things in proportion to their haze (aerial perspective lifting them towards the sky).
+- **Haze over water.** Water (the material tag, else the sea-level band) takes about 0.7x the haze of land at
+  the same distance, so the sea keeps its deep blue (more haze washed it out to a pale periwinkle).
+
+All three scale with the Atmosphere slider. On Vulkan they are off (the push constant is full).
+`WWHD_GREAT_SEA_SUN=x,y,z` forces the sun's world direction (the saved states are daytime with the sun mostly
+off-screen); the pass log line prints the sun's direction, screen position, shaft strength and the camera's
+view vector to aim it.
+
+## Debug palette
+
+The classification view uses the Okabe–Ito colours (readable with the common colour-vision deficiencies):
+sky blue = sky, bluish green = sea band, orange = near (< 1500 units), yellow = middle (< 15000), reddish
+purple = far, grey = no depth. The exposure check uses vermillion for clipped channels and blue for crushed
+blacks over grey luminance.
+
+## Scene tuning still to do
+
+The profiles were tuned on Outset Island by day (the scenes reachable from the available save states) and
+previewed on the same scenes with the profile frozen to Sunset, Night and Storm. Night, interiors, dungeons,
+real storms and the open sea need their own captures before their values are final: see
+[status.md](status.md).

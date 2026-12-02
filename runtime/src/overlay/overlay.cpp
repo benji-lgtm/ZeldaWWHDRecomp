@@ -1,3 +1,4 @@
+#include "gfx/great_sea.h"
 #include "render_objects.h"
 #include "tooltip.h"
 #include "controls_options.h"
@@ -1209,6 +1210,97 @@ void tab_graphics() {
         ImGui::EndDisabled();
     }
 #endif
+    // ---- Great Sea Renderer (gfx/great_sea.h, docs/great-sea-renderer/)
+    {
+        heading("Great Sea Renderer");
+        const bool env = great_sea::mode_env_override();
+        const great_sea::Mode cur = great_sea::mode();
+        static const char* const modeTips[] = {
+            "The game's picture as the port draws it today. The Great Sea pass is off and nothing of it runs.",
+            "Sets the port's existing enhancements to their recommended values (16x anisotropic filtering, "
+            "occlusion centre + noise fix, full-size torchlight). No change of art direction.",
+            "Enhanced, plus a stylized treatment of the 3D scene: illustrated distance haze, a horizon response "
+            "on the sea, scene-aware colour (day, sunset, night, interiors, dungeons, storms). The HUD, menus "
+            "and text are not touched. About one extra full-screen pass on the GPU."};
+        for (int i = 0; i < great_sea::kModeCount; i++) {
+            const auto m = great_sea::Mode(i);
+            if (i) flow::next(flow::check(great_sea::mode_name(m)));
+            if (radio(great_sea::mode_name(m), cur == m, !env))
+                post_changed([m, cur] {
+                    if (m != great_sea::Mode::Vanilla && cur == great_sea::Mode::Vanilla) great_sea::apply_enhanced_defaults();
+                    great_sea::set_mode(m);
+                });
+            help(modeTips[i]);
+        }
+        if (env) note("WWHD_GREAT_SEA is set for this start and takes precedence.");
+        if (great_sea::mode() == great_sea::Mode::GreatSea) {
+            const great_sea::Preset p = great_sea::preset();
+            static const char* const presetTips[] = {
+                "Lightest: haze at three quarters, no sea response. The same single pass, fewer instructions.",
+                "Recommended. The scene profiles as authored.", "Stronger haze and sea response, a little more bloom.",
+                "Your own values (shown after you move a slider below)."};
+            for (int i = 0; i < great_sea::kPresetCount; i++) {
+                const auto q = great_sea::Preset(i);
+                if (i) flow::next(flow::check(great_sea::preset_name(q)));
+                const bool custom = q == great_sea::Preset::Custom;
+                if (radio(great_sea::preset_name(q), p == q, !custom)) post_changed([q] { great_sea::set_preset(q); });
+                help(presetTips[i]);
+            }
+            great_sea::Controls c = great_sea::controls();
+            auto slider = [&](const char* label, float* v, float hi, const char* tip) {
+                float pct = *v * 100.0f;
+                ImGui::SetNextItemWidth(260);
+                bool changed = ImGui::SliderFloat(label, &pct, 0.0f, hi * 100.0f, "%.0f%%", ImGuiSliderFlags_AlwaysClamp);
+                help(tip);
+                if (changed) *v = pct / 100.0f;
+                return changed;
+            };
+            bool changed = false;
+            changed |= slider("Atmosphere", &c.atmosphere, great_sea::kAtmosphereMax,
+                              "Distance haze that thins with height, coloured by the time of day. Far islands keep their "
+                              "outline: the haze never covers more than about a third. 100% = as authored.");
+            changed |= slider("Ocean", &c.ocean, great_sea::kOceanMax,
+                              "How much the sea brightens towards the horizon colour at grazing angles. 0% leaves the sea "
+                              "as the game draws it.");
+            changed |= slider("Colour grading", &c.grade, great_sea::kGradeMax,
+                              "How much of the scene's colour profile is applied (temperature, contrast, saturation). "
+                              "Skin tones and the darkest shadows are protected. 0% = neutral.");
+            {
+                float pct = c.bloom * 100.0f;
+                ImGui::SetNextItemWidth(260);
+                if (ImGui::SliderFloat("Profile bloom", &pct, great_sea::kBloomMin * 100.0f, great_sea::kBloomMax * 100.0f, "%.0f%%",
+                                       ImGuiSliderFlags_AlwaysClamp)) {
+                    c.bloom = pct / 100.0f;
+                    changed = true;
+                }
+                help("Scales the scene profile's bloom (less veil in daylight, more glow at night), on top of Bloom strength below.");
+            }
+            changed |= slider("Characters", &c.characters, great_sea::kCharactersMax,
+                              "A rim of light along the edges of characters and props, so they read against the world. "
+                              "Metal renderer only for now. 0% = as the game draws them.");
+            changed |= slider("Shadows & contact", &c.shadows, great_sea::kShadowsMax,
+                              "Painted shade bands in the corners of the world: where walls, posts and beams meet the ground "
+                              "or a wall, tinted by the sky. Never on or around characters (the game draws their shadows). "
+                              "Metal renderer only for now. 0% = off.");
+            if (changed) post_changed([c] { great_sea::set_controls(c); });
+            char d[128];
+            great_sea::describe(d, sizeof d);
+            note("Scene profile: %s", *d ? d : "(waiting for a 3D scene)");
+            if (ImGui::TreeNode("Developer tools")) {
+                int dbg = int(great_sea::debug());
+                std::string items;
+                for (int i = 0; i < int(great_sea::Debug::Count); i++) items += std::string(great_sea::debug_name(great_sea::Debug(i))) + '\0';
+                if (combo("Debug view", &dbg, items.c_str())) great_sea::set_debug(great_sea::Debug(dbg));
+                help("Diagnostic views of the pass. Not saved: every start begins with Off.");
+                int prof = great_sea::forced_profile() + 1;
+                std::string names = std::string("Automatic") + '\0';
+                for (int i = 0; i < great_sea::kProfiles; i++) names += std::string(great_sea::profile_name(great_sea::ProfileId(i))) + '\0';
+                if (combo("Profile", &prof, names.c_str())) great_sea::set_forced_profile(prof - 1);
+                help("Freeze one scene profile to judge it anywhere. Not saved.");
+                ImGui::TreePop();
+            }
+        }
+    }
     heading("Effects");
     bool v;
     float bloom = render::bloom_strength() * 100.0f;

@@ -96,6 +96,10 @@ struct Backend {
     // original draw. Source target recognition and texture lifetime are backend-owned.
     // Markers execute in command order, including cached display-list replay.
     void (*gamepad_backdrop_scope)(const uint32_t* regs, bool begin) = nullptr;
+    // Optional, render thread (OP_FRAMEGEN_LAYOUT, emitted while 60 fps (generated) or the Great Sea Renderer
+    // runs): a layout root is about to be drawn into the colour target the registers bind; at the first one
+    // on the TV picture the 3D scene is finished. The Great Sea pass (gfx/great_sea.h) runs here.
+    void (*scene_complete)(const uint32_t* regs) = nullptr;
 };
 enum Feature : int { kFeatureAO, kFeatureAOHires, kFeatureAniso, kFeatureFXAA, kFeatureScaleFilter, kFeatureCapture,
                      kFeatureShaderHeadStart };
@@ -195,8 +199,9 @@ void set_cloud_shadows(bool on);
 bool full_light();
 void set_full_light(bool on);
 void set_horizon_haze(float haze);
-// The bloom extract shader's remapped[2].z is cThresholdParam.z (intensity).
-void scale_bloom_uniforms(void* remapped, size_t size);
+// The bloom extract shader's remapped[2].z is cThresholdParam.z (intensity). `extra`: a further factor
+// (the Great Sea Renderer's profile, great_sea::bloom_scale(); 1 while it is off).
+void scale_bloom_uniforms(void* remapped, size_t size, float extra = 1.0f);
 inline bool fxaa() { return g_backend->fxaa(); }
 inline void set_fxaa(bool v) { g_backend->set_fxaa(v); }
 inline bool feature_available(Feature f) { return g_backend->feature_available(f); }
