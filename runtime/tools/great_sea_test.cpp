@@ -430,8 +430,64 @@ static void sky_and_air() {
     for (const char* bad : {"inout ", "texture(", "gl_", "uniform "}) assert(!std::strstr(sky_shader(), bad));
 }
 
+static void sea_block() {
+    // the sea's block (great_sea_sea.h): world basis, wrapped eye and clock, sun only by day with the camera known
+    SeaInputs in;
+    in.eye[0] = -300000.5f, in.eye[1] = 500, in.eye[2] = 123456.0f;
+    in.center[0] = in.eye[0] + 1000, in.center[1] = 400, in.center[2] = in.eye[2];
+    in.camValid = true;
+    in.sun[0] = 0, in.sun[1] = 2, in.sun[2] = 2;
+    in.sunVisible = true;
+    in.daylight = 1, in.warmth = 0.3f, in.storm = 0.25f, in.seconds = 2500.0f;
+    SeaUniforms u;
+    build_sea(in, u);
+    for (auto& row : u.s)
+        for (float v : row) assert(std::isfinite(v));
+    // forward points along +x and slightly down; right = forward x up is horizontal (+z here)
+    assert(u.s[1][0] > 0.99f && near(u.s[1][1], 0.0f) && near(u.s[1][2], 0.0f) && near(u.s[1][3], 1.0f));
+    assert(u.s[2][0] > 0.09f && near(u.s[2][1], 0.0f));  // true up leans forward when looking down
+    // the basis is the one basis_heights gives the main block (its .y parts): together a unit forward
+    Camera cam;
+    for (int i = 0; i < 3; i++) cam.eye[i] = in.eye[i], cam.center[i] = in.center[i], cam.up[i] = in.up[i];
+    float h[3];
+    assert(basis_heights(cam, h));
+    assert(near(u.s[1][0] * u.s[1][0] + h[0] * h[0] + u.s[1][1] * u.s[1][1], 1.0f, 1e-4f));
+    assert(near(u.s[2][0] * u.s[2][0] + h[2] * h[2] + u.s[2][1] * u.s[2][1], 1.0f, 1e-4f));
+    // the wrapped eye is in [0, period) and congruent to the eye
+    for (int i : {2, 3}) assert(u.s[2][i] >= 0 && u.s[2][i] < kSeaPeriod);
+    assert(near(std::fmod(u.s[2][2] - in.eye[0], kSeaPeriod), 0.0f, 0.1f));
+    assert(near(u.s[2][3], std::fmod(123456.0f, kSeaPeriod), 0.01f));
+    assert(u.s[3][0] >= 0 && u.s[3][0] < kSeaTimeWrap && near(u.s[3][0], 2500.0f - 2 * kSeaTimeWrap, 1e-3f));
+    // the sun is normalised; glint = daylight x clear sky
+    assert(near(u.s[0][1], std::sqrt(0.5f)) && near(u.s[3][1], 0.75f) && u.s[3][2] == 1.0f && near(u.s[3][3], 0.3f));
+    // no sparkles at night, without the sun or without a camera; no foam pattern without a camera
+    SeaInputs night = in;
+    night.daylight = 0;
+    build_sea(night, u);
+    assert(u.s[3][1] == 0.0f);
+    SeaInputs noSun = in;
+    noSun.sunVisible = false;
+    build_sea(noSun, u);
+    assert(u.s[3][1] == 0.0f && u.s[0][1] == 1.0f);
+    SeaInputs noCam = in;
+    noCam.camValid = false;
+    build_sea(noCam, u);
+    assert(u.s[3][1] == 0.0f && u.s[3][2] == 0.0f && u.s[2][2] == 0.0f);
+    SeaInputs bad = in;
+    bad.daylight = NAN, bad.eye[0] = INFINITY, bad.seconds = NAN;
+    build_sea(bad, u);
+    for (auto& row : u.s)
+        for (float v : row) assert(std::isfinite(v));
+    assert(sea_wrap(-1.0f, 8.0f) == 7.0f && sea_wrap(8.0f, 8.0f) == 0.0f);
+    // the shader part is assembled into the common body, before gs_shade calls it
+    const char* body = shader_common();
+    const char* fn = std::strstr(body, "vec3 gs_sea(");
+    assert(fn && fn < std::strstr(body, "vec3 gs_shade(") && std::strstr(body, "c = gs_sea("));
+}
+
 int main() {
     sky_and_air();
+    sea_block();
     materials();
     character_lighting();
     colour_conversions();

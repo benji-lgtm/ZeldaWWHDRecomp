@@ -60,6 +60,7 @@ struct RenderState {
     float sun[3] = {0, 1, 0};  // world direction towards the game's sun (sky_frame.h)
     bool sunValid = false;
     SkyUniforms sky{};
+    SeaInputs sea;  // the frame's sea block inputs (great_sea_sea.h)
     Weights smoothed;
     bool haveSmoothed = false;
     std::chrono::steady_clock::time_point last{};
@@ -171,6 +172,8 @@ bool frame_uniforms(uint64_t frame, uint32_t guestW, uint32_t guestH, uint32_t p
     R.usedCamSeq = R.camSeq;
     const bool outdoors = R.skySeen;
     R.skySeen = false;
+    const bool sunNow = outdoors && R.sunValid;
+    R.sunValid = false;
 
     Weights target;
     const int forced = forced_profile();
@@ -203,7 +206,7 @@ bool frame_uniforms(uint64_t frame, uint32_t guestW, uint32_t guestH, uint32_t p
     si.tanY = R.cam.tanY, si.aspect = in.aspect;
     static float forcedSun[3];
     static const bool sunForced = parse_sun(std::getenv("WWHD_GREAT_SEA_SUN"), forcedSun);
-    si.sunValid = R.sunValid || sunForced;
+    si.sunValid = sunNow || sunForced;
     for (int i = 0; i < 3; i++) si.sun[i] = sunForced ? forcedSun[i] : R.sun[i];
     // outdoors: the blended profile's light (a frozen profile previews its own time of day)
     const float w = std::max(R.smoothed.w[int(ProfileId::Day)], 0.0f), ws = std::max(R.smoothed.w[int(ProfileId::Sunset)], 0.0f),
@@ -216,6 +219,25 @@ bool frame_uniforms(uint64_t frame, uint32_t guestW, uint32_t guestH, uint32_t p
     si.outdoors = outdoors || (forced >= 0 && sum4 > 0);
     si.depth = out.v[2][3] > 0;
     build_sky(si, R.sky);
+    SeaInputs& sea = R.sea;
+    for (int i = 0; i < 3; i++) sea.eye[i] = R.cam.eye[i], sea.center[i] = R.cam.center[i], sea.up[i] = R.cam.up[i], sea.sun[i] = R.sun[i];
+    sea.camValid = R.cam.valid;
+    sea.sunVisible = sunNow && forced < 0;  // a frozen profile (night preview) gets no sun
+    sea.daylight = forced >= 0 ? (forced == int(ProfileId::Day) || forced == int(ProfileId::Sunset) ? 1.0f : 0.0f) : R.daylight;
+    sea.warmth = forced >= 0 ? (forced == int(ProfileId::Sunset) ? 1.0f : 0.0f) : R.warmth;
+    sea.storm = forced >= 0 ? (forced == int(ProfileId::Storm) ? 1.0f : 0.0f) : storm_amount(R.cloudStrength);
+    // developer switch WWHD_GREAT_SEA_SUN_AHEAD=<elevation degrees>: the sun straight ahead of the camera (sun path previews)
+    static const char* sunEnv = std::getenv("WWHD_GREAT_SEA_SUN_AHEAD");
+    if (sunEnv && *sunEnv && sea.daylight > 0) {
+        const float e = std::strtof(sunEnv, nullptr) * 3.14159265f / 180.0f;
+        const float fx = R.cam.center[0] - R.cam.eye[0], fz = R.cam.center[2] - R.cam.eye[2], fl = std::sqrt(fx * fx + fz * fz);
+        if (fl > 1e-3f && std::isfinite(e)) {
+            sea.sun[0] = fx / fl * std::cos(e), sea.sun[1] = std::sin(e), sea.sun[2] = fz / fl * std::cos(e);
+            sea.sunVisible = true;
+        }
+    }
+    static const auto t0 = std::chrono::steady_clock::now();
+    sea.seconds = std::fmod(std::chrono::duration<double>(now - t0).count(), double(kSeaTimeWrap));
 
     g_bloom_scale.store(p.bloom * in.controls.bloom, std::memory_order_relaxed);
     float sum = 0;
@@ -238,6 +260,7 @@ bool frame_uniforms(uint64_t frame, uint32_t guestW, uint32_t guestH, uint32_t p
 }
 
 const SkyUniforms& sky_uniforms() { return R.sky; }
+void frame_sea(SeaUniforms& out) { build_sea(R.sea, out); }
 
 float bloom_scale() { return scene_pass_active() ? g_bloom_scale.load(std::memory_order_relaxed) : 1.0f; }
 

@@ -49,6 +49,8 @@ int main() {
             [e setFragmentBytes:&u length:sizeof u atIndex:0];
             const SkyUniforms sky{};  // sky and air off: the grade alone
             [e setFragmentBytes:&sky length:sizeof sky atIndex:1];
+            const SeaUniforms sea{};
+            [e setFragmentBytes:&sea length:sizeof sea atIndex:2];
             [e setFragmentTexture:in atIndex:0];
             [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
             [e endEncoding];
