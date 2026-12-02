@@ -72,6 +72,25 @@ All three scale with the Atmosphere slider. On Vulkan the sky and sea values tra
 off-screen); the pass log line prints the sun's direction, screen position, shaft strength and the camera's
 view vector to aim it.
 
+## The ocean (`runtime/src/gfx/great_sea_sea*.h`)
+
+One file per theme, each on open water only (the water tag), each with a strength switch
+`WWHD_GREAT_SEA_<THEME>=0..2` (default 1; 0 is exactly the look before it):
+
+| Theme (switch) | What it adds |
+|---|---|
+| Shore (`SHORE`) | deeper blue looking down into open water, turquoise over sand, caustic light in the shallows, broken white foam where water meets land |
+| Reflect (`REFLECT`) | the sky's time-of-day colour in the water, the world (islands, the ship, characters at half) mirrored at grazing views with a wave wobble, a thin horizon glow (strongest at golden hour towards the sun) |
+| Waves (`WAVES`) | two-step cel shading of wave faces towards / away from the sun (the mesh's slope plus a drifting world wave pattern: the game's sea is nearly flat), pale crest lines near the camera, a finer calmer octave far away |
+| Glint (`GLINT`) | a brighter sun path, larger four-point star sparkles with a cross flare (gold at golden hour), a sparse scatter of sparkles outside the path, turquoise glow through backlit wave tops, the moon's silver path at night |
+| Wake (`WAKE`) | a foam trail and bow foam behind the boat when sailing (from the ship actor's position and heading) |
+| Weather (`WEATHER`) | at storm: darker greener water, drifting cloud shadows, whitecaps; rain rings near the camera in heavy storms |
+| Soft particles (`SOFT_PARTICLES`, Metal) | splashes and other blended effects fade where they touch the scene instead of cutting off at a hard line |
+
+Everything stays cel: hard-edged steps and flecks, no normal-mapped glossy water. The strongest themes need the
+sun in front of the camera (sun path, sparkles, crest glow, wave steps facing it); with the sun high behind,
+the sea changes only gently. `WWHD_GREAT_SEA_SUN_AHEAD=<degrees>` previews a sun straight ahead.
+
 ## Debug palette
 
 The classification view uses the Okabe–Ito colours (readable with the common colour-vision deficiencies):

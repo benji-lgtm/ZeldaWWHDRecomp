@@ -2,9 +2,11 @@
 // Great Sea Renderer: settings and the per-frame scene state shared by the Metal and Vulkan passes
 // (great_sea.h; docs/great-sea-renderer/spec.md).
 #include "great_sea.h"
+#include "great_sea_soft.h"
 #include "renderer.h"
 #include "../cloud_proto.h"
 #include "runtime.h"
+#include "guest_addr.h"  // [sea: wake]
 
 #include <atomic>
 #include <chrono>
@@ -69,6 +71,7 @@ struct RenderState {
 } R;
 
 std::atomic<uint64_t> g_time_ns{0}, g_time_n{0};
+std::atomic<float> g_cam_near{0.0f}, g_cam_far{0.0f};  // soft particles (great_sea_soft.h): read by draw threads
 
 }  // namespace
 
@@ -140,6 +143,13 @@ void on_camera(const uint32_t* words, uint32_t n) {
     c.valid = std::isfinite(c.znear) && std::isfinite(c.zfar) && c.znear > 0 && c.zfar > c.znear && c.tanY > 0;
     R.cam = c;
     R.camSeq++;
+    g_cam_near.store(c.valid ? c.znear : 0.0f, std::memory_order_relaxed);
+    g_cam_far.store(c.valid ? c.zfar : 0.0f, std::memory_order_relaxed);
+}
+bool camera_depth_range(float& znear, float& zfar) {
+    znear = g_cam_near.load(std::memory_order_relaxed);
+    zfar = g_cam_far.load(std::memory_order_relaxed);
+    return znear > 0.0f && zfar > znear;
 }
 
 void on_sky(uint32_t seq) {
@@ -154,6 +164,7 @@ void on_sky(uint32_t seq) {
     R.cloudStrength = s->strength;
     for (int i = 0; i < 3; i++) R.sun[i] = sf.sun[i];
     R.sunValid = s->sunVisible != 0;
+    for (int i = 0; i < 3; i++) R.sea.moon[i] = s->moonPos[i] - s->eye[i];  // [sea: moon] mMoonPos (cloud_proto.cpp), as cloud_scene.cpp reads it
     for (int i = 0; i < 3; i++) R.fog[i] = std::clamp(s->fogColor[i], 0.0f, 1.0f);
 }
 
@@ -238,6 +249,44 @@ bool frame_uniforms(uint64_t frame, uint32_t guestW, uint32_t guestH, uint32_t p
     }
     static const auto t0 = std::chrono::steady_clock::now();
     sea.seconds = std::fmod(std::chrono::duration<double>(now - t0).count(), double(kSeaTimeWrap));
+    // [sea: moon] the moon's direction for moonlight on the water (great_sea_sea_glint.h): sea.moon, sea.moonVisible
+    sea.moonVisible = outdoors && sea.moon[1] > 0.05f * std::sqrt(sea.moon[0] * sea.moon[0] + sea.moon[1] * sea.moon[1] + sea.moon[2] * sea.moon[2]);  // above the horizon (moon set in on_sky)
+    // [sea: rain] how hard it rains (great_sea_sea_weather.h): sea.rain. The game's rain count is not in the cloud
+    // snapshot (and the code base reads env +0xA44 two ways), so: rain with the heavy storm (storm 0.6 .. 1)
+    sea.rain = std::clamp((sea.storm - 0.6f) / 0.4f, 0.0f, 1.0f);
+    // [sea: wake] the boat for its foam trail (great_sea_sea_wake.h): dComIfGp_getShipActor's current.pos and
+    // shape_angle.y, the same reads as savestate.cpp; the speed from its motion between passes (smoothed: the
+    // logic steps at 30 Hz). Read on the render thread: a race only gives one pass a stale position.
+    {
+        static const uint32_t shipPtr = GD(0x1046F0B0) + GI(0x5B3C);
+        static float lastPos[3];
+        static bool haveLast = false;
+        static auto lastT = now;
+        static float speed = 0;
+        const uint32_t ship = ld32(shipPtr);
+        bool ok = ship >= mem::kMem2Start && ship + 0x400 < mem::kMem2End;
+        float pos[3] = {0, 0, 0};
+        for (int i = 0; ok && i < 3; i++) {
+            const uint32_t w = ld32(ship + 0x314 + 4 * i);  // fopAc_ac_c current.pos
+            std::memcpy(&pos[i], &w, 4);
+            ok = std::isfinite(pos[i]) && std::fabs(pos[i]) < 1e6f;
+        }
+        const float dt = std::chrono::duration<float>(now - lastT).count();
+        lastT = now;
+        if (ok && haveLast && dt > 0 && dt < 0.5f) {
+            const float v = std::hypot(pos[0] - lastPos[0], pos[2] - lastPos[2]) / dt;
+            speed += (std::min(v, 4000.0f) - speed) * std::min(dt / 0.3f, 1.0f);
+        } else speed = 0;
+        haveLast = ok;
+        for (int i = 0; i < 3; i++) lastPos[i] = sea.ship[i] = pos[i];
+        sea.shipValid = ok;
+        sea.shipYaw = ok ? float(int16_t(ld16(ship + 0x32A))) * (3.14159265f / 32768.0f) : 0.0f;  // shape_angle.y
+        sea.shipSpeed = ok ? speed : 0.0f;
+        static const bool wakeLog = std::getenv("WWHD_GREAT_SEA_LOG") != nullptr;
+        if (wakeLog && R.passes % 300 == 0)
+            LOG("[greatsea] wake: boat %s at %.0f %.0f %.0f, heading %.2f rad, speed %.0f/s", ok ? "seen" : "none", pos[0], pos[1], pos[2],
+                sea.shipYaw, sea.shipSpeed);
+    }
 
     g_bloom_scale.store(p.bloom * in.controls.bloom, std::memory_order_relaxed);
     float sum = 0;

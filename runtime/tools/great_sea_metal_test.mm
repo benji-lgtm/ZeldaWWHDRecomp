@@ -3,6 +3,7 @@
 // reference the unit test checks). Skips (77) without a Metal device.
 #import <Metal/Metal.h>
 #include "gfx/great_sea.h"
+#include "gfx/great_sea_soft.h"
 
 #include <cassert>
 #include <cmath>
@@ -75,6 +76,27 @@ int main() {
             }
         }
         std::puts("great_sea MSL: compiled, GPU grade matches the host reference for every profile");
+        // soft particles (great_sea_soft.h): a program in the translator's shape compiles with the fade
+        std::string particle = R"(#include <metal_stdlib>
+using namespace metal;
+struct FragmentIn {
+float4 position [[position]];
+float4 passParameterSem0 [[user(locn0)]];
+};
+struct FragmentOut {
+float4 passPixelColor0 [[color(0)]];
+};
+fragment FragmentOut main0(FragmentIn in [[stage_in]], float2 pointCoord [[point_coord]], bool frontFacing [[front_facing]], texture2d<float> tex0 [[texture(0)]], sampler samplr0 [[sampler(0)]]) {
+FragmentOut out;
+out.passPixelColor0 = tex0.sample(samplr0, in.passParameterSem0.xy) * in.passParameterSem0;
+if (out.passPixelColor0.w < 0.01) discard_fragment();
+return out;
+}
+)";
+        if (!add_soft_fade(particle)) { std::fprintf(stderr, "soft fade: shape not found\n"); return 1; }
+        id<MTLLibrary> plib = [dev newLibraryWithSource:[NSString stringWithUTF8String:particle.c_str()] options:nil error:&err];
+        if (!plib) { std::fprintf(stderr, "soft fade: %s\n", err.localizedDescription.UTF8String); return 1; }
+        std::puts("soft particles: the faded program compiles");
     }
     return 0;
 }

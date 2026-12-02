@@ -2,6 +2,7 @@
 // (gfx/great_sea.h) compiles to SPIR-V with the project's own GLSL compiler, as the renderer builds it.
 #include "gfx/great_sea.h"
 #include "gfx/great_sea_lighting.h"
+#include "gfx/great_sea_soft.h"
 #include "gfx/vulkan/great_sea_tags.h"
 #include "gfx/vulkan/shader_compiler.h"
 
@@ -93,5 +94,32 @@ passPixelColor0 = vec4(R0f.x, R0f.y, R0f.z, 1.0);
     const std::string before = other;
     assert(!great_sea::add_character_lighting_glsl(other) && other == before);
     std::printf("character light: GLSL rewrite compiles\n");
+    // soft particles (great_sea_soft.h): the GLSL fade compiles for both blend modes, with an early return and a
+    // discard in the game's main; other shapes stay untouched
+    const std::string effect = R"(#version 450
+layout(set = 1, binding = 1) uniform sampler2D textureUnitPS0;
+layout(location = 0) in vec4 passParameterSem0;
+layout(location = 0) out vec4 passPixelColor0;
+void main()
+{
+vec4 R0f = texture(textureUnitPS0, passParameterSem0.xy) * passParameterSem0;
+if (R0f.w < 0.01) discard;
+passPixelColor0 = R0f;
+if (R0f.x > 0.5) return;
+passPixelColor0.xyz *= 0.5;
+}
+)";
+    for (int mode : {1, 2}) {
+        std::string soft = effect;
+        assert(great_sea::add_soft_fade_glsl(soft, mode) && soft.find("void gs_game_main()") != std::string::npos);
+        auto sc = compile_shader(soft, ShaderStage::Fragment, 1, 1, {}, false);
+        if (sc.words.empty()) std::fprintf(stderr, "%s\n", sc.error.c_str());
+        assert(!sc.words.empty());
+    }
+    std::string twice = effect;
+    assert(great_sea::add_soft_fade_glsl(twice, 1) && !great_sea::add_soft_fade_glsl(twice, 1));
+    std::string badMode = effect;
+    assert(!great_sea::add_soft_fade_glsl(badMode, 0) && badMode == effect);
+    std::printf("soft particles: GLSL fade compiles\n");
     return 0;
 }

@@ -1,6 +1,6 @@
 # Great Sea Renderer: status
 
-Last updated 2026-12-01. Branch `feature/great-sea-renderer` from `main` at ee0e94d7.
+Last updated 2026-12-02. Branch `feature/great-sea-renderer` from `main` at ee0e94d7.
 
 ## Outcome
 
@@ -119,6 +119,29 @@ slot 3) and checked with interpolant views (`WWHD_GREAT_SEA_LIGHT_DEBUG=1..6`):
   the background. On Outset (slots 2, 3) 17 of the 18 character programs seen rewrite; Link matches Metal's
   captures (`vulkan/link_metal_vkbefore_vkafter.png` in `~/code/gs-captures`).
 
+## The ocean (fourth session)
+
+Seventeen sea effects in six theme files (`great_sea_sea_{shore,reflect,waves,glint,wake,weather}.h`, one
+uniform row each, `SeaUniforms` now 10 rows / 160 B; Vulkan's uniform block 208 B) plus soft particles
+(`great_sea_soft.h`, Metal). See [visual-style.md](visual-style.md#the-ocean-runtimesrcgfxgreat_sea_seah) for
+what each adds and its `WWHD_GREAT_SEA_<THEME>` switch.
+
+- **First captures: too timid.** At default strength every theme but the shore sat under the run-to-run noise
+  on open water (mean change 2–3 levels, the same as two identical runs), and even strength 2 barely showed.
+  Causes: the wave shading took its slope only from depth, and the game's sea mesh is nearly flat (it never
+  crossed the cel step); whitecaps and rain rings were gated on their foreshortened size (under a pixel at the
+  usual low camera); sparkles and the crest glow were small. Retuned: a world-anchored drifting wave slope
+  joins the depth slope, steps at 0.02, light / dark 16% / 13%, shading out to 40 units per pixel; sparkles
+  1.1× larger with wider flare arms and more scatter; crest glow 0.2; storm tint 0.8; caps judged by their size
+  across the view (512-unit cells); the horizon glow at noon 35% of golden hour.
+- **Result** (slot 2 beach, Metal and Vulkan alike): with the sun ahead (`WWHD_GREAT_SEA_SUN_AHEAD=12`) the
+  water breaks into cel wave facets with a glittering path and star sparkles; the storm preview is darker with
+  whitecaps; with the sun high behind the camera the change is gentle. Village (slot 3) unchanged.
+- **Cost**: Metal 720p pass 0.57–0.87 ms with the themes off, 0.81–1.04 ms on (about +0.35 ms on sea frames).
+- **Unverified on screen**: the wake (no sailing state: the log reads the ship actor, "boat none" on the
+  beach), moonlight (no night state), rain rings, the world reflection of tall objects (only the far island
+  and the pier tower in view), soft particles on Vulkan (not wired; see below).
+
 ## Remaining issues
 
 **Renderer bugs**: none known.
@@ -149,5 +172,18 @@ hand-authored ramps per character.
 **Shadows & contact**: one tap radius (40 units), so a crease band can show a faint second edge on thin posts;
 no temporal filtering (none needed: the kernel is fixed, no noise).
 
-**Future enhancements**: material recognition → toon ramps and rim light; soft particles;
+**Soft particles** (`gfx/great_sea_soft.h`, Metal): blended effect draws into the scene with the depth test on
+and depth writes off (splashes, spray, bubbles; programs of no 3D material, reading uniform blocks) fade out over
+`kSoftFadeDistance` in front of the scene depth, from a copy of the depth taken before the first such draw of a
+frame (again after more depth was drawn, `kSoftCopiesPerFrame` at most). Effects lying on the surface behind them
+(the swimming wake, footprints) keep their look (`kSoftFlatBelow` / `kSoftFlatAbove`). The game's dust puffs are
+opaque cel shapes and are not touched. `WWHD_GREAT_SEA_SOFT_PARTICLES=0` turns it off,
+`WWHD_GREAT_SEA_SOFT_DEBUG=1` paints faded draws red (faded) to green (kept), `WWHD_GREAT_SEA_SOFT_LOG=1` lists
+the candidate programs. **Vulkan: not wired yet**: the GLSL rewrite (`add_soft_fade_glsl`, compiled by
+great_sea_shader_test) is ready; missing are a linear view-depth copy (R32F, a full-screen pass like the cloud
+shadows' after `end_encoder`), the extra fragment binding in `pipeline()`'s set layout and in the stage's
+descriptor writes for the soft variant, its background compile (as the character light variants), and keeping it
+out of continued / batched / replayed draws.
+
+**Future enhancements**: material recognition → toon ramps and rim light; soft particles on Vulkan;
 an item-menu Settings-page entry for the mode; LUT import for artists.

@@ -1,5 +1,6 @@
 #include "great_sea.h"
 #include "great_sea_lighting.h"
+#include "great_sea_soft.h"
 #include "gamepad_backdrop.h"
 #include "metal_gamepad_backdrop.h"
 #include "metal_draw_replay.h"
@@ -398,6 +399,9 @@ struct Shader {
     // its tag into colour 0's alpha; used only while the mode runs, for draws into the scene (get_pipeline)
     great_sea::Material material = great_sea::Material::Other;
     Shader* tagged = nullptr;
+    // Great Sea soft particles (great_sea_soft.h): the program fading its output near the scene depth behind it;
+    // made for the programs that are none of the 3D materials, used only for effect draws into the scene
+    Shader* soft = nullptr;
 };
 
 // A Metal compile or pipeline build can fail for reasons that have nothing to do with the source:
@@ -989,6 +993,17 @@ static Shader* make_tagged_variant(Shader* s) {
     if (!great_sea::add_tag_write(src, "out.passPixelColor0", "return out;", s->material)) return nullptr;
     return make_variant(s, src);
 }
+// Great Sea soft particles: the variant of a pixel shader of no 3D material (after make_tagged_variant)
+static Shader* make_soft_variant(const Shader* s) {
+    const auto& d = *s->dec;
+    if (!great_sea::soft_allowed() || s->material != great_sea::Material::Other || s->kind != gfx::ProgramKind::Other ||
+        d.depthMask || !(d.pixelColorOutputMask & 1) || !great_sea::soft_program(int(d.textureUnitListCount),
+        int(d.list_remappedUniformEntries_register.size())) || !d.strBuf_shaderSource)
+        return nullptr;
+    std::string src = d.strBuf_shaderSource->c_str();
+    if (!great_sea::add_soft_fade(src)) return nullptr;
+    return make_variant(s, src);
+}
 static Shader* make_variant(const Shader* s, const std::string& src) {
     auto* v = new Shader();
     v->key = s->key;
@@ -1053,6 +1068,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
     if (!vertex) s->gatherUnits = gfx::area_sample::gathered_units(s->dec->strBuf_shaderSource->c_str(), true);
     if (!vertex) s->noDepth = make_no_depth_variant(s);
     if (!vertex) s->tagged = make_tagged_variant(s);
+    if (!vertex) s->soft = make_soft_variant(s);
     if (!use.known) {
         const auto& dec = *s->dec;
         use.unitCount = (uint8_t)std::clamp((int)dec.textureUnitListCount, 0, (int)LATTE_NUM_MAX_TEX_UNITS);
@@ -1247,7 +1263,7 @@ static void cache_record_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, 
 
 static id<MTLRenderPipelineState> get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, LatteFetchShader* fs,
                                                uint64_t fsKey, const TargetFormats& tf, unsigned backdropCoverage = 0,
-                                               bool tag = false) {
+                                               bool tag = false, bool* soft = nullptr) {
     // Great Sea: the program that also writes its material tag, colour 0's alpha written (great_sea.h)
     if (tag && ps->tagged && tf.color[0]) {
         retry_failed_compile(ps->tagged);
@@ -1259,6 +1275,17 @@ static id<MTLRenderPipelineState> get_pipeline(const uint32_t* regs, Shader* vs,
     } else {
         tag = false;
     }
+    // Great Sea soft particles (great_sea_soft.h): the fading program, never waited for (as the tagged one);
+    // *soft says whether the pipeline is the soft one
+    if (soft && *soft) {
+        *soft = false;
+        if (!tag && ps->soft && tf.depth) {
+            retry_failed_compile(ps->soft);
+            compile_deferred(ps->soft);
+            if (ps->soft->state.load(std::memory_order_acquire) == CS_READY) ps = ps->soft, *soft = true;
+        }
+    }
+    const bool softPipe = soft && *soft;
     // no depth attachment: a pixel shader that writes depth goes in without its depth output. Metal refuses
     // the pipeline otherwise and then also every other pipeline of that fragment function, depth attachment
     // or not, for the rest of the session (gfx/msl_depth_output.h)
@@ -1287,20 +1314,21 @@ static id<MTLRenderPipelineState> get_pipeline(const uint32_t* regs, Shader* vs,
     h = hash_regs(regs, REGADDR::CB_TARGET_MASK, 1, h);
     if (backdropCoverage) h = hash_bytes(&backdropCoverage, sizeof backdropCoverage, h);
     if (tag) h ^= 0x9E3779B97F4A7C15ull;
+    if (softPipe) h ^= 0xC2B2AE3D27D4EB4Full;
     auto it = g_pipelines.find(h);
     Pipeline* pl;
     if (it != g_pipelines.end()) {
         pl = it->second;
         // a failed build is retried a few times on later frames (see kCompileAttempts)
         if (pl->status.load(std::memory_order_acquire) != CS_FAILED || !retry_due(pl, g_draw_must_run))
-            return wait_compiled(pl->status) ? pl->state : nil;
+            return (softPipe ? pl->status.load(std::memory_order_acquire) == CS_READY : wait_compiled(pl->status)) ? pl->state : nil;
         LOG("[gfx] retrying pipeline %016llx (attempt %d of %d)", (unsigned long long)h, pl->attempts + 1, kCompileAttempts);
         pl->status = CS_PENDING;
     } else {
         pl = new Pipeline();
         g_pipelines[h] = pl;
         render_objects::set_pipelines(g_pipelines.size());
-        if (!backdropCoverage && !tag) cache_record_pipeline(regs, vs, ps, fsKey, tf);
+        if (!backdropCoverage && !tag && !softPipe) cache_record_pipeline(regs, vs, ps, fsKey, tf);
         pipeline_groups::note_created();
         // the setup's model sweep, record only (WWHD_DSWEEP_RECORD_ONLY=1): the recipe is appended, the pipeline never
         // built; its draws are left out (nobody sees the hidden sweep)
@@ -1402,6 +1430,7 @@ static id<MTLRenderPipelineState> get_pipeline(const uint32_t* regs, Shader* vs,
         compile_done(pl->status, p ? CS_READY : CS_FAILED);
         g_compiles_in_flight--;
     }];
+    if (softPipe) return nil;  // never waited for: the caller draws with the plain pipeline meanwhile
     return wait_compiled(pl->status) ? pl->state : nil;
 }
 
@@ -2670,6 +2699,40 @@ void gamepad_backdrop_reset() {
     backdropScanned = {}; backdropScannedNext = 0; backdropForeign = false;
     gamepad_backdrop::set_capture_requested(false);
 }
+// Great Sea soft particles (great_sea_soft.h): the scene depth copy the fading variants read (render thread)
+static struct SoftDepth {
+    id<MTLTexture> copy = nil;
+    uint64_t frame = ~0ull;  // the frame of the copy
+    int copies = 0;          // copies made in that frame
+    bool dirty = false;      // the scene depth was drawn to since the copy
+} g_soft;
+// the copy of `depth` for this draw, taken now when there is none of this frame or the depth changed since
+// (ends the open pass; at most kSoftCopiesPerFrame per frame, then the last one stays); nil: none
+static id<MTLTexture> soft_depth(Surface* depth) {
+    if (g_soft.frame != R.frame) { g_soft.frame = R.frame; g_soft.copies = 0; g_soft.dirty = true; }
+    id<MTLTexture> t = depth->tex;
+    const bool fits = g_soft.copy && g_soft.copy.device == R.device && g_soft.copy.pixelFormat == t.pixelFormat &&
+                      g_soft.copy.width == t.width && g_soft.copy.height == t.height;
+    if (!g_soft.dirty && fits) return g_soft.copy;
+    if (g_soft.copies >= great_sea::kSoftCopiesPerFrame) return g_soft.copies && fits ? g_soft.copy : nil;
+    if (!fits) {
+        MTLTextureDescriptor* d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:t.pixelFormat width:t.width height:t.height
+                                                                                  mipmapped:NO];
+        d.usage = MTLTextureUsageShaderRead;
+        d.storageMode = MTLStorageModePrivate;
+        g_soft.copy = [R.device newTextureWithDescriptor:d];
+        if (!g_soft.copy) return nil;
+    }
+    end_encoder();  // the depth is the open pass's attachment: the copy goes between passes
+    id<MTLBlitCommandEncoder> blit = [command_buffer() blitCommandEncoder];
+    [blit copyFromTexture:t sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(t.width, t.height, 1)
+                toTexture:g_soft.copy destinationSlice:0 destinationLevel:0 destinationOrigin:MTLOriginMake(0, 0, 0)];
+    [blit endEncoding];
+    g_soft.copies++;
+    g_soft.dirty = false;
+    return g_soft.copy;
+}
+
 void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexType, uint32_t indexAddr, uint32_t baseVertex,
           uint32_t instances) {
     const bool captureDraw = backdropScope && !backdropReplay && gamepad_backdrop::capture_enabled();
@@ -2834,6 +2897,30 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     // post effects, which would lose the islands and characters)
     if (!readsPicture && !colors[0] && depth && clouds_shadow_depth(depth)) readsPicture = true;
     if (readsPicture) clouds_shadows_now();
+    // Great Sea soft particles (great_sea_soft.h): an effect draw over the scene, its program's fading variant ready
+    float softParams[4] = {};
+    id<MTLTexture> softDepth = nil;
+    if (!backdropReplay && !g_hires_redraw && great_sea::soft_allowed() && great_sea::tags_active() && colors[0] && depth &&
+        depth->addr == R.mainDepthAddr && depth->tex.textureType == MTLTextureType2D && colors[0]->addr == great_sea::scene_target() &&
+        ((regs[REGADDR::CB_COLOR_CONTROL] >> 8) & 1) && (depthControl & 2) && !(depthControl & 4)) {
+        const int mode = great_sea::soft_mode(regs[REGADDR::CB_BLEND0_CONTROL]);
+        float zn, zf;
+        if (great_sea::soft_log()) {
+            static std::unordered_set<uint64_t> seen;
+            if (seen.insert(ps->key).second) {
+                const auto& d = *ps->dec;
+                LOG("[gs soft] ps %08X key %016llx material %d tex %u blocks %zu regs %zu blend %08X depthctl %08X mode %d variant %d",
+                    regs[mmSQ_PGM_START_PS] << 8, (unsigned long long)ps->key, int(ps->material), d.textureUnitListCount,
+                    d.list_remappedUniformEntries_bufferGroups.size(), d.list_remappedUniformEntries_register.size(),
+                    regs[REGADDR::CB_BLEND0_CONTROL], depthControl, mode, ps->soft ? int(ps->soft->state.load()) : -1);
+            }
+        }
+        if (mode && ps->soft && great_sea::camera_depth_range(zn, zf)) {
+            compile_deferred(ps->soft);  // (never waited for: get_pipeline takes it once ready)
+            if (ps->soft->state.load(std::memory_order_acquire) == CS_READY && (softDepth = soft_depth(depth)))
+                great_sea::soft_params(zn, zf, mode, softParams);
+        }
+    }
     if (!ensure_pass(colors, colorSlices, depth, depthSlice)) { g_skip[SK_PASS]++; return; }
     rprof::mark(rprof::kPass);
     if (cloud_proto::g_active_seq) clouds_mark_start(colors, colorSlices, depth, depthSlice, ensure_pass);
@@ -2845,7 +2932,9 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     const bool blended = (regs[REGADDR::CB_COLOR_CONTROL] >> 8) & 1;
     const bool tag = !backdropReplay && !blended && ps->tagged && colors[0] && great_sea::tags_active() &&
                      colors[0]->addr == great_sea::scene_target();
-    id<MTLRenderPipelineState> pipe = get_pipeline(regs, vs, ps, fs, fsKey, tf, backdropReplay ? backdropCapture->coverage : 0, tag);
+    bool soft = softDepth != nil;
+    id<MTLRenderPipelineState> pipe = soft ? get_pipeline(regs, vs, ps, fs, fsKey, tf, 0, false, &soft) : nil;
+    if (!pipe) soft = false, pipe = get_pipeline(regs, vs, ps, fs, fsKey, tf, backdropReplay ? backdropCapture->coverage : 0, tag);
     if (!pipe) {
         g_skip[SK_PIPE_COMPILING]++;
         if (!g_draw_must_run) leftOut();  // else the build failed for good
@@ -2941,6 +3030,13 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
             const float light[4] = {great_sea::controls().characters, 0.0f, 0.0f, 0.0f};
             [enc setFragmentBytes:light length:sizeof light atIndex:great_sea::kLightBuffer];
         }
+        if (soft) {  // the scene depth and the fade (great_sea_soft.h; only the soft variants read them)
+            static bool logged = false;
+            if (!logged) LOG("[gs soft] first faded effect draw (pixel shader %016llx)", (unsigned long long)ps->key);
+            logged = true;
+            [enc setFragmentTexture:softDepth atIndex:great_sea::kSoftTexture];
+            [enc setFragmentBytes:softParams length:sizeof softParams atIndex:great_sea::kSoftBuffer];
+        }
         R.binding = false;
     }
     }
@@ -2974,6 +3070,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     for (int i = 0; i < 8; i++)
         if (colors[i] && regs[mmCB_COLOR0_BASE + i]) g_target_drawn[regs[mmCB_COLOR0_BASE + i]].drawn(R.frame);
     if (depth && regs[mmDB_DEPTH_BASE]) g_target_drawn[regs[mmDB_DEPTH_BASE]].drawn(R.frame);
+    if (writesDepth && depth->addr == R.mainDepthAddr) g_soft.dirty = true;  // the soft particles' copy is behind
     if (bgOn) {  // Shader compile Fast: which targets are redrawn regularly
         for (int i = 0; i < 8; i++)
             if (writesColor(i)) bgshaders::tracker().drawn(colors[i]->addr, R.frame);

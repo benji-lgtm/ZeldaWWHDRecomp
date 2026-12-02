@@ -3,6 +3,7 @@
 // and skin), profile blending and smoothing, presets, stage classification, uniform packing.
 #include "gfx/great_sea.h"
 #include "gfx/great_sea_lighting.h"
+#include "gfx/great_sea_soft.h"
 
 #include <cassert>
 #include <cmath>
@@ -485,7 +486,231 @@ static void sea_block() {
     assert(fn && fn < std::strstr(body, "vec3 gs_shade(") && std::strstr(body, "c = gs_sea("));
 }
 
+static void sea_shore() {
+    // the shore row (great_sea_sea_shore.h): caustic light by day under a clear sun, the env strength parsed and
+    // clamped (0 = the old look), never NaN
+    assert(sea_shore_strength(nullptr) == 1.0f && sea_shore_strength("") == 1.0f && sea_shore_strength("0") == 0.0f);
+    assert(sea_shore_strength("1.5") == 1.5f && sea_shore_strength("9") == 2.0f && sea_shore_strength("-1") == 0.0f);
+    assert(sea_shore_strength("nan") == 1.0f);
+    SeaInputs in;
+    in.daylight = 1, in.sunVisible = true;
+    float row[4];
+    build_sea_shore(in, row);
+    assert(near(row[0], 1.0f) && row[1] == 0.0f && row[2] == 0.0f && row[3] >= 0.0f && row[3] <= 2.0f);
+    in.storm = 1;
+    build_sea_shore(in, row);
+    assert(near(row[0], 0.2f));
+    in.storm = 0, in.sunVisible = false;
+    build_sea_shore(in, row);
+    assert(near(row[0], 0.4f));
+    in.daylight = 0;
+    build_sea_shore(in, row);
+    assert(row[0] == 0.0f);
+    in.daylight = NAN, in.storm = INFINITY;
+    build_sea_shore(in, row);
+    for (float v : row) assert(std::isfinite(v));
+    // its shader text is in the pass, and stays in the common subset
+    const char* t = sea_shader_shore();
+    assert(std::strstr(shader_common(), "gssh_near("));
+    for (const char* bad : {"inout ", "texture(", "gl_", "uniform ", "mod("}) assert(!std::strstr(t, bad));
+}
+
+static void sea_reflect() {
+    // row 4 (great_sea_sea_reflect.h): the env strength, the horizon glow's sun factor
+    assert(sea_reflect_strength(nullptr) == 1.0f && sea_reflect_strength("") == 1.0f && sea_reflect_strength("0") == 0.0f);
+    assert(sea_reflect_strength("5") == 2.0f && sea_reflect_strength("-1") == 0.0f && sea_reflect_strength("0.5") == 0.5f);
+    assert(sea_reflect_strength("nan") == 1.0f && sea_reflect_strength("x") == 0.0f);
+    SeaInputs in;
+    in.sunVisible = true, in.daylight = 1, in.storm = 0.5f;
+    float row[4];
+    build_sea_reflect_with(in, row, 1.0f);
+    assert(near(row[0], 0.5f) && row[3] == 1.0f);
+    build_sea_reflect_with(in, row, 0.0f);
+    assert(row[3] == 0.0f);
+    in.sunVisible = false;  // night: no glow
+    build_sea_reflect_with(in, row, 1.0f);
+    assert(row[0] == 0.0f);
+    in.sunVisible = true, in.daylight = NAN, in.storm = INFINITY;
+    build_sea_reflect_with(in, row, NAN);
+    for (float v : row) assert(std::isfinite(v));
+    assert(row[3] == 0.0f);
+    // the shader text is in the common body, the march bounded
+    assert(std::strstr(shader_common(), "vec3 gsr_world(") && std::strstr(shader_common(), "#define kReflSteps 14.0"));
+}
+
+static void sea_waves() {
+    // great_sea_sea_waves.h: the env strength parses to 0..2 (default 1), the row stays finite
+    assert(sea_waves_strength(nullptr) == 1.0f && sea_waves_strength("") == 1.0f && sea_waves_strength("x") == 1.0f);
+    assert(sea_waves_strength("0") == 0.0f && sea_waves_strength("0.5") == 0.5f && sea_waves_strength("7") == 2.0f);
+    assert(sea_waves_strength("-1") == 0.0f && sea_waves_strength("nan") == 1.0f && sea_waves_strength("inf") == 1.0f);
+    SeaInputs in;
+    in.daylight = NAN, in.eye[0] = INFINITY;
+    float row[4];
+    build_sea_waves(in, row);
+    for (float v : row) assert(std::isfinite(v));
+    assert(row[3] >= 0.0f && row[3] <= 2.0f);
+    const char* body = shader_common();
+    assert(std::strstr(body, "vec3 gs_sea_waves(") && std::strstr(body, "s.s6.w"));
+}
+
+static void sea_glint_row() {
+    // row 5 (great_sea_sea_glint.h): the env strength, the moon direction x moonlight amount, night and clear sky only
+    assert(glint_strength_from_env(nullptr) == 1.0f && glint_strength_from_env("") == 1.0f && glint_strength_from_env("x") == 1.0f);
+    assert(glint_strength_from_env("0") == 0.0f && glint_strength_from_env("1.5") == 1.5f && glint_strength_from_env("9") == 2.0f);
+    assert(glint_strength_from_env("-1") == 0.0f && glint_strength_from_env("nan") == 1.0f);
+    SeaInputs in;
+    in.camValid = true;
+    in.moon[0] = 0, in.moon[1] = 3, in.moon[2] = 4;
+    in.moonVisible = true;
+    in.daylight = 0, in.storm = 0;
+    float r[4];
+    build_sea_glint(in, r, 1.0f);
+    assert(r[3] == 1.0f && near(r[0], 0.0f) && near(r[1], 0.6f) && near(r[2], 0.8f));
+    build_sea_glint(in, r, 0.0f);  // strength 0: the shader adds nothing (the moon is gated by s5.w)
+    assert(r[3] == 0.0f);
+    SeaInputs day = in;
+    day.daylight = 1;
+    build_sea_glint(day, r, 1.0f);
+    assert(r[0] == 0.0f && r[1] == 0.0f && r[2] == 0.0f && r[3] == 1.0f);
+    SeaInputs storm = in;
+    storm.storm = 1;
+    build_sea_glint(storm, r, 1.0f);
+    assert(r[1] == 0.0f);
+    SeaInputs hidden = in;
+    hidden.moonVisible = false;
+    build_sea_glint(hidden, r, 1.0f);
+    assert(r[1] == 0.0f);
+    SeaInputs bad = in;
+    bad.moon[0] = NAN, bad.daylight = NAN, bad.storm = INFINITY;
+    build_sea_glint(bad, r, NAN);
+    for (float v : r) assert(std::isfinite(v));
+    bad = in;
+    bad.moon[1] = 0, bad.moon[2] = 0;
+    build_sea_glint(bad, r, 1.0f);
+    assert(r[1] == 0.0f);
+    // the shader part names its row and its strengths
+    assert(std::strstr(sea_shader_glint(), "s.s5.w") && std::strstr(sea_shader_glint(), "#define GSG_CREST"));
+}
+
+static void sea_weather_row() {
+    // the weather row (great_sea_sea_weather.h): storm, rain, daylight, strength; all zero when off
+    SeaInputs in;
+    in.storm = 0.8f, in.rain = 0.5f, in.daylight = 1.0f;
+    float row[4];
+    build_sea_weather(in, row, 1.0f);
+    assert(near(row[0], 0.8f) && near(row[1], 0.5f) && row[2] == 1.0f && row[3] == 1.0f);
+    build_sea_weather(in, row, 0.0f);
+    for (float v : row) assert(v == 0.0f);
+    SeaInputs bad;
+    bad.storm = NAN, bad.rain = 7.0f, bad.daylight = -INFINITY;
+    build_sea_weather(bad, row, 5.0f);
+    assert(row[0] == 0.0f && row[1] == 1.0f && row[2] == 0.0f && row[3] == 2.0f);
+    build_sea_weather(in, row, NAN);
+    for (float v : row) assert(v == 0.0f);
+    assert(sea_weather_strength(nullptr) == 1.0f && sea_weather_strength("") == 1.0f && sea_weather_strength("0") == 0.0f &&
+           sea_weather_strength("3") == 2.0f && sea_weather_strength("-1") == 0.0f && sea_weather_strength("0.5") == 0.5f);
+    // the shader part has its function and named strengths, in the common subset
+    const char* sh = sea_shader_weather();
+    assert(std::strstr(sh, "vec3 gs_sea_weather(") && std::strstr(sh, "#define GSW_STORM_MIX"));
+    for (const char* bad : {"inout ", "texture(", "gl_", "uniform ", "mod(", "atan("}) assert(!std::strstr(sh, bad));
+}
+
+// the wake row (great_sea_sea_wake.h): the boat relative to the eye, heading and speed packed, strength
+static void sea_wake() {
+    assert(wake_strength(nullptr) == 1.0f && wake_strength("") == 1.0f && wake_strength("0") == 0.0f);
+    assert(wake_strength("5") == 2.0f && wake_strength("-1") == 0.0f && wake_strength("nan") == 1.0f);
+    SeaInputs in;
+    in.camValid = true;
+    in.eye[0] = 1000, in.eye[2] = -500;
+    in.shipValid = true;
+    in.ship[0] = 1300, in.ship[2] = -100;
+    in.shipYaw = -3.14159265f / 2;  // a quarter turn back: 3/4 turn
+    in.shipSpeed = kWakeFullSpeed * 0.5f;
+    float r[4];
+    build_sea_wake(in, r, 1.0f);
+    assert(near(r[0], 300.0f) && near(r[1], 400.0f) && r[3] == 1.0f);
+    assert(std::floor(r[2]) == 384.0f && near(r[2] - std::floor(r[2]), 0.5f, 1e-3f));
+    in.shipSpeed = kWakeFullSpeed * 10;  // the fraction never rounds into the heading
+    build_sea_wake(in, r, 1.0f);
+    assert(r[2] - std::floor(r[2]) < 1.0f && std::floor(r[2]) == 384.0f);
+    in.shipYaw = 6.2831853f * 0.99999f;  // just below a full turn stays in 0..511
+    build_sea_wake(in, r, 1.0f);
+    assert(r[2] >= 0.0f && r[2] < 512.0f);
+    // strength 0 turns the row off; no boat, a far boat, bad numbers or no camera: no trail (speed 0), strength kept
+    build_sea_wake(in, r, 0.0f);
+    assert(r[3] == 0.0f);
+    for (int c = 0; c < 4; c++) {
+        SeaInputs b = in;
+        if (c == 0) b.shipValid = false;
+        if (c == 1) b.ship[0] = in.eye[0] + kWakeShipRange * 2;
+        if (c == 2) b.shipSpeed = NAN, b.shipYaw = INFINITY;
+        if (c == 3) b.camValid = false;
+        build_sea_wake(b, r, 1.0f);
+        assert(r[0] == 0.0f && r[1] == 0.0f && r[2] == 0.0f && r[3] == 1.0f);
+    }
+    SeaUniforms u;
+    build_sea(in, u);
+    for (float v : u.s[9]) assert(std::isfinite(v));
+    assert(std::strstr(shader_common(), "vec3 gs_sea_wake("));
+}
+
+// soft particles (great_sea_soft.h): which blends are faded and how, the fade, the MSL rewrite
+static void soft_particles() {
+    auto blend = [](uint32_t src, uint32_t fcn, uint32_t dst) { return src | fcn << 5 | dst << 8; };
+    assert(soft_mode(blend(4, 0, 5)) == 1);  // over
+    assert(soft_mode(blend(4, 0, 1)) == 1);  // alpha-weighted additive
+    assert(soft_mode(blend(0x0B, 0, 0x0C)) == 1);
+    assert(soft_mode(blend(1, 0, 1)) == 2);  // additive
+    assert(soft_mode(blend(1, 0, 5)) == 2);  // premultiplied over
+    assert(soft_mode(blend(1, 4, 1)) == 2);  // subtractive (dst - src)
+    assert(soft_mode(blend(8, 0, 0)) == 0);  // multiply: not faded
+    assert(soft_mode(blend(0, 0, 2)) == 0);
+    assert(soft_mode(blend(4, 1, 5)) == 0);  // src - dst
+    assert(soft_mode(blend(4, 2, 5)) == 0);  // min
+    assert(soft_program(1, 0) && soft_program(3, 0) && !soft_program(0, 0) && !soft_program(2, 4));
+    // the fade: 0 at contact, 1 from kSoftFadeDistance in front of the scene, 1 against the sky
+    const float n = 10.0f, f = 100000.0f;
+    auto depth_of = [&](float z) { return (f - n * f / z) / (f - n); };  // inverse of soft_viewz
+    assert(near(soft_viewz(depth_of(500.0f), n, f), 500.0f, 0.5f));
+    assert(soft_fade(depth_of(500.0f), depth_of(500.0f), n, f) == 0.0f);
+    assert(near(soft_fade(depth_of(500.0f), depth_of(500.0f - 0.5f * kSoftFadeDistance), n, f), 0.5f, 0.02f));
+    assert(soft_fade(depth_of(500.0f), depth_of(400.0f), n, f) == 1.0f);
+    assert(soft_fade(1.0f, depth_of(400.0f), n, f) == 1.0f);
+    assert(soft_fade(depth_of(400.0f), depth_of(500.0f), n, f) == 0.0f);  // behind (the depth test drops it anyway)
+    // an effect lying on the surface keeps its look; a billboard through it fades
+    assert(soft_flat_keep(0.0f, 0.0f) == 1.0f && soft_flat_keep(0.0f, kSoftFlatBelow) == 1.0f);
+    assert(soft_flat_keep(0.25f, kSoftFlatAbove) == 0.25f && soft_flat_keep(0.25f, 0.005f) == 0.25f);
+    const float mid = soft_flat_keep(0.0f, 0.5f * (kSoftFlatBelow + kSoftFlatAbove));
+    assert(mid > 0.0f && mid < 1.0f && kSoftFlatBelow < kSoftFlatAbove);
+    float p[4];
+    soft_params(n, f, 2, p);
+    assert(p[0] == n && p[1] == f && near(p[2] * kSoftFadeDistance, 1.0f) && p[3] == 2.0f);
+    // the MSL rewrite: parameters after the stage input, the fade before every return
+    const std::string msl = "fragment FragmentOut main0(FragmentIn in [[stage_in]], float2 pointCoord [[point_coord]]) {\r\n"
+                            "FragmentOut out;\r\nout.passPixelColor0 = float4(1.0);\r\nif (in.position.x > 4.0) return out;\r\nreturn out;\r\n}\r\n";
+    std::string src = msl;
+    assert(add_soft_fade(src) && src != msl);
+    assert(src.find("FragmentIn in [[stage_in]], depth2d<float> gsSoftDepth [[texture(30)]], constant float4& gsSoft [[buffer(29)]]") !=
+           std::string::npos);
+    size_t fades = 0;
+    for (size_t at = src.find("out.passPixelColor0 *="); at != std::string::npos; at = src.find("out.passPixelColor0 *=", at + 1)) fades++;
+    assert(fades == 2);
+    std::string taken = msl;
+    taken.insert(taken.find('{'), " texture2d<float> tex9 [[texture(30)]]");
+    const std::string before = taken;
+    assert(!add_soft_fade(taken) && taken == before);  // index in use: untouched
+    std::string noOut = "fragment void main0(FragmentIn in [[stage_in]]) { return; }";
+    assert(!add_soft_fade(noOut));
+}
+
 int main() {
+    soft_particles();
+    sea_wake();
+    sea_weather_row();
+    sea_glint_row();
+    sea_waves();
+    sea_reflect();
+    sea_shore();
     sky_and_air();
     sea_block();
     materials();
