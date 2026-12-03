@@ -808,6 +808,12 @@ no_dump:
             last_pass = g_passes;
         }
     }
+    // the realistic sea (great_sea_sea_ocean.h) draws its own surface: the cel crest sprites would sit on it
+    // as flat white shapes (split view keeps them, for the cel half). The draw only paints the sprites; the
+    // sea fog it switches to is switched back inside it.
+    if (great_sea::mode() == great_sea::Mode::GreatSea && great_sea::ocean_mode_env().strength >= 0.5f &&
+        !great_sea::ocean_mode_env().split)
+        return;
     f_02582500_orig(c);
 }
 

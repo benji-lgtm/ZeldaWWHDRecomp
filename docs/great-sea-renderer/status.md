@@ -278,20 +278,24 @@ what each adds and its `WWHD_GREAT_SEA_<THEME>` switch.
   meets the game's own water (so the game's swell keeps the shape and the boat floats as before); `=split` draws the
   cel sea on the left half and the realistic sea on the right (one frame, for comparisons). Shore foam, the wake and
   the weather still run on top. Metal and Vulkan share the shader text (the GLSL compiles); only Metal was looked at.
-- **How**: 28 sharp-crested travelling waves (1280 down to 3 units) on the integer lattice of the sea period, each a
-  whole number of cycles per clock wrap (no seam at either wrap; host test), at deep-water speed. Waves shorter than a
-  few pixels fade out and their slope widens the GGX sun path instead of aliasing. Deep blue opaque body, turquoise
-  subsurface in the crests (more towards a low sun), Fresnel sky reflection taken from the game's own sky on screen
-  where the mirrored ray lands on open sky (else a gradient from the horizon colour), islands mirrored by the
-  existing march, thin swirling crest foam from iso-lines of warped noise.
+- **How**: 5 smooth swells (1500 down to 390 units) and 9 octaves of gradient noise (260 down to about 3 units), all
+  on the integer lattice of the sea period, each swell a whole number of cycles and each octave a whole number of
+  drift periods per clock wrap (no seam at either wrap; host test). Octaves smaller than a few pixels (measured along
+  the view at grazing angles, against moire) fade out and their slope widens the GGX sun path instead. The body takes
+  the game's own water colour (a little deeper and more saturated), turquoise subsurface in the crests, a capped
+  Fresnel reflection of a sky gradient from the horizon colour (not the sky on screen: it slid off the edge as the
+  camera tilted and the water near the horizon flickered), islands mirrored by the existing march, sparse thin broken
+  foam wisps. The game's cel crest sprites (dKankyo_wave_Packet, hook 02582500) are hidden at full strength.
+- **Play-test feedback** (Dragon Roost, sailing): sharp sines folded the whole sea like an accordion, high-contrast
+  reflections read as oil, foam contour lines looked bad, a navy body looked like dark watercolour; all reworked as
+  above. The surface still does not rise and fall: this pass shades the game's mesh, which is nearly flat near islands.
 - **Captures** (slot 2 Outset beach, `--profile sunset` + `WWHD_GREAT_SEA_SUN_AHEAD=7` for golden hour: the game
-  keeps the quest log's clock, so the sky stays day; Windfall cove with the King of Red Lions): the water reads as a
-  real surface with a sun path; it does not yet reach the reference. Ripples still look regular in the middle
-  distance, there is little visible swell (the game's sea is nearly flat near islands), crest foam barely shows in
-  calm water, and the night / storm previews only darken it.
+  keeps the quest log's clock, so the sky stays day): bright azure close to the cel sea with soft moving ripples; the
+  night / storm previews only darken it.
 - **GPU time** (Metal, 1x, Outset beach, machine under heavy load from other builds): pass 1.10-1.23 ms cel,
   1.17-1.20 ms realistic. About +0.1 ms, within the noise.
-- **For a full version**: the swell from the game's own wave field (daSea_packet_c's 65x65 height table, +0x20C,
+- **For a full version**: real height (our own tessellated ocean mesh following the game's wave field, kept flat
+  at landings); the swell from the game's own wave field (daSea_packet_c's 65x65 height table, +0x20C,
   grid origin +0x1FC/+0x200, strength CalcFlatInter +0x130) uploaded per frame, so the shaded swell and the boat's
   motion agree; the game's wind direction instead of the fixed one; shorelines (depth-based shallows, breaking
   foam bands); storms (rougher spectrum, darker body, whitecaps) and night (moonlight path, the game's night sky in
