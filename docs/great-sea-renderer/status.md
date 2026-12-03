@@ -258,6 +258,19 @@ what each adds and its `WWHD_GREAT_SEA_<THEME>` switch.
   dungeons not captured (the tuning session is doing those scenes). The parked weather patch also used row 10:
   it would move to row 11 if brought back.
 
+## Cinematic camera (ninth session)
+- **What it does**: depth of field during events, focused on the camera's centre, and an optional letterbox
+  (row 11 of `SeaUniforms`, now 12 rows / 192 B; Vulkan's uniform block 240 B). See
+  [visual-style.md](visual-style.md#cinematic-camera-runtimesrcgfxgreat_sea_cinemah).
+- **Event signal**: `ld8(play + 0x5292)` (dComIfGp_event_runCheck), read once per frame in `frame_sea`, as the
+  portable states, the FOV scale and the mods read it. It also runs for short events (doors, chests), which then
+  ease a soft background in and out.
+- **Captures** (slot 4, cliff path, `WWHD_GREAT_SEA_CINEMA_FORCE=1`): Link and the HUD stay sharp, the fence, the
+  house and the cliffs soften; Metal and Vulkan match up close (mean difference 3.4 levels, the scene's own
+  animation included); the letterbox bars sit under the HUD.
+- **Not done**: gentler camera cuts (a short dissolve at a cut needs the previous frame kept; the interpolation
+  already detects cuts in `interp_camera.h`); no capture of a real conversation (only the forced switch).
+
 ## Remaining issues
 
 **Renderer bugs**: none known.

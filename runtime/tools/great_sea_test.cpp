@@ -369,6 +369,43 @@ static void character_lighting() {
 // wind (great_sea_wind.h): plants fall in bands along the wind, a gust's peak moves downwind, the yaw is the
 // game's atan2(x, z), strength 0 keeps the game's tilt
 // world materials (great_sea_material.h): the colour classes, the row's clamps, the shader wiring
+// the cinematic camera (great_sea_cinema.h): easing, the row, the blur radius, the shader text
+static void cinema() {
+    CinemaState c;
+    step_cinema(c, true, false, kCinemaEaseSeconds * 0.25f);
+    assert(std::fabs(c.amount - 0.25f) < 1e-5f && c.bars == 0.0f);
+    step_cinema(c, true, true, 10.0f);  // a long frame steps a quarter second at most
+    assert(std::fabs(c.amount - (0.25f + 0.25f / kCinemaEaseSeconds)) < 1e-5f && c.bars > 0.0f);
+    for (int i = 0; i < 10; i++) step_cinema(c, true, true, 0.1f);
+    assert(c.amount == 1.0f && c.bars == 1.0f);
+    step_cinema(c, false, true, std::nanf(""));
+    assert(c.amount == 1.0f);  // a bad frame time changes nothing
+    for (int i = 0; i < 10; i++) step_cinema(c, false, true, 0.1f);
+    assert(c.amount == 0.0f && c.bars == 0.0f);
+    float row[4];
+    build_cinema(row, CinemaState{1.0f, 1.0f}, 800.0f, 1.0f);
+    assert(row[0] == 1.0f && row[1] == 800.0f && row[2] == kCinemaBlur && std::fabs(row[3] - kCinemaBars) < 1e-6f);
+    assert(kCinemaBars > 0.12f && kCinemaBars < 0.13f);  // 2.39:1 from 16:9
+    build_cinema(row, CinemaState{1.0f, 0.0f}, 0.0f, 1.0f);  // no focus: no blur
+    assert(row[0] == 0.0f && row[3] == 0.0f);
+    build_cinema(row, CinemaState{0.5f, 0.0f}, 800.0f, std::nanf(""));
+    assert(row[0] == 0.0f);
+    build_cinema(row, CinemaState{1.0f, 0.0f}, 800.0f, 2.0f);
+    assert(row[0] == 1.0f && row[2] == 2.0f * kCinemaBlur);
+    assert(cinema_coc(800.0f, 800.0f) == 0.0f && cinema_coc(1e6f, 800.0f) == kCinemaBlur);
+    assert(cinema_coc(400.0f, 800.0f) > 0.0f && cinema_coc(400.0f, 800.0f) < cinema_coc(1600.0f, 800.0f));
+    assert(cinema_strength(nullptr) == 1.0f && cinema_strength("0") == 0.0f && cinema_strength("9") == 2.0f);
+    assert(!letterbox_wanted(nullptr) && !letterbox_wanted("0") && letterbox_wanted("1"));
+    SeaInputs in;
+    in.camValid = true, in.center[2] = 600.0f, in.cinema = 1.0f;
+    SeaUniforms u;
+    build_sea(in, u);
+    assert(u.s[11][1] == 600.0f && u.s[11][0] == std::min(cinema_strength(std::getenv("WWHD_GREAT_SEA_CINEMA")), 1.0f));
+    assert(std::strstr(sea_shader(), "vec4 s11;") && std::strstr(cinema_shader(), "vec3 gs_cinema_dof(") &&
+           std::strstr(cinema_shader(), "vec3 gs_cinema_bars("));
+    std::printf("cinema: easing, row, blur radius, shader text\n");
+}
+
 static void world_materials() {
     using namespace great_sea;
     auto top = [](MaterialWeights w) {
@@ -848,6 +885,7 @@ int main() {
     shadows();
     wind();
     world_materials();
+    cinema();
     colour_conversions();
     shoulder_curve();
     grade_guarantees();

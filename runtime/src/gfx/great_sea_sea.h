@@ -28,15 +28,16 @@ namespace great_sea {
 constexpr float kSeaPeriod = 8192.0f, kSeaTimeWrap = 1024.0f;
 
 struct SeaUniforms {
-    float s[11][4];
+    float s[12][4];
 };
-static_assert(sizeof(SeaUniforms) == 176, "small fragment block");
+static_assert(sizeof(SeaUniforms) == 192, "small fragment block");
 // s0: direction towards the sun (world), daylight 0..1
 // s1: camera forward.x, forward.z, right.x, right.z  (world; the .y parts are in the main block's v1)
 // s2: up.x, up.z, eye.x, eye.z (eye wrapped to kSeaPeriod)
 // s3: seconds (wrapped), sun glint 0..1, foam 0/1, warmth 0..1
 // s4..s9: one row per theme file (the list above), filled by its build_sea_* function
 // s10: world materials (great_sea_material.h; not a sea theme, the block carries it)
+// s11: the cinematic camera (great_sea_cinema.h; likewise)
 
 struct SeaInputs {
     float eye[3] = {0, 0, 0}, center[3] = {0, 0, 1}, up[3] = {0, 1, 0};
@@ -49,6 +50,7 @@ struct SeaInputs {
     float rain = 0;  // 0..1; great_sea_sea_weather.h
     bool shipValid = false;  // the boat (great_sea_sea_wake.h): position (world), heading (radians), speed (units/s)
     float ship[3] = {0, 0, 0}, shipYaw = 0, shipSpeed = 0;
+    float cinema = 0, bars = 0;  // the cinematic camera's eased amounts (great_sea_cinema.h CinemaState)
 };
 
 inline float sea_wrap(float v, float period) {
@@ -65,6 +67,7 @@ inline float sea_wrap(float v, float period) {
 #include "great_sea_sea_wake.h"
 #include "great_sea_sea_weather.h"
 #include "great_sea_material.h"
+#include "great_sea_cinema.h"
 #include <string>
 namespace great_sea {
 
@@ -109,6 +112,8 @@ inline void build_sea(const SeaInputs& in, SeaUniforms& u) {
     build_sea_wake(in, u.s[9]);
     static const float materials = material_strength(std::getenv("WWHD_GREAT_SEA_MATERIALS"));
     build_material(u.s[10], materials);
+    static const float cinema = cinema_strength(std::getenv("WWHD_GREAT_SEA_CINEMA"));
+    build_cinema(u.s[11], CinemaState{in.cinema, in.bars}, in.camValid ? fl : 0.0f, cinema);
     for (auto& r : u.s)  // (each theme's row: never NaN into the shader)
         for (float& v : r) if (!std::isfinite(v)) v = 0.0f;
 }
@@ -119,7 +124,7 @@ void frame_sea(SeaUniforms& out);
 // The shader part (GLSL / MSL common subset, after the helpers of shader_common(), before gs_shade).
 inline const char* sea_shader() {
     static const std::string text = std::string(R"sea(
-struct GSSea { vec4 s0; vec4 s1; vec4 s2; vec4 s3; vec4 s4; vec4 s5; vec4 s6; vec4 s7; vec4 s8; vec4 s9; vec4 s10; };
+struct GSSea { vec4 s0; vec4 s1; vec4 s2; vec4 s3; vec4 s4; vec4 s5; vec4 s6; vec4 s7; vec4 s8; vec4 s9; vec4 s10; vec4 s11; };
 // hash of a lattice point, periodic in `per` cells (the world pattern tiles with the wrapped eye position)
 float gss_h(vec2 q, float per) { q = q - per * floor(q / per); return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
 float gss_noise(vec2 x, float per) {

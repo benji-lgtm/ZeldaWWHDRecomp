@@ -309,7 +309,25 @@ bool frame_uniforms(uint64_t frame, uint32_t guestW, uint32_t guestH, uint32_t p
 }
 
 const SkyUniforms& sky_uniforms() { return R.sky; }
-void frame_sea(SeaUniforms& out) { build_sea(R.sea, out); }
+// the cinematic camera (great_sea_cinema.h): eased once per frame towards whether an event runs
+// (dComIfGp_event_runCheck: the play state's event mode, as savestate.cpp and the mods read it)
+static void step_cinema_frame() {
+    static CinemaState state;
+    static auto last = std::chrono::steady_clock::now();
+    static const bool letterbox = letterbox_wanted(std::getenv("WWHD_GREAT_SEA_LETTERBOX"));
+    const auto now = std::chrono::steady_clock::now();
+    const float dt = std::chrono::duration<float>(now - last).count();
+    last = now;
+    // WWHD_GREAT_SEA_CINEMA_FORCE=1: as if an event ran (captures and tuning without starting one)
+    static const bool force = env_int("WWHD_GREAT_SEA_CINEMA_FORCE", 0) != 0;
+    const bool event = force || ld8(GD(0x1046F0B0) + 0x5292) != 0;
+    step_cinema(state, event, letterbox, dt);
+    R.sea.cinema = state.amount, R.sea.bars = state.bars;
+}
+void frame_sea(SeaUniforms& out) {
+    step_cinema_frame();
+    build_sea(R.sea, out);
+}
 
 float bloom_scale() { return scene_pass_active() ? g_bloom_scale.load(std::memory_order_relaxed) : 1.0f; }
 

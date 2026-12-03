@@ -111,6 +111,17 @@ sets), more in a strong wind, and gusts roll across a field as waves, bending ea
 they pass. The game's flutter stays on top. Flags, sails and palms already follow the game's wind. Game side
 (the plants' animation slots), so both renderers show it; `WWHD_GREAT_SEA_WIND=0..2` (0 = the game's sway).
 
+## Cinematic camera (`runtime/src/gfx/great_sea_cinema.h`)
+- While an event runs (a cutscene, a conversation, a get-item scene: the play state's event mode) the picture
+  eases over 0.6 s into a shallow depth of field focused on what the camera looks at (its centre): the far side
+  goes soft (5 px at 720 lines at full), the near side a little less, the sky fully. It eases out when the player
+  has control again. Gentle, so the painted shapes still read.
+- A gather over a 16-tap golden-angle disc of the scene copy; a neighbour counts where its own blur reaches the
+  pixel, so a sharp subject never smears over a soft background.
+- Letterbox, off unless `WWHD_GREAT_SEA_LETTERBOX=1`: bars easing in to 2.39:1 during events, under the HUD.
+- `WWHD_GREAT_SEA_CINEMA=0..2` (default 1; 0 off, 2 twice the blur); `WWHD_GREAT_SEA_CINEMA_FORCE=1` acts as if an
+  event ran (captures, tuning).
+
 ## World materials (`runtime/src/gfx/great_sea_material.h`)
 - The game's world light is one flat mix for every surface; Great Sea gives each kind its own response to the
   sun, judged from the surface's painted colour (world pixels only, never characters, water or effects):

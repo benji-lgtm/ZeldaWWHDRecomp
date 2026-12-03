@@ -571,7 +571,7 @@ int gs_flags(GS p) { return int(p.v7.z + 0.5); }
 bool gs_has_depth(GS p) { return (gs_flags(p) & 1) != 0; }
 int gs_tag(float a) { return int(clamp(a * 3.0 + 0.5, 0.0, 3.0)); }  // 0 other, 1 world, 2 water, 3 character
 float gs_viewz(float d, GS p) { return p.v0.z * p.v0.w / (p.v0.w - min(d, 0.99999) * (p.v0.w - p.v0.z)); }
-)common" + sea_shader() + material_shader() + R"common(
+)common" + sea_shader() + material_shader() + cinema_shader() + R"common(
 // enc: the scene's colour; depth and alpha (the material tag) at this pixel; nTag / nDepth: the tags and depths
 // one rim width to the left, right, above and below; contact: the shadows-and-contact multiplier
 // (great_sea_contact.h gs_contact, 1 = none); s: sky and air (great_sea_sky.h; zeros: off), s.s2.w the
@@ -586,6 +586,8 @@ vec3 gs_shade(vec3 enc, float depth, vec2 uv, vec2 pixel, GS p, float alpha, vec
     int mat = tags ? gs_tag(alpha) : 0;
     vec3 orig = linearIn ? max(enc, vec3(0.0)) : gs_lin(enc);
     vec3 c = orig;
+    // the cinematic camera's depth of field during events (great_sea_cinema.h)
+    if ((flags & 1) != 0 && dbg != 7) c = gs_cinema_dof(c, depth, uv, pixel, p, seaIn, linearIn, GS_TEXA);
     if (dbg != 7) c = c * contact;  // hook: shadows & contact (great_sea_contact.h), before the haze covers it
     float haze = 0.0;
     float dist = 0.0;
@@ -669,6 +671,7 @@ vec3 gs_shade(vec3 enc, float depth, vec2 uv, vec2 pixel, GS p, float alpha, vec
         outLin = m >= 0.999 ? gs_lin(vec3(0.835, 0.369, 0.0)) : l <= 0.002 ? gs_lin(vec3(0.0, 0.447, 0.698)) : vec3(l);
     }
     if (dbg == 8) outLin = tags && mat == 1 ? mix(gs_material_debug(orig), orig, 0.3) : vec3(gs_luma(orig) * 0.5);
+    outLin = gs_cinema_bars(outLin, uv, seaIn);  // the letterbox (great_sea_cinema.h; off unless asked for)
     vec3 o = gs_enc(outLin);
     // dither: triangular noise of one 8-bit display step, so the treated gradients (haze, sky-near tones) do not band
     float t = gs_hash(pixel + vec2(p.v7.w * 0.618, p.v7.w * 0.382)) + gs_hash(pixel.yx + vec2(17.0, 31.0) + vec2(p.v7.w, 0.0)) - 1.0;
@@ -687,7 +690,7 @@ inline const char* shader_glsl_prefix() {
            "layout(set=0,binding=0) uniform sampler2D sceneImg;\n"
            "layout(set=0,binding=1) uniform sampler2D depthImg;\n"
            "layout(set=0,binding=2) uniform GX { vec4 k0; vec4 k1; vec4 k2; vec4 e0; vec4 e1; vec4 e2; vec4 e3; vec4 e4; vec4 e5;"
-           " vec4 e6; vec4 e7; vec4 e8; vec4 e9; vec4 e10; } gx;\n"
+           " vec4 e6; vec4 e7; vec4 e8; vec4 e9; vec4 e10; vec4 e11; } gx;\n"
            "layout(location=0) out vec4 result;\n"
            "layout(push_constant) uniform PC { vec4 v0; vec4 v1; vec4 v2; vec4 v3; vec4 v4; vec4 v5; vec4 v6; vec4 v7; } pc;\n"
            // the scene and depth from shared code (great_sea_sea.h): globals here, so the parameter is a placeholder
@@ -755,7 +758,7 @@ void main() {
         }
         s.s2.w = gss_shafts(sum, uv, s, aspect);
     }
-    GSSea sea = GSSea(gx.e0, gx.e1, gx.e2, gx.e3, gx.e4, gx.e5, gx.e6, gx.e7, gx.e8, gx.e9, gx.e10);  // the sea block (great_sea_sea.h)
+    GSSea sea = GSSea(gx.e0, gx.e1, gx.e2, gx.e3, gx.e4, gx.e5, gx.e6, gx.e7, gx.e8, gx.e9, gx.e10, gx.e11);  // the sea block (great_sea_sea.h)
     vec4 fTag = vec4(0.0);
     vec4 fDepth = vec4(1.0);
     if (tags && p.v3.w > 0.0 && gs_tag(c.a) == 2) {  // foam: four diagonal neighbours of open water
