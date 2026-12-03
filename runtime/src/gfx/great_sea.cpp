@@ -186,12 +186,9 @@ bool frame_uniforms(uint64_t frame, uint32_t guestW, uint32_t guestH, uint32_t p
     const bool sunNow = outdoors && R.sunValid;
     R.sunValid = false;
 
-    Weights target;
     const int forced = forced_profile();
     const SceneClass sc = SceneClass(g_scene_class.load(std::memory_order_relaxed));
-    if (forced >= 0) target = single(ProfileId(forced));
-    else if (outdoors) target = outdoor_weights(R.daylight, R.warmth, storm_amount(R.cloudStrength));
-    else target = single(sc == SceneClass::Dungeon ? ProfileId::Dungeon : ProfileId::Interior);
+    const Weights target = forced >= 0 ? single(ProfileId(forced)) : scene_weights(sc, outdoors, R.daylight, R.warmth, R.cloudStrength);
     const auto now = std::chrono::steady_clock::now();
     const float dt = R.haveSmoothed ? std::chrono::duration<float>(now - R.last).count() : 1e9f;
     R.last = now;
@@ -227,7 +224,7 @@ bool frame_uniforms(uint64_t frame, uint32_t guestW, uint32_t guestH, uint32_t p
     si.warmth = w + ws > 0 ? ws / (w + ws) : 0.0f;
     si.storm = sum4 > 0 ? wt / sum4 : 0.0f;
     si.atmosphere = in.controls.atmosphere;
-    si.outdoors = outdoors || (forced >= 0 && sum4 > 0);
+    si.outdoors = (outdoors || forced >= 0) && sum4 > 0;  // (a dungeon under a sky: no outdoor weight, no sky treatment)
     si.depth = out.v[2][3] > 0;
     build_sky(si, R.sky);
     SeaInputs& sea = R.sea;

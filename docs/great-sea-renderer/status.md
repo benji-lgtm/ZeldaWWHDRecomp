@@ -258,6 +258,63 @@ what each adds and its `WWHD_GREAT_SEA_<THEME>` switch.
   dungeons not captured (the tuning session is doing those scenes). The parked weather patch also used row 10:
   it would move to row 11 if brought back.
 
+## Scene tuning (ninth session)
+
+**Saves.** The 41 casual GameCube saves of CryZe/WindWakerSaves (`Casual/*.gci`, Japanese GZLJ01) convert
+with the existing `tools/savegame/gc2hd.py --batch` (no new tool needed): every file converts and loads as
+Quest Log 1 of `--save`; the game starts where the GameCube file was saved (island spawn, dungeon entrance)
+at the saved clock. They live in `~/code/gs-captures/saves/{gc,wiiu}` (never in the repository). For dusk the
+saved clock (`status_b.time`, degrees: 0 midnight, 180 noon) of a copy was moved with a scratch script
+(`~/code/gs-captures/saves/wiiu-time`). The capture tool takes them with `--save-from <folder> --quest-log 1`
+and a `--states` folder without the slot (`--load-at` past the last frame).
+
+**Captured** (Vanilla / before / after on Metal, after on Vulkan; `~/code/gs-captures/tuning/{before,after}`,
+frames 1800 / 2200, 2400 / 3000 for the storm):
+
+| Scene | Save | Profile picked |
+|---|---|---|
+| night, Dragon Roost / Headstone | Medli, Earth Gods Lyric | Night |
+| night sailing, Tower of the Gods | Forsaken Fortress 2 | Night |
+| dawn sailing | Tower of the Gods (64 deg) | Night, warmth rising |
+| sunset sailing, sunset at Windfall | Tower of the Gods / Windfall at 255 and 270 deg | Sunset 70-93% |
+| dusk at Windfall | Windfall at 285 deg | Night 70%, Day / Sunset |
+| rain at sea | Fire And Ice Arrows | Storm (cloud strength 1.000) |
+| the game's storm | portable state on Outset + `WWHD_GREAT_SEA_STORM=1` | Storm |
+| interior (no sky) | Hyrule 1 | Interior |
+| dungeons | Dragon Roost Cavern, Forbidden Woods, Earth Temple, Wind Temple, Helmaroc (tower top) | Dungeon (Storm on the stormy tower) |
+| Forsaken Fortress inside | Spoils Bag | Night (the stage draws its sky) |
+
+**Found and changed.**
+- Dungeons draw the game's sky box (Dragon Roost Cavern, Forbidden Woods), so they were "outdoors" and got
+  Day / Night: the cavern went dark and blue, the woods washed out with day haze. The stage now decides first
+  (`scene_weights`, tested): a dungeon stage is Dungeon, leaning to Storm under a stormy sky; under a sky the
+  Dungeon haze takes 70% of the game's fog colour, and the sky treatment stays off.
+- Storm threshold: measured, not a guess any more. Clear day, dusk and night read 0.000 everywhere captured;
+  the game's storm climbs 0 -> 0.894 -> 1.000 within a few seconds; rain at sea reads 1.000. `kStormStart`
+  0.55 / `kStormFull` 0.95 split these cleanly and stay. No intermediate (overcast) value was seen.
+- Night: the game's night is already blue-teal; the blue shade tint pushed sand and grass to blue. Shade tint
+  1.16 -> 1.10 blue, saturation 0.90 -> 0.95.
+- Sunset: on the game's own dusk the warm light tint turned greens lime. Saturation 1.10 -> 1.05, light tint
+  blue 0.84 -> 0.88.
+- Storm: darker and greyer than the game's storm palette (already dark). Exposure -0.05 -> 0 EV, contrast
+  1.10 -> 1.06, saturation 0.85 -> 0.90.
+- Interior: max haze 0.15 -> 0.08 (a dark haze dims a bright hall such as Hyrule's).
+- Dungeon: violet haze -> near-neutral dark, max 0.30 -> 0.15, contrast 1.06 -> 1.05, shade tint gentler
+  (each dungeon has its own fog colour: teal, amber, green).
+
+Metal and Vulkan pick the same profile on every scene and look alike (Vulkan has no material tags, as before).
+
+**Not reachable / still open.**
+- A lit house interior with characters: no casual save starts inside a house (the game restarts at the island
+  spawn); Hyrule is the only no-sky interior captured.
+- Open sea by day under sail: every sea save is at night, dawn or in rain; day sailing was covered by the ocean
+  sessions' captures.
+- Combat and effects: not captured.
+- The Earth Temple's dense teal fog is cleared by the pass (split view: left foggy, right clear) with any
+  profile. Not the profile: the haze there is at most ~3% (debug view 3), `WWHD_GREAT_SEA_MATERIALS=0` and
+  Vulkan (no contact creases) clear it too, and the grade-only view (7) keeps it. Something gated on that view
+  in `gs_shade` lifts the game's fog in a no-sky dungeon; needs a look by whoever owns that stage.
+
 ## Remaining issues
 
 **Renderer bugs**: none known.
@@ -277,10 +334,9 @@ an HDR display. Stereo modes skip the pass (Vulkan). The GamePad screen is not t
 **Performance work**: whole-frame budget measurement against Vanilla; a cheaper 2×/3× path (framebuffer fetch
 on Apple GPUs instead of the copy; the encode/decode `pow` calls).
 
-**Scene tuning**: Night, Sunset, Storm, Interior and Dungeon were only previewed (profile frozen on day
-scenes). They need captures of the game's own night, dusk, interiors, a dungeon room, storms at sea, sailing,
-combat and effects (a portable state of each is enough). The storm threshold (`kStormStart` 0.55,
-`kStormFull` 0.95 of the game's cloud strength) is a guess: Outset by day reads 0.000.
+**Scene tuning**: done on the game's own scenes (see "Scene tuning (ninth session)"). Still missing: a lit
+house interior, day sailing, combat and effects; the Earth Temple's fog is cleared by the pass (not by a
+profile).
 
 **Art assets required from human artists**: none for this slice; per-material work (next milestone) may want
 hand-authored ramps per character.
