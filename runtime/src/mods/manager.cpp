@@ -93,8 +93,9 @@ const Entry catalogue[] = {
     {"heat-tunic", "Heat tunic", "Gameplay",
      "As in Ocarina of Time: Dragon Roost Cavern, Gohma's room and the inside of Fire Mountain are too hot. Not "
      "wearing the red Heat Tunic, Link catches fire after 3 seconds and loses a quarter heart each second. The Rito "
-     "chieftain gives the tunic in his talk; the Hero's Clothes, the Heat Tunic and the Pajamas are items in the "
-     "Delivery Bag, and using one puts it on. Kept with the save file when you save. Needs the Story system.",
+     "chieftain gives the tunic in his talk; the Hero's Clothes, the Heat Tunic and the Pajamas sit in a row at the "
+     "bottom of the Items page (Down from the bottles), and A on one puts it on. Kept with the save file when you "
+     "save. Needs the Story system.",
      "WWHD_MOD_HEAT_TUNIC", heat_tunic::enabled, heat_tunic::set_enabled, true},
     {"achievements", "Achievements", "Game",
      "99 goals, from the story to the Savage Labyrinth, read from your save data and earned for good, for all save games "

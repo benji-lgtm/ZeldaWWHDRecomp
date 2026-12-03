@@ -94,7 +94,8 @@ int current_file();
 // page's preview while it is open). Any thread.
 Look current();
 Look shown();
-// A tunic colour shown over the look (0xRRGGBB, 0 none) while the colour page is closed; never saved
+// A tunic colour shown over the look (0xRRGGBB, 0 none; the sleeves get it 30% lighter) while the colour page is
+// closed; never saved
 // (the Heat tunic mod: heat_tunic.h). Any thread.
 void set_tunic_override(uint32_t rgb);
 // Set the look of the save file played; false (and why) with no file loaded

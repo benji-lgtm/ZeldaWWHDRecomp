@@ -11,6 +11,7 @@
 #include "../savestate.h"
 #include "../screenshot.h"
 #include "game_progress_host.h"
+#include "guest_png.h"
 #include "guest_addr.h"
 #include "link_appearance.h"
 #include "play_context.h"
@@ -43,6 +44,7 @@ Giver g_giver;
 uint32_t g_armed = 0;                             // the chieftain's message carrying our box (0 none)
 int g_unused = 0;                                 // logic steps it has been armed with no talk
 std::atomic<uint8_t> g_worn{uint8_t(Outfit::kHero)};  // the outfit worn, for playerInit
+std::atomic<uint8_t> g_wear_request{0};  // request_wear: the outfit + 1, 0 none
 
 std::string stage_now() {
     char s[9] = {};
@@ -55,7 +57,6 @@ bool write_file(const std::filesystem::path& path, const std::vector<uint8_t>& b
     const bool ok = std::fwrite(bytes.data(), 1, bytes.size(), f) == bytes.size();
     return std::fclose(f) == 0 && ok;
 }
-bool owns(Outfit o) { return story_items::count(kMod, info(o).id) > 0; }
 
 // daNpc_Bm1_c::getMsg: while Link has no tunic, the chieftain's talk in the Aerie starts with our box
 void bm1_get_msg(Cpu* c) {
@@ -80,7 +81,7 @@ void player_init(Cpu* c) {
 }
 
 // a new outfit on; the room is made again where Link stands when the clothes model changes (reload_room, once
-// Link is back in play: the outfit is put on from the bag, while the menu is open)
+// Link is back in play: the outfit is put on from the outfit row, while the menu is open)
 bool g_reload = false;
 int g_reload_wait = 0;  // logic steps before the next try
 void put_on(Outfit o, Outfit before) {
@@ -104,6 +105,10 @@ void reload_room() {
 }
 }  // namespace
 
+bool owns(Outfit o) { return story_items::count(kMod, info(o).id) > 0; }
+Outfit worn_now() { return Outfit(g_worn.load(std::memory_order_relaxed)); }
+void request_wear(Outfit o) { g_wear_request.store(uint8_t(o) + 1, std::memory_order_relaxed); }
+
 bool enabled() { return g_on.load(std::memory_order_relaxed); }
 void set_enabled(bool on) {
     g_on.store(on, std::memory_order_relaxed);
@@ -120,18 +125,27 @@ void declare(const std::string& dir) {
         const OutfitInfo& o = info(Outfit(i));
         story_notebook::ManifestItem m;
         m.id = o.id, m.name = o.name, m.description = o.description, m.icon = std::string(o.id) + ".png";
-        m.use = story_notebook::ManifestItem::Use::Event;
+        m.pages = false;  // never in the Delivery Bag: the outfits have their own row on the Items page (heat_outfit_row.cpp)
         if (Outfit(i) == Outfit::kHeat) m.held_model = kMod, m.hold_up = true;  // Link holds it up when he gets it
-        const std::vector<uint8_t> px = icon(Outfit(i));
-        std::vector<uint8_t> png;  // with alpha: the bag draws the picture's own shape
+        std::vector<uint8_t> px;
+        if (std::filesystem::exists(root / "pictures" / m.icon, ec)) {  // the player's own picture for it
+            try {
+                const guestmods::hud::Pixels own = guestmods::hud::load_png(root / "pictures", m.icon);
+                px = fit_icon(own.width, own.height, own.rgba, kRowIcon);  // the row's size: sharp there
+                LOG("[heat] %s: the picture pictures/%s (%ux%u)", o.name, m.icon.c_str(), own.width, own.height);
+            } catch (const std::exception& e) { LOG("[heat] %s: pictures/%s is not used: %s", o.name, m.icon.c_str(), e.what()); }
+        }
+        const int size = px.empty() ? kIcon : kRowIcon;
+        if (px.empty()) px = icon(Outfit(i));
+        std::vector<uint8_t> png;  // with alpha: the row draws the picture's own shape
         std::string why;
-        if (!screenshot::encode_png_rgba(kIcon, kIcon, px.data(), png) || !write_file(root / m.icon, png) ||
+        if (!screenshot::encode_png_rgba(size, size, px.data(), png) || !write_file(root / m.icon, png) ||
             !story_items::define(kMod, root.string(), m, why))
             return LOG("[heat] the outfit items are not available: %s", why.empty() ? "their pictures could not be written" : why.c_str());
     }
     story_items::note_import(), story_notebook::note_import(), story_mail::note_import();
     g_declared = true;
-    LOG("[heat] the outfits are items in the Delivery Bag");
+    LOG("[heat] the outfits are items (their row on the Items page)");
 }
 
 void install(void (*original)(Cpu*, uint32_t), void (*replace)(uint32_t, void (*)(Cpu*))) {
@@ -182,8 +196,9 @@ void service(Cpu* c) {
     const story_mail::Book book = story_store::book();
     Outfit o = worn(book);
     if (!owns(o)) o = Outfit::kHero;
+    const uint8_t asked = g_wear_request.exchange(0, std::memory_order_relaxed);  // the outfit row's A
     for (uint8_t i = 0; i < uint8_t(Outfit::kCount); i++)
-        if (story_items::used(kMod, info(Outfit(i)).id) > 0 && Outfit(i) != o && owns(Outfit(i))) {
+        if ((story_items::used(kMod, info(Outfit(i)).id) > 0 || asked == i + 1) && Outfit(i) != o && owns(Outfit(i))) {
             put_on(Outfit(i), o);
             o = Outfit(i);
         }

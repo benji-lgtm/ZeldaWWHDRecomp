@@ -21,7 +21,12 @@ bool g_preview_on = false;           // the colour page is open: its look is sho
 Look g_preview;
 std::atomic<uint32_t> g_tunic{0};    // set_tunic_override
 Look over(Look l) {
-    if (const uint32_t t = g_tunic.load(std::memory_order_relaxed)) l.put(Slot::kTunic, t);
+    if (const uint32_t t = g_tunic.load(std::memory_order_relaxed)) {
+        // the sleeves (the undershirt) the same colour, 30% lighter, as the hero's light green ones are
+        auto lighter = [t](int shift) { const uint32_t c = (t >> shift) & 0xFF; return (c + (0xFF - c) * 3 / 10) << shift; };
+        l.put(Slot::kTunic, t);
+        l.put(Slot::kUndershirt, lighter(16) | lighter(8) | lighter(0));
+    }
     return l;
 }
 }  // namespace

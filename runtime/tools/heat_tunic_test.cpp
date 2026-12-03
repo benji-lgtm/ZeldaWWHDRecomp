@@ -4,6 +4,7 @@
 #include <cassert>
 #include <cstdio>
 
+#include "mods/heat_outfit_row.h"
 #include "mods/heat_tunic.h"
 
 using namespace heat_tunic;
@@ -71,6 +72,36 @@ int main() {
         assert(body[3] == 255);
         if (Outfit(i) == Outfit::kHeat) assert(body[0] == 0xE5 && body[1] == 0x2B);
         assert((at(38, 10)[3] == 255) == (Outfit(i) != Outfit::kPajamas));
+    }
+    // a player's picture: 200x100 opaque red fits 64 wide, 32 high, centred; transparent above and below
+    {
+        std::vector<uint8_t> big(200 * 100 * 4);
+        for (size_t i = 0; i < big.size(); i += 4) big[i] = 200, big[i + 3] = 255;
+        const std::vector<uint8_t> px = fit_icon(200, 100, big);
+        assert(px.size() == size_t(kIcon) * kIcon * 4);
+        assert(px[(size_t(32) * kIcon + 32) * 4] == 200 && px[(size_t(32) * kIcon + 32) * 4 + 3] == 255);
+        assert(px[(size_t(5) * kIcon + 32) * 4 + 3] == 0 && px[(size_t(60) * kIcon + 32) * 4 + 3] == 0);
+        assert(fit_icon(2, 2, big).empty() && fit_icon(0, 5, {}).empty());
+        const std::vector<uint8_t> small = fit_icon(1, 1, {1, 2, 3, 255});  // never scaled up: one pixel, centred
+        assert(small[(size_t(31) * kIcon + 31) * 4 + 3] == 255 && small[(size_t(31) * kIcon + 32) * 4 + 3] == 0);
+    }
+    // the outfit row's cursor: onto the first outfit Link has, Left / Right skip the missing ones, A wears, B/Up leave
+    {
+        using heat_outfit_row::Row; using heat_outfit_row::kLeft; using heat_outfit_row::kRight; using heat_outfit_row::kA; using heat_outfit_row::kUp; using heat_outfit_row::kB;
+        using Step = heat_outfit_row::Step;
+        Row r;
+        assert(!r.enter(0) && !r.focused());
+        assert(r.enter(0b110) && r.cursor() == 1);                  // no hero's clothes: the Heat Tunic first
+        assert(r.input(kLeft, 0b110).kind == Step::Kind::Blocked && r.cursor() == 1);
+        assert(r.input(kRight, 0b110).kind == Step::Kind::Moved && r.cursor() == 2);
+        assert(r.enter(0b101) && r.input(kRight, 0b101).slot == 2);  // the missing middle one skipped
+        const Step w = r.input(kA, 0b101);
+        assert(w.kind == Step::Kind::Wear && w.slot == 2);
+        assert(r.input(kUp, 0b101).kind == Step::Kind::Leave && !r.focused());
+        assert(r.input(kA, 0b101).kind == Step::Kind::None);        // not on the row: nothing
+        assert(r.enter(0b100) && r.input(kB, 0b100).kind == Step::Kind::Leave);
+        r.enter(0b010);
+        assert(r.input(0, 0).kind == Step::Kind::Leave);             // the outfits gone: the row lets go
     }
     std::puts("heat_tunic_test: ok");
 }

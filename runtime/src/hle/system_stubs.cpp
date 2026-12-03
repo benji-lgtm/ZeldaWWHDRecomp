@@ -8,6 +8,7 @@
 #include "../controller_reapply.h"
 #include "../mods/story_notebook.h"
 #include "../mods/story_bag.h"
+#include "../mods/heat_outfit_row.h"
 #include "../mods/game_settings_page.h"
 #include "../mods/link_appearance.h"
 #include "../mods/menu_sounds_port.h"
@@ -126,6 +127,7 @@ HLE(vpad, VPADRead) {
     story_notebook::pad(p, c);  // the story notebook's page takes the controller while it is open
     story_scenes::mute(p);
     story_bag::pad(p, c);       // then the Delivery Bag's extra pages (mod items), while open
+    heat_outfit_row::pad(p, c); // the Heat tunic's outfit row on the Items page, while it has the cursor
     game_settings_page::pad(p, c);  // the settings page in the item menu (left of the items), while open
     link_appearance::pad(p, c);     // the colour page of Link's look (mods/link_appearance.h), while open
     if (!repeat) menu_sounds::service(c);  // the Settings overlay's menu sounds, through the game (menu_sounds.h)

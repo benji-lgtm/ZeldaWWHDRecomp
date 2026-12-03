@@ -149,10 +149,14 @@ clothes, in red. It is made at startup from your own game files (`Common/Object/
 turned red by `tools/story_mods/tinted_item_model.py`) into the mod's cache; nothing from the game
 comes with the port. Without the guest build tools the get shows the item's caption instead.
 
-Link's clothes are items on the Delivery Bag's extra pages (R in the bag): **Hero's Clothes**,
-**Heat Tunic** and **Pajamas**, his Outset Island clothes (the first and last come once the game has
-given him the hero's clothes). A on one, then **Use**, puts it on (in No GamePad mode the bag opens
-from the item menu with Y on it). The Heat Tunic is the hero's clothes in red (shown with the
+Link's clothes sit in a row at the bottom left of the item menu's **Items** page, below the bottles:
+**Hero's Clothes**, **Heat Tunic** and **Pajamas**, his Outset Island clothes (the first and last come
+once the game has given him the hero's clothes). Down from an item with nothing below it puts the
+cursor on the row; Left and Right choose, A puts the outfit on (a yellow dot marks the one he wears),
+B or Up gives the cursor back. They are never in the Delivery Bag. Each outfit shows the mod's own
+drawing, or a picture of your own: put `heros-clothes.png`, `heat-tunic.png` or `pajamas.png` (any size,
+with transparency) in the story system's data folder under `heat-tunic/pictures/` (with the Mod
+Manager: `ModManager/Data/story-notebook/heat-tunic/pictures/`) and restart. The Heat Tunic is the hero's clothes in red (shown with the
 **Link's appearance** colours, not saved as his look); the Pajamas are the game's own island clothes,
 and once the menu is closed the room is made again where Link stands to change into them or out of
 them. The worn outfit and the items are kept in the save's story record,

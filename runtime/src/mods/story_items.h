@@ -38,6 +38,7 @@ struct Item {
     std::string held_model;
     unsigned held_frames = 90;
     bool hold_up = false;  // a give shows the game's item-get pose with held_model (story_item_models::hold_up)
+    bool pages = true;     // false: kept off the Delivery Bag's pages (ManifestItem::pages)
     bool usable() const { return use != story_notebook::ManifestItem::Use::None; }
 };
 

@@ -92,6 +92,7 @@
 #include "mod_hash.h"
 #include "story_item_buttons.h"
 #include "story_bag.h"
+#include "heat_outfit_row.h"
 #include "story_manifest.h"
 #include "story_store.h"
 #include "heat_tunic.h"
@@ -1856,6 +1857,7 @@ void init() {
     story_bag::set_game_calls(call_original,[](Cpu* c,uint32_t fn,std::initializer_list<uint32_t> args){return guest_call(c,fn,args);});
     story_bag::set_after_assign(story_item_buttons::refresh_strip);  // X/Y on a bag page: the item menu's strip shows it at once
     if(g_story_package&&!g_story_data.empty())story_bag::configure(std::filesystem::path(g_story_data)/"bag_page");
+    if(g_story_package&&!g_story_data.empty())heat_outfit_row::configure(std::filesystem::path(g_story_data)/"outfit_row");  // built-in Heat tunic
     story_lyt::set_game_calls(call_original,[](Cpu* c,uint32_t fn,std::initializer_list<uint32_t> args){return guest_call(c,fn,args);});
     story_lyt::install([](uint32_t,PpcFunc){});
     story_lyt_screen::set_game_calls(call_original,[](Cpu* c,uint32_t fn,std::initializer_list<uint32_t> args){return guest_call(c,fn,args);});
@@ -2266,6 +2268,7 @@ void state_loaded() {
     story_chart::state_loaded();
     story_notebook::state_loaded();
     story_bag::state_loaded();
+    heat_outfit_row::state_loaded();
     story_lyt_screen::state_loaded();
     story_actors::restore_talk_text(); // Hydrate only after every old host text owner has been cleared.
     for(auto& mod:g_loaded)mod.hud_called=false;

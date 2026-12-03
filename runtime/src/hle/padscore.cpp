@@ -9,6 +9,7 @@
 #include "../controller_reapply.h"
 #include "../mods/story_notebook.h"
 #include "../mods/story_bag.h"
+#include "../mods/heat_outfit_row.h"
 #include "../mods/game_settings_page.h"
 #include "../mods/link_appearance.h"
 #include "../mods/story_scenes.h"
@@ -101,6 +102,7 @@ HLE(padscore, KPADReadEx) {
     story_notebook::mute(p);  // the notebook's page has the controller (VPADRead drives it)
     story_scenes::mute(p);
     story_bag::mute(p);       // so do the Delivery Bag's extra pages
+    heat_outfit_row::mute(p); // and the Heat tunic's outfit row
     game_settings_page::mute(p);  // and the settings page
     link_appearance::mute(p);     // and the colour page of Link's look
     // the host's extras follow the host's choice: while a held Pro Controller is live, VPADRead has them

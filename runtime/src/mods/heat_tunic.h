@@ -6,8 +6,9 @@
 //
 // The Rito chieftain gives the tunic: while Link has none, his talk in the Rito Aerie starts with a box of
 // our own (take this tunic, without it you'll burn up in the cavern) before his own lines, and Link gets
-// it when the talk ends. Three outfits are items in the Delivery Bag's extra pages (story_items.h): the
-// Hero's Clothes, the Heat Tunic and the Pajamas (his Outset Island clothes). Using one puts it on: the
+// it when the talk ends. Three outfits are items (story_items.h, never on the Delivery Bag's pages) with a row of
+// their own on the Items page (heat_outfit_row.h): the Hero's Clothes, the Heat Tunic and the Pajamas (his Outset
+// Island clothes). A on one puts it on: the
 // Heat Tunic is the hero's clothes in red (link_appearance's colours), the Pajamas are the game's own
 // island clothes (daPy_lk_c::playerInit sees the hero's clothes bit cleared while Link is made, and the
 // room is reloaded where he stands). Needs the story system (the Story Notebook package and a game
@@ -16,6 +17,7 @@
 // What a save keeps: the items (story_items) and the outfit worn (story_mail_book.h kRecordHeatTunic),
 // saved when the game saves. Pure part here (heat_tunic_test); the game side in heat_tunic.cpp.
 #pragma once
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -71,7 +73,7 @@ inline bool talk_ended(Giver& g, bool armed, bool talking) {
 enum class Outfit : uint8_t { kHero, kHeat, kPajamas, kCount };
 struct OutfitInfo {
     const char* id;    // the item's id (story_items, mod kMod)
-    const char* name;  // its name in the bag
+    const char* name;  // its name on the outfit row
     const char* description;  // lines of 40 characters at most (the get message's box wraps longer ones)
     const char* put_on;  // the notice when it goes on
 };
@@ -110,8 +112,10 @@ inline const std::u16string& chieftain_lines() {
     return t;
 }
 
-// ---- the items' pictures: our own drawing (no game art), kIcon x kIcon RGBA ----
+// ---- the items' pictures: our own drawing (no game art), kIcon x kIcon RGBA; a player's own picture for an
+// outfit (<the story data>/heat-tunic/pictures/<id>.png) is shown instead (declare) ----
 inline constexpr int kIcon = 64;
+inline constexpr int kRowIcon = 128;  // a player's picture: the outfit row's picture size (heat_outfit_row.cpp)
 inline std::vector<uint8_t> icon(Outfit o) {
     std::vector<uint8_t> px(size_t(kIcon) * kIcon * 4, 0);
     auto put = [&](int x, int y, uint32_t rgb) {
@@ -141,6 +145,34 @@ inline std::vector<uint8_t> icon(Outfit o) {
     return px;
 }
 
+// A player's own picture (w x h RGBA) fitted into kIcon x kIcon (or another size): scaled down by area (never up), kept in
+// proportion, centred on transparency. Empty for an empty or malformed picture.
+inline std::vector<uint8_t> fit_icon(uint32_t w, uint32_t h, const std::vector<uint8_t>& rgba, int kIcon = heat_tunic::kIcon) {
+    if (!w || !h || rgba.size() != size_t(w) * h * 4) return {};
+    const double s = std::min(1.0, double(kIcon) / std::max(w, h));
+    const int ow = std::max(1, int(w * s + 0.5)), oh = std::max(1, int(h * s + 0.5));
+    const int ox = (kIcon - ow) / 2, oy = (kIcon - oh) / 2;
+    std::vector<uint8_t> px(size_t(kIcon) * kIcon * 4, 0);
+    for (int y = 0; y < oh; y++)
+        for (int x = 0; x < ow; x++) {
+            // the source pixels this one covers, colour weighted by alpha
+            const uint32_t x0 = uint32_t(x * double(w) / ow), x1 = std::max(x0 + 1, uint32_t((x + 1) * double(w) / ow));
+            const uint32_t y0 = uint32_t(y * double(h) / oh), y1 = std::max(y0 + 1, uint32_t((y + 1) * double(h) / oh));
+            double c[3] = {}, a = 0;
+            for (uint32_t sy = y0; sy < y1 && sy < h; sy++)
+                for (uint32_t sx = x0; sx < x1 && sx < w; sx++) {
+                    const uint8_t* q = &rgba[(size_t(sy) * w + sx) * 4];
+                    for (int k = 0; k < 3; k++) c[k] += q[k] * double(q[3]);
+                    a += q[3];
+                }
+            const double n = double(y1 - y0) * (x1 - x0);
+            uint8_t* p = &px[(size_t(y + oy) * kIcon + size_t(x + ox)) * 4];
+            for (int k = 0; k < 3; k++) p[k] = uint8_t(a > 0 ? c[k] / a + 0.5 : 0);
+            p[3] = uint8_t(a / n + 0.5);
+        }
+    return px;
+}
+
 // the Heat Tunic held up when Link gets it: the game's hero's clothes get-item model (the player's own
 // Common/Object archive), made red by tools/story_mods/tinted_item_model.py (guest_mods.cpp)
 inline constexpr const char* kHeldArchive = "Vfuku.szs";
@@ -160,4 +192,9 @@ void declare(const std::string& dir);
 void install(void (*original)(Cpu*, uint32_t), void (*replace)(uint32_t addr, void (*fn)(Cpu*)));
 // once per full logic step (interp.cpp, game thread, after the game's execute)
 void service(Cpu* c);
+// the outfit row on the Items page (heat_outfit_row.cpp): what Link has and wears, and a change of clothes
+// (put on at the next service)
+bool owns(Outfit o);
+Outfit worn_now();
+void request_wear(Outfit o);
 }  // namespace heat_tunic

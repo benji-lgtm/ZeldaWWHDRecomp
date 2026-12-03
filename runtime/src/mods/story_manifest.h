@@ -193,6 +193,7 @@ struct ManifestItem {
     std::string held_model; // same-mod static models entry, separate hand presentation
     unsigned held_frames = 90; // logic frames at30Hz, 1..300
     bool hold_up = false;      // "hold_up": true: getting it plays the game's item-get pose with held_model over Link's head
+    bool pages = true;         // false: never on the Delivery Bag's pages (the port's own items with a place of their own)
 };
 inline constexpr size_t kMaxItemNameBytes = 40, kMaxItemDescriptionBytes = 200, kMaxItemIconBytes = 128;
 inline constexpr unsigned kMaxItemsPerMod = 32;
