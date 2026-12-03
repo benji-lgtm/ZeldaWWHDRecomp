@@ -75,7 +75,7 @@ inline Result build(const input_map::Mapping& m, const std::string& guid, const 
     r.mapping = m;
     const int i = ensure_profile(r.mapping, guid, name);
     Mapping v = view_for(r.mapping, i);
-    v.pad = Mapping::defaults().pad;
+    v.pad = Mapping::wii_u_pads();
     v.preset = {};  // Generic setup replaces the complete layout and its preset state.
     apply_face(v, face, labels);
     if (layout != Layout::kOriginal && jump_pad > kPadNone && jump_pad < kPadCount) {
@@ -286,7 +286,7 @@ inline Answer frame(State& s, const input_map::Mapping& m, const Io& io) {
         ImGui::TextUnformatted(s.layout == Layout::kJumpOnItem ? "Press the item button that should jump"
                                                                : "Press the button that should jump");
         Mapping fresh = view_for(m, -1);
-        fresh.pad = Mapping::defaults().pad;
+        fresh.pad = Mapping::wii_u_pads();
         apply_face(fresh, s.face, io.labels);
         const auto items = item_inputs(fresh.pad);
         if (s.layout == Layout::kJumpOnItem) {

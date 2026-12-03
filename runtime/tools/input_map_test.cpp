@@ -40,8 +40,18 @@ static input::PadState press(const Mapping& m, std::initializer_list<int> codes)
     return keyboard_state(m, keys);
 }
 
+// The layout from before Jump moved to the top face button: Jump and the moon jump on L1 (with the
+// Wii U's L), the faces by position. The face-preset, prompt and binding tests below are about the
+// faces, not about where Jump sits, so they start from it; test_jump_top_default covers the default.
+static Mapping classic() {
+    Mapping m = Mapping::defaults();
+    m.pad[kJump] = m.pad[kMoonJump] = m.pad[kL] = kPadLB;
+    apply_face_layout(m, FaceLayout::kPosition);
+    return m;
+}
+
 static void test_mouse() {
-    auto m = Mapping::defaults();
+    auto m = classic();
     const auto old = to_json(m);
     for (const auto& slots : m.keys) for (int code : slots) CHECK(code < kMouse1);
     const char* ids[] = {"Mouse1", "Mouse2", "Mouse3", "Mouse4", "Mouse5", "WheelUp", "WheelDown"};
@@ -54,7 +64,7 @@ static void test_mouse() {
         CHECK(keyboard_state(m,raw,kInputCount).buttons == input::kA);
         CHECK(keyboard_state(m,raw).buttons == 0); // legacy keyboard callers never read mouse slots
     }
-    Mapping legacy; CHECK(from_json(old,legacy)); CHECK(legacy == Mapping::defaults());
+    Mapping legacy; CHECK(from_json(old,legacy)); CHECK(legacy == classic());
     m.keys[kA] = {kMouse1,kNoKey}; m.keys[kB] = {kMouse1,kNoKey};
     CHECK(has_conflict(m,kA)); CHECK(conflict_count(m) == 1);
     m.keys[kB] = {kMouse2,kNoKey}; m.keys[kX] = {kWheelUp,kNoKey}; m.keys[kY] = {kWheelDown,kNoKey};
@@ -91,7 +101,7 @@ static void test_mouse() {
 }
 
 static void test_defaults() {
-    Mapping m = Mapping::defaults();
+    Mapping m = classic();
     // the hard-coded keyboard layout this replaces
     struct { int code; uint32_t bit; } old[] = {
         {kVK_ANSI_K, input::kA}, {kVK_Space, input::kA}, {kVK_ANSI_J, input::kB}, {kVK_ANSI_L, input::kX},
@@ -222,7 +232,7 @@ static void test_apple_face_normalization() {
             float values[kPadCount]{};
             values[apple_face_input(layout, kPadA + i)] = 0.73f;
             CHECK(values[dest] == 0.73f);
-            Mapping m = Mapping::defaults();
+            Mapping m = classic();
             CHECK(controller_state(m, values).buttons == action_bit(
                 dest == kPadB ? kA : dest == kPadA ? kB : dest == kPadY ? kX : kY));
         }
@@ -232,7 +242,7 @@ static void test_apple_face_normalization() {
             for (int i = 0; i < 4; ++i) CHECK(labels[i] == expected[i]);
             CHECK(pad_family_from_labels(labels) == PadFamily::kNintendo);
             note_face_labels(labels);
-            Mapping automatic = Mapping::defaults();
+            Mapping automatic = classic();
             set_face_auto(automatic, true);
             CHECK(automatic.face_auto && face_layout(automatic) == FaceLayout::kPosition);
             const auto style = prompt_style(automatic, pad_family_from_labels(labels));
@@ -247,7 +257,7 @@ static void test_apple_face_normalization() {
         for (int i = 0; i < 4; ++i) labels[i] = face_label_from_text(names[i]);
         apple_face_labels(AL::kNintendo, labels);
         for (int i = 0; i < 4; ++i) CHECK(labels[i] == expected[i]);
-        Mapping m = Mapping::defaults();
+        Mapping m = classic();
         note_face_labels(labels);
         set_face_auto(m, true);
         CHECK(face_layout(m) == FaceLayout::kPosition);
@@ -269,7 +279,7 @@ static void test_apple_face_normalization() {
     FL missing[4]{};
     apple_face_labels(AL::kNintendo, missing);
     for (FL label : missing) CHECK(label == FL::kUnknown);
-    Mapping m = Mapping::defaults(), saved;
+    Mapping m = classic(), saved;
     CHECK(!apple_face_workaround(m, AL::kNintendo));
     apply_face_layout(m, FaceLayout::kLabels);
     CHECK(from_json(to_json(m), saved) && saved == m);
@@ -292,7 +302,7 @@ static void test_apple_face_normalization() {
 }
 
 static void test_face_layout() {
-    Mapping m = Mapping::defaults();
+    Mapping m = classic();
     // the default is the by-position (Nintendo) preset
     CHECK(face_layout(m) == FaceLayout::kPosition);
     CHECK(m.pad[kA] == kPadB && m.pad[kB] == kPadA && m.pad[kX] == kPadY && m.pad[kY] == kPadX);
@@ -308,16 +318,16 @@ static void test_face_layout() {
     v[kPadB] = 0; v[kPadX] = 1;
     CHECK(controller_state(m, v).buttons == input::kX);
     // keyboard keys and the non-face controller bindings are not rewritten by the preset
-    CHECK(m.keys[kA] == Mapping::defaults().keys[kA]);
-    CHECK(m.keys[kB] == Mapping::defaults().keys[kB]);
-    CHECK(m.keys[kX] == Mapping::defaults().keys[kX]);
-    CHECK(m.keys[kY] == Mapping::defaults().keys[kY]);
-    CHECK(m.pad[kL] == Mapping::defaults().pad[kL]);
-    CHECK(m.pad[kZL] == Mapping::defaults().pad[kZL]);
-    CHECK(m.pad[kPlus] == Mapping::defaults().pad[kPlus]);
-    CHECK(m.pad[kStickLClick] == Mapping::defaults().pad[kStickLClick]);
-    CHECK(m.pad[kLUp] == Mapping::defaults().pad[kLUp]);
-    CHECK(m.pad[kScreenshot] == Mapping::defaults().pad[kScreenshot]);
+    CHECK(m.keys[kA] == classic().keys[kA]);
+    CHECK(m.keys[kB] == classic().keys[kB]);
+    CHECK(m.keys[kX] == classic().keys[kX]);
+    CHECK(m.keys[kY] == classic().keys[kY]);
+    CHECK(m.pad[kL] == classic().pad[kL]);
+    CHECK(m.pad[kZL] == classic().pad[kZL]);
+    CHECK(m.pad[kPlus] == classic().pad[kPlus]);
+    CHECK(m.pad[kStickLClick] == classic().pad[kStickLClick]);
+    CHECK(m.pad[kLUp] == classic().pad[kLUp]);
+    CHECK(m.pad[kScreenshot] == classic().pad[kScreenshot]);
     // one face binding by hand: neither preset
     m.pad[kX] = kPadLB;
     CHECK(face_layout(m) == FaceLayout::kCustom);
@@ -336,7 +346,7 @@ static void test_face_layout() {
 static void test_touch_face() {
     const uint32_t wiiu[4] = {input::kA, input::kB, input::kX, input::kY};
     for (FaceLayout layout : {FaceLayout::kPosition, FaceLayout::kLabels}) {
-        Mapping m = Mapping::defaults();
+        Mapping m = classic();
         apply_face_layout(m, layout);
         for (int i = 0; i < 4; i++) {
             const uint32_t sdl = touch_face::buttons(1u << i, m);
@@ -347,7 +357,7 @@ static void test_touch_face() {
             CHECK(controller_state(m, v).buttons == wiiu[i]);
         }
     }
-    Mapping m = Mapping::defaults();
+    Mapping m = classic();
     // the drawn A by position is the pad's east button (SDL 1), by label its south button (SDL 0)
     CHECK(touch_face::buttons(1, m) == 1u << 1);
     apply_face_layout(m, FaceLayout::kLabels);
@@ -357,7 +367,7 @@ static void test_touch_face() {
     CHECK(touch_face::buttons(1, m) == 0);
     m.pad[kB] = kPadNone;
     CHECK(touch_face::buttons(2, m) == 0);
-    CHECK(touch_face::buttons(0, Mapping::defaults()) == 0);
+    CHECK(touch_face::buttons(0, classic()) == 0);
 }
 
 static void test_face_auto() {
@@ -399,7 +409,7 @@ static void test_face_auto() {
     }
 
     // the Automatic preset follows the noted labels
-    Mapping m = Mapping::defaults();
+    Mapping m = classic();
     CHECK(!m.face_auto && face_layout(m) == FaceLayout::kPosition);
     note_face_labels(nintendo);
     CHECK(std::string(pad_label(kPadA)) == "B (bottom)");
@@ -415,13 +425,13 @@ static void test_face_auto() {
     set_face_auto(m, true);
     CHECK(m.face_auto && face_layout(m) == FaceLayout::kCustom);
     // keyboard keys and the non-face controller bindings are left alone
-    CHECK(m.keys[kA] == Mapping::defaults().keys[kA]);
-    CHECK(m.keys[kY] == Mapping::defaults().keys[kY]);
-    CHECK(m.pad[kL] == Mapping::defaults().pad[kL]);
-    CHECK(m.pad[kZL] == Mapping::defaults().pad[kZL]);
-    CHECK(m.pad[kPlus] == Mapping::defaults().pad[kPlus]);
-    CHECK(m.pad[kLUp] == Mapping::defaults().pad[kLUp]);
-    CHECK(m.pad[kScreenshot] == Mapping::defaults().pad[kScreenshot]);
+    CHECK(m.keys[kA] == classic().keys[kA]);
+    CHECK(m.keys[kY] == classic().keys[kY]);
+    CHECK(m.pad[kL] == classic().pad[kL]);
+    CHECK(m.pad[kZL] == classic().pad[kZL]);
+    CHECK(m.pad[kPlus] == classic().pad[kPlus]);
+    CHECK(m.pad[kLUp] == classic().pad[kLUp]);
+    CHECK(m.pad[kScreenshot] == classic().pad[kScreenshot]);
     // turning it off leaves the bindings as they resolved
     set_face_auto(m, false);
     CHECK(!m.face_auto && face_layout(m) == FaceLayout::kCustom);
@@ -452,7 +462,7 @@ static void test_face_auto() {
 #else
     setenv("WWHD_CONTROLS", path.c_str(), 1);
 #endif
-    Mapping live = Mapping::defaults();
+    Mapping live = classic();
     note_face_labels(xbox);
     set_face_auto(live, true);
     set_current(live);
@@ -482,14 +492,14 @@ static void test_prompts() {
     CHECK(pad_family_from_labels(nintendo) == PadFamily::kNintendo);
     CHECK(pad_family_from_labels(none) == PadFamily::kUnknown);
 
-    Mapping m = Mapping::defaults();
+    Mapping m = classic();
     CHECK(m.prompts == Mapping::Prompts::kAuto && m.shoulder_names == Mapping::ShoulderNames::kAuto && m.prompt_colours && m.prompt_text_colours);
     // Full layout x appearance x family matrix. Automatic layout is resolved from labels.
     for (int layout = 0; layout < 4; ++layout)
         for (auto prompts : {Mapping::Prompts::kAuto, Mapping::Prompts::kOriginal,
                              Mapping::Prompts::kXbox, Mapping::Prompts::kPlayStation, Mapping::Prompts::kGameCube})
             for (auto family : {PadFamily::kXbox, PadFamily::kPlayStation, PadFamily::kNintendo, PadFamily::kUnknown}) {
-                Mapping candidate = Mapping::defaults();
+                Mapping candidate = classic();
                 if (layout == 1) apply_face_layout(candidate, FaceLayout::kLabels);
                 if (layout == 2) {
                     note_face_labels(family == PadFamily::kXbox ? xbox : family == PadFamily::kPlayStation ? ps
@@ -528,7 +538,7 @@ static void test_prompts() {
     // hud_spots: the game draws A east, B south, X north, Y west
     {
         using Spots = std::array<int, 4>;
-        Mapping h = Mapping::defaults();
+        Mapping h = classic();
         apply_face_layout(h, FaceLayout::kPosition);
         CHECK(hud_spots(h) == (Spots{0, 1, 2, 3}));
         apply_face_layout(h, FaceLayout::kLabels);
@@ -588,7 +598,7 @@ static void test_prompts() {
     CHECK(prompt_style(m, PadFamily::kXbox).face == FaceStyle::kOriginal);
 
     // controls.json: defaults are not written; every choice comes back
-    const Mapping d = Mapping::defaults();
+    const Mapping d = classic();
     const std::string plain = to_json(d);
     CHECK(plain.find("button_prompts") == std::string::npos && plain.find("shoulder_names") == std::string::npos &&
           plain.find("button_colours") == std::string::npos && plain.find("button_text_colours") == std::string::npos);
@@ -701,7 +711,7 @@ static void test_reserved() {
 }
 
 static void test_conflicts() {
-    Mapping m = Mapping::defaults();
+    Mapping m = classic();
     auto u = key_users(m, kVK_ANSI_K);
     CHECK(u.size() == 1 && u[0] == kA);
     CHECK(key_users(m, kVK_ANSI_K, kA).empty());
@@ -716,7 +726,7 @@ static void test_conflicts() {
 }
 
 static void test_json_roundtrip() {
-    Mapping m = Mapping::defaults();
+    Mapping m = classic();
     std::string err;
     Mapping r;
     CHECK(from_json(to_json(m), r, &err) && err.empty());
@@ -739,7 +749,7 @@ static void test_json_roundtrip() {
     CHECK(press(r, {kVK_UpArrow}).ry == 1);   // issue #167: the stick stays as it is (the camera inverts)
     CHECK(press(r, {kVK_ANSI_W}).ly == 1);    // move stick not inverted
     // the Automatic preset is the one face state that is stored
-    CHECK(to_json(Mapping::defaults()).find("face_layout") == std::string::npos);
+    CHECK(to_json(classic()).find("face_layout") == std::string::npos);
     m.face_auto = true;
     j = to_json(m);
     CHECK(j.find("\"face_layout\": \"auto\"") != std::string::npos);
@@ -756,7 +766,7 @@ static void test_json_partial_and_bad() {
     CHECK(err.empty());
     CHECK(r.keys[kA][0] == kVK_ANSI_J && r.keys[kA][1] == kNoKey);
     CHECK(r.keys[kB][0] == kVK_ANSI_K && r.keys[kB][1] == kVK_Space);
-    CHECK(r.keys[kX] == Mapping::defaults().keys[kX]);
+    CHECK(r.keys[kX] == classic().keys[kX]);
     CHECK(r.pad[kHome] == kPadNone && r.pad[kA] == kPadB);
     CHECK(r.deadzone == 0.15f && !r.invert_camera_y);
     // unknown names and app shortcuts are dropped with a warning, the rest still loads
@@ -772,11 +782,14 @@ static void test_json_partial_and_bad() {
     CHECK(!from_json("", r, &err));
     CHECK(!from_json("{} x", r, &err));
     CHECK(r == before);
-    CHECK(from_json("{}", r, &err) && r == Mapping::defaults());
+    // an empty format 2 file is the defaults; an empty format 1 file puts the jumps on the Wii U's L
+    // inputs (none on a controller since Jump took the top face button: Q only)
+    CHECK(from_json("{\"version\": 2}", r, &err) && r == Mapping::defaults());
+    CHECK(from_json("{}", r, &err) && r.pad[kJump] == r.pad[kL] && r.keys[kJump] == r.keys[kL]);
 }
 
 static void test_deadzone() {
-    Mapping m = Mapping::defaults();
+    Mapping m = classic();
     float drift[kPadCount] = {};
     // A resting stick with 1% noise must deliver exact neutral, not a slow zoom that leaves
     // the game's full zoom-blur preset selected. Cover both signs and both sticks.
@@ -826,7 +839,7 @@ static void test_deadzone() {
 // stick as it is, and only the camera's reads of it are inverted, so the Wind Waker baton is not
 static void test_camera_invert() {
     using camera_invert::Use;
-    Mapping m = Mapping::defaults();
+    Mapping m = classic();
     float v[kPadCount] = {};
     v[kPadRSUp] = 1.0f;
     for (bool inv : {false, true}) {
@@ -883,7 +896,7 @@ static void test_camera_invert() {
 // legitimately observe different generations, but a settled disagreement is stale.
 static void test_live_camera_invert_publication() {
     const Mapping previous = current();
-    auto on = Mapping::defaults(), off = on;
+    auto on = classic(), off = on;
     on.invert_camera_y = true;
     constexpr unsigned rounds = 2048;
     std::barrier phase(3);
@@ -908,7 +921,7 @@ static void test_live_camera_invert_publication() {
 // issue #40: per-stick range, applied radially after the dead zone
 static void test_stick_range() {
     auto near = [](float a, float b) { return std::fabs(a - b) < 1e-5f; };
-    Mapping m = Mapping::defaults();
+    Mapping m = classic();
     CHECK(m.left_range == 1.0f && m.right_range == 1.0f);
     m.deadzone = 0;
     float v[kPadCount] = {};
@@ -942,7 +955,7 @@ static void test_stick_range() {
     p = controller_state(m, v);
     CHECK(near(p.lx, 0.3f * 1.5f) && near(p.ly, 0.4f * 1.5f));
     // dead zone first, then range: 0.6 with a 0.2 dead zone is 0.5, times 1.5 is 0.75
-    Mapping d = Mapping::defaults();
+    Mapping d = classic();
     d.deadzone = 0.2f;
     d.left_range = 1.5f;
     float w[kPadCount] = {};
@@ -959,7 +972,7 @@ static void test_stick_range() {
     CHECK(controller_state(d, w).lx == 0.5f);
     // save / load round trip, new keys next to the format marker
     std::string err;
-    Mapping s = Mapping::defaults(), r;
+    Mapping s = classic(), r;
     s.left_range = 1.25f;
     s.right_range = 1.11f;
     std::string j = to_json(s);
@@ -984,7 +997,7 @@ static void test_files() {
     std::error_code ec;
     CHECK(std::filesystem::create_directory(dir,ec));
     std::string path = std::string(dir) + "/sub/dir/controls.json";  // directories are created
-    Mapping m = Mapping::defaults();
+    Mapping m = classic();
     std::swap(m.keys[kA], m.keys[kB]);
     CHECK(save_file(path, m));
     Mapping r;
@@ -1001,25 +1014,25 @@ static void test_files() {
     load_startup();
     CHECK(current() == m);
     uint32_t g = generation();
-    set_current(Mapping::defaults());
+    set_current(classic());
     CHECK(generation() != g);
-    CHECK(load_file(path, r, &err) && r == Mapping::defaults());  // saved
+    CHECK(load_file(path, r, &err) && r == classic());  // saved
     // the overlay's menus and on-screen keyboard confirm/cancel with the Wii U's A/B of the live
     // mapping: by position (the default) the right button is A and the bottom one is B
     CHECK(face_input(kA) == kPadB && face_input(kB) == kPadA && face_input(kX) == kPadY && face_input(kY) == kPadX);
-    Mapping labels = Mapping::defaults();
+    Mapping labels = classic();
     apply_face_layout(labels, FaceLayout::kLabels);
     set_current(labels, false);
     CHECK(face_input(kA) == kPadA && face_input(kB) == kPadB && face_input(kX) == kPadX && face_input(kY) == kPadY);
     labels.pad[kA] = kPadNone;  // unbound: the by-position button
     set_current(labels, false);
     CHECK(face_input(kA) == kPadB && face_input(kB) == kPadB);
-    set_current(Mapping::defaults(), false);
+    set_current(classic(), false);
     std::filesystem::remove_all(dir,ec);
 }
 
 static void test_conflict_helpers() {
-    Mapping m = Mapping::defaults();
+    Mapping m = classic();
     CHECK(conflict_count(m) == 0);
     for (int a = 0; a < kActionCount; a++) CHECK(!has_conflict(m, a));
     m.keys[kZR][1] = kVK_ANSI_K;  // K is also A's key
@@ -1048,7 +1061,7 @@ static void test_binding_capture_faces() {
         CHECK(capture.poll(values) == -1);
         values[face] = 1;
         CHECK(capture.poll(values) == face);
-        Mapping m = Mapping::defaults();
+        Mapping m = classic();
         for (int action = kA; action <= kY; ++action) {
             set_pad_binding(m, action, face);
             CHECK(controller_state(m, values).buttons & action_bit(action));
@@ -1138,7 +1151,7 @@ static void test_binding_capture_resting_inputs() {
 // The Controls page opens on the bindings the controller in use plays with; a set the user picks wins
 // while that controller stays in use; the shared view says when its edits don't reach that controller.
 static void test_binding_choice() {
-    Mapping m = Mapping::defaults();
+    Mapping m = classic();
     const std::string og = "odin-guid", on = "Odin Controller", xg = "xbox-guid", xn = "Xbox Controller";
     ensure_profile(m, og, on);
     BindingChoice choice;
@@ -1164,8 +1177,8 @@ static void test_binding_choice() {
     CHECK(shared_view_notice(m, og, "").find("The controller in use uses its own") == 0);
     // a normal setup (no profiles): always the shared set, never a notice
     BindingChoice plain;
-    CHECK(plain.open(Mapping::defaults(), xg, xn, own, guid, name) && !own);
-    CHECK(shared_view_notice(Mapping::defaults(), xg, xn).empty());
+    CHECK(plain.open(classic(), xg, xn, own, guid, name) && !own);
+    CHECK(shared_view_notice(classic(), xg, xn).empty());
 }
 
 static void test_android_odin_mapping() {
@@ -1212,7 +1225,7 @@ static void test_settings_shortcut() {
 }
 
 static void test_shortcuts() {
-    auto m = Mapping::defaults();
+    auto m = classic();
     // A persisted Quit binding must be usable, fire once per press, and keep its buttons from the game.
     {
         Mapping quit;
@@ -1258,7 +1271,7 @@ static void test_shortcuts() {
     {
         // Files written before Esc opened Settings: only the untouched default moves to Esc + F1.
         auto legacy = [](std::array<ShortcutKey, 2> keys, int escGameInput = -1) {
-            Mapping old = Mapping::defaults();
+            Mapping old = classic();
             old.shortcuts[kSettings].keys = keys;
             if (escGameInput >= 0) old.keys[escGameInput][1] = kVK_Escape;
             std::string text = to_json(old);
@@ -1284,7 +1297,7 @@ static void test_shortcuts() {
         auto [text, old] = legacy({{{kVK_F1}, {}}}, kB);
         CHECK(from_json(text, loaded) && loaded == old && loaded.shortcuts[kSettings].keys[0] == ShortcutKey{kVK_F1});
         // A current file is never migrated: a player who removed Esc keeps F1 alone.
-        Mapping f1Only = Mapping::defaults(); f1Only.shortcuts[kSettings].keys = {{{kVK_F1}, {}}};
+        Mapping f1Only = classic(); f1Only.shortcuts[kSettings].keys = {{{kVK_F1}, {}}};
         CHECK(to_json(f1Only).find("\"shortcuts_version\": 3") != std::string::npos);
         CHECK(from_json(to_json(f1Only), loaded) && loaded == f1Only);
         // A file without shortcuts gets the current defaults.
@@ -1306,14 +1319,14 @@ static void test_shortcuts() {
         CHECK(old.shortcuts[kFXAA].keys[0] == (ShortcutKey{kVK_F8, kModAlt}));
         CHECK(shortcut_for_key(old, kVK_ANSI_7, 0) == -1);
         CHECK(to_json(old).find("True60") == std::string::npos);
-        CHECK(shortcut_for_key(Mapping::defaults(), kVK_ANSI_7, 0) == -1);
+        CHECK(shortcut_for_key(classic(), kVK_ANSI_7, 0) == -1);
     }
-    m=Mapping::defaults();
+    m=classic();
     CHECK(from_json(R"({"shortcuts":{"Settings":{"keys":[{"key":"F9","modifiers":0}],"hold":"","button":""}}})",m));
     CHECK(m.shortcuts[kSettings].keys[0].code==kVK_F9 && m.shortcuts[kSettings].button==kPadHome);
     m.shortcuts[kSettings].button=0;
     Mapping round;CHECK(from_json(to_json(m),round));CHECK(!round.shortcuts[kSettings].button);
-    m=Mapping::defaults();
+    m=classic();
     m.shortcuts[kPhoto].keys[1] = {kVK_ANSI_K, kModCtrl};
     CHECK(!shortcut_conflict(m, kPhoto)); // a Ctrl/Alt/Cmd shortcut takes its key press before the game
     m.shortcuts[kPhoto].keys[1] = {kVK_ANSI_K, kModShift};
@@ -1338,7 +1351,7 @@ static void test_shortcuts() {
     CHECK(from_json(R"({"keyboard":{"Screenshot":["Mouse4"]}})", out));
     CHECK(out.shortcuts[kPhoto].keys[0].code == kMouse4);
     CHECK(from_json(to_json(out), m)); CHECK(out == m);
-    m = Mapping::defaults();
+    m = classic();
     m.shortcuts[kPhoto].hold = kPadOptions; m.shortcuts[kPhoto].button = kPadDUp;
     float raw[kPadCount]{}, game[kPadCount]{}; ShortcutPoll poll;
     raw[kPadOptions] = 1; std::copy(std::begin(raw), std::end(raw), game);
@@ -1412,7 +1425,7 @@ static void test_screen_layouts() {
 // ---- P6: virtual inputs, per-controller bindings, the move / take-off rule, L and d-pad down in play
 
 static void test_virtual_actions() {
-    Mapping m = Mapping::defaults();
+    Mapping m = classic();
     CHECK(is_virtual(kJump) && is_virtual(kMoonJump) && !is_virtual(kL) && !is_virtual(kScreenshot));
     CHECK(action_bit(kJump) == 0 && action_bit(kMoonJump) == 0);
     CHECK(action_virtual(kJump) == input::kVirtJump && action_virtual(kMoonJump) == input::kVirtMoonJump);
@@ -1436,8 +1449,54 @@ static void test_virtual_actions() {
     CHECK(s.buttons == input::kA && s.virt == input::kVirtJump && s.lx == -.9f && s.ry == .5f);
 }
 
-static void test_play_buttons() {
+// The default since the Ocarina of Time remake controls: Jump (and the moon jump) on the top face button,
+// the Wii U button the face preset puts there (X by position, Y by label) on L1, which then no longer
+// presses the Wii U's L; Q still jumps. Presets and the Automatic preset keep it so, and the prompts
+// show that button as L1 / LB / L while the cluster keeps its look.
+static void test_jump_top_default() {
     Mapping m = Mapping::defaults();
+    CHECK(m.pad[kJump] == kPadY && m.pad[kMoonJump] == kPadY);
+    CHECK(m.pad[kX] == kPadLB && m.pad[kL] == kPadNone);
+    CHECK(m.pad[kA] == kPadB && m.pad[kB] == kPadA && m.pad[kY] == kPadX);
+    CHECK(face_layout(m) == FaceLayout::kPosition);
+    CHECK(m.keys[kJump][0] == kVK_ANSI_Q && m.keys[kL][0] == kVK_ANSI_Q);
+    CHECK(conflict_count(m) == 0);
+    float v[kPadCount] = {};
+    v[kPadY] = 1;  // the top button: only the jumps
+    auto c = controller_state(m, v);
+    CHECK(c.buttons == 0 && c.virt == (input::kVirtJump | input::kVirtMoonJump));
+    v[kPadY] = 0; v[kPadLB] = 1;  // L1: the Wii U's X
+    c = controller_state(m, v);
+    CHECK(c.buttons == input::kX && c.virt == 0);
+    // by label puts Y on top: Y moves to L1, X goes back to its own (left) button
+    Mapping lab = m;
+    apply_face_layout(lab, FaceLayout::kLabels);
+    CHECK(face_layout(lab) == FaceLayout::kLabels);
+    CHECK(lab.pad[kJump] == kPadY && lab.pad[kY] == kPadLB && lab.pad[kX] == kPadX);
+    apply_face_layout(lab, FaceLayout::kPosition);
+    CHECK(lab.pad == m.pad);
+    // a face moved by hand to L1 with Jump elsewhere is a custom set, as before
+    Mapping custom = classic();
+    set_pad_binding(custom, kX, kPadLB);
+    CHECK(face_layout(custom) == FaceLayout::kCustom);
+    // the prompts: X counts as on the top button (same picture and spots as by position) and shows L
+    m.prompts = Mapping::Prompts::kXbox;
+    const PromptStyle look = prompt_style(m, PadFamily::kXbox);
+    Mapping before = classic();
+    before.prompts = Mapping::Prompts::kXbox;
+    const PromptStyle old = prompt_style(before, PadFamily::kXbox);
+    CHECK(look.face == FaceStyle::kXbox && look.buttons == old.buttons && look.spots == old.spots);
+    CHECK(look.shoulder[2] == 0 && look.shoulder[0] < 0 && look.shoulder[1] < 0 && look.shoulder[3] < 0);
+    CHECK(look.active() && !old.moved());
+    // original prompts still show the move (the game's own L icon); keyboard keycaps never do
+    m.prompts = Mapping::Prompts::kOriginal;
+    CHECK(prompt_style(m, PadFamily::kXbox).face == FaceStyle::kOriginal && prompt_style(m, PadFamily::kXbox).shoulder[2] == 0);
+    m.prompts = Mapping::Prompts::kKeyboard;
+    CHECK(!prompt_style(m, PadFamily::kXbox).moved());
+}
+
+static void test_play_buttons() {
+    Mapping m = classic();
     const uint32_t J = input::kVirtJump, M = input::kVirtMoonJump;
     // issue #406: with nothing jumping (Jump anywhere and the moon jump off, the defaults) L turns the
     // GamePad page in play too, as on the Wii U
@@ -1451,7 +1510,7 @@ static void test_play_buttons() {
     m.l_turns_page = false;
     {
         // Jump on another input than L: L and the jump held together both act
-        Mapping o = Mapping::defaults();
+        Mapping o = classic();
         o.pad[kJump] = o.pad[kMoonJump] = kPadR3;
         o.keys[kJump] = o.keys[kMoonJump] = {kVK_ANSI_G, kNoKey};
         CHECK(play_buttons(o, input::kL, true, J) == input::kL);
@@ -1477,13 +1536,13 @@ static void test_play_buttons() {
     // d-pad down pressed on its own (another input of the same bindings is not shared): kept
     CHECK(play_buttons(m, input::kDown, true, 0) == input::kDown);
     // unrelated buttons held together are not filtered
-    Mapping d = Mapping::defaults();
+    Mapping d = classic();
     CHECK(play_buttons(d, input::kDown | input::kY, true, J) == (input::kDown | input::kY));
 }
 
 static void test_displace_rules() {
     // Move (L1 first): the face button that was B moves to L1, which then no longer presses L
-    Mapping m = Mapping::defaults();
+    Mapping m = classic();
     const int bottom = m.pad[kB];  // by position: the bottom face button is the Wii U's B
     CHECK(displaced_by(m, bottom) == std::vector<int>{kB});
     CHECK(displaced_by(m, kPadLB).empty());  // L (unused in play) does not count
@@ -1506,7 +1565,7 @@ static void test_displace_rules() {
     CHECK(!bind_virtual(m, kJump, m.pad[kA], Displace::kMoveToDDown));
     CHECK(m == before);
     // Take off: the item button can't be pressed from the controller any more
-    Mapping t = Mapping::defaults();
+    Mapping t = classic();
     const int top = t.pad[kX];
     CHECK(bind_virtual(t, kJump, top, Displace::kTakeOff));
     CHECK(t.pad[kX] == kPadNone && t.pad[kJump] == top && t.pad[kL] == kPadLB);
@@ -1514,24 +1573,24 @@ static void test_displace_rules() {
     v[top] = 1;
     CHECK(controller_state(t, v).buttons == 0 && controller_state(t, v).virt == input::kVirtJump);
     // Move to L1 for an item button: its item goes there (by its Wii U button), L leaves L1
-    Mapping l = Mapping::defaults();
+    Mapping l = classic();
     CHECK(bind_virtual(l, kJump, l.pad[kR], Displace::kMoveToL1));
     CHECK(l.pad[kR] == kPadLB && l.pad[kL] == kPadNone && l.pad[kJump] == kPadRB);
     // a free input (L1 / unbound): bound at once, nothing displaced, whatever is chosen
-    Mapping f = Mapping::defaults();
+    Mapping f = classic();
     CHECK(bind_virtual(f, kJump, kPadLB, Displace::kTakeOff) && f.pad[kL] == kPadLB);
     CHECK(bind_virtual(f, kJump, kPadMisc2, Displace::kMove) && f.pad[kJump] == kPadMisc2);
     // only virtual actions and real inputs
     CHECK(!bind_virtual(f, kA, kPadMisc3, Displace::kMove));
     CHECK(!bind_virtual(f, kJump, kPadNone, Displace::kMove));
     // a face button moved by hand is no preset any more
-    Mapping a = Mapping::defaults();
+    Mapping a = classic();
     a.face_auto = true;
     CHECK(bind_virtual(a, kJump, a.pad[kA], Displace::kMove) && !a.face_auto);
 }
 
 static void test_profiles() {
-    Mapping m = Mapping::defaults();
+    Mapping m = classic();
     const std::string xg = "030000005e0400008e02000014010000", xn = "Xbox 360 Controller";
     const std::string pg = "050000004c050000e60c000000810000", pn = "DualSense Wireless Controller";
     // no profile: the shared bindings
@@ -1590,7 +1649,7 @@ static void test_profiles() {
     remove_profile(m, xi);
     CHECK(m.controllers.size() == 2 && profile_index(m, xg, xn) == -1);
     // the option is written only when on
-    CHECK(to_json(Mapping::defaults()).find("l_turns_gamepad_page") == std::string::npos);
+    CHECK(to_json(classic()).find("l_turns_gamepad_page") == std::string::npos);
     // a profile missing inputs takes the shared ones; bad entries are skipped with a warning
     CHECK(from_json(R"({"version":2,"controller":{"ZR":null},"controllers":[{"guid":"g","name":"n","controller":{"A":"Y","Bogus":"A"}},{"name":"no guid"}]})", r, &err));
     CHECK(r.controllers.size() == 1 && r.controllers[0].pad[kA] == kPadY && r.controllers[0].pad[kZR] == kPadNone);
@@ -1602,7 +1661,7 @@ static void test_profiles() {
 // (button_glyphs::style) re-read; the same controller again does not.
 static void test_active_prompts() {
     const Mapping previous = current();
-    Mapping m = Mapping::defaults();
+    Mapping m = classic();
     apply_face_layout(m, FaceLayout::kLabels);  // shared: by label (A south, B east, X west, Y north)
     m.prompts = Mapping::Prompts::kXbox;
     Mapping::Controller one, two;
@@ -1655,7 +1714,7 @@ static void test_auto_prompts_follow_pad_in_use() {
     const FL ps[4] = {FL::kCross, FL::kCircle, FL::kSquare, FL::kTriangle};
     const FL gc[4] = {FL::kA, FL::kX, FL::kB, FL::kY};
     const Mapping previous = current();
-    Mapping m = Mapping::defaults();
+    Mapping m = classic();
     apply_face_layout(m, FaceLayout::kLabels);  // the Xbox pad plays with the shared bindings
     const std::string gc_guid = "030042717e0500003703000000016800", gc_name = "Nintendo GameCube Controller";
     const std::string xbox_guid = "0300fa67c82d00000b31000014017801", xbox_name = "XInput Controller #1";
@@ -1728,16 +1787,16 @@ static void test_v1_migration() {
     CHECK(r.pad[kJump] == kPadLT && r.pad[kMoonJump] == kPadLT);
     CHECK(r.keys[kJump][0] == kVK_ANSI_U && r.keys[kMoonJump][0] == kVK_ANSI_U);
     // the default format 1 file reads as today's defaults
-    std::string old = to_json(Mapping::defaults());
+    std::string old = to_json(classic());
     const size_t at = old.find("\"version\": 2");
     old.replace(at, 12, "\"version\": 1");
-    CHECK(from_json(old, r, &err) && r == Mapping::defaults());
+    CHECK(from_json(old, r, &err) && r == classic());
     // a format 2 file keeps its own Jump bindings, also where L moved
-    Mapping m = Mapping::defaults();
+    Mapping m = classic();
     m.pad[kL] = kPadMisc2;
     CHECK(from_json(to_json(m), r) && r.pad[kJump] == kPadLB);
     // the old Jump anywhere button choice: Jump on that button's inputs, which keep their own use
-    Mapping j = Mapping::defaults();
+    Mapping j = classic();
     jump_from_legacy(j, input::kStickR);
     CHECK(j.pad[kJump] == kPadR3 && j.keys[kJump][0] == kVK_ANSI_V && j.pad[kStickRClick] == kPadR3);
     CHECK(j.pad[kMoonJump] == kPadLB);
@@ -1746,7 +1805,7 @@ static void test_v1_migration() {
 }
 
 static void test_gamecube() {
-    auto m = Mapping::defaults(), original = m;
+    auto m = classic(), original = m;
     apply_gamecube(m);
     CHECK(m.preset.gamecube && !m.face_auto && m.preset.saved);
     const std::array<int,kActionCount> expected = {
@@ -1847,7 +1906,7 @@ static void test_gamecube() {
 
 int main() {
     {
-        auto m = Mapping::defaults();
+        auto m = classic();
         m.prompts = Mapping::Prompts::kKeyboard;
         m.pad[kA] = kPadNone; // keyboard appearance does not depend on controller bindings
         CHECK(prompt_style(m, PadFamily::kXbox).face == FaceStyle::kKeyboard);
@@ -1867,7 +1926,7 @@ int main() {
     test_gamecube();
     // Old controls files default to showing Quit; an explicit choice round-trips.
     {
-        auto mapping = input_map::Mapping::defaults();
+        auto mapping = classic();
         CHECK(mapping.file_select_quit);
         mapping.file_select_quit = false;
         input_map::Mapping loaded;
@@ -1877,7 +1936,7 @@ int main() {
     // Quit consumes the mapped Wii U X action. Its displayed host identity is
     // resolved from the same face preset as the game's existing prompt glyphs.
     for (auto layout : {FaceLayout::kPosition, FaceLayout::kLabels}) {
-        auto mapping = Mapping::defaults();
+        auto mapping = classic();
         apply_face_layout(mapping, layout);
         float physical[kPadCount]{};
         const int button = mapping.pad[kX];
@@ -1944,7 +2003,7 @@ int main() {
     CHECK(decision(true, true, 2, true, true) == -1);
     CHECK(decision(true, true, 0, false, true) == -1);
     CHECK(decision(true, true, 1, true, false) == -1);
-    Mapping skip = Mapping::defaults(), parsed;
+    Mapping skip = classic(), parsed;
     CHECK(skip.skip_controller_selection);
     CHECK(from_json("{\"options\":{}}", parsed));
     CHECK(parsed.skip_controller_selection);
@@ -1953,19 +2012,19 @@ int main() {
     CHECK(parsed == skip);
     set_current(skip, false);
     CHECK(!skip_controller_selection());
-    set_current(Mapping::defaults(), false);
+    set_current(classic(), false);
     CHECK(skip_controller_selection());
-    Mapping pause = Mapping::defaults();
+    Mapping pause = classic();
     CHECK(pause.settings_pause_page && settings_pause_page());
     CHECK(from_json("{\"options\":{}}", parsed) && parsed.settings_pause_page);
     pause.settings_pause_page = false;
     CHECK(from_json(to_json(pause), parsed) && parsed == pause);
     set_current(pause, false);
     CHECK(!settings_pause_page());
-    set_current(Mapping::defaults(), false);
+    set_current(classic(), false);
     CHECK(settings_pause_page());
     // issue #267: controller input in the background, off by default, saved only when on
-    Mapping background = Mapping::defaults();
+    Mapping background = classic();
     CHECK(!background.background_controllers && !background_controllers());
     CHECK(to_json(background).find("background_controllers") == std::string::npos);
     CHECK(from_json("{\"options\":{}}", parsed) && !parsed.background_controllers);
@@ -1975,10 +2034,11 @@ int main() {
     CHECK(parsed == background);
     set_current(background, false);
     CHECK(background_controllers());
-    set_current(Mapping::defaults(), false);
+    set_current(classic(), false);
     CHECK(!background_controllers());
     test_files();
     test_virtual_actions();
+    test_jump_top_default();
     test_play_buttons();
     test_displace_rules();
     test_profiles();

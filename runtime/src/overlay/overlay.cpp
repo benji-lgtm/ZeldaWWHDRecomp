@@ -2283,7 +2283,7 @@ void cheats() {
                                                       {"Infinite rupees", mods::kInfRupees},
                                                       {"Infinite bait and spoils", mods::kInfBags},
                                                       {"Infinite swimming", mods::kInfBreath},
-                                                      {"Moon jump (hold its input, L1 / Q by default: Controls; left stick steers)", mods::kMoonJump},
+                                                      {"Moon jump (hold its input, top face button / Q by default: Controls; left stick steers)", mods::kMoonJump},
                                                       {"No fall damage after moon jump", mods::kMoonNoFall}};
     for (const auto& [label, which] : inf) {
         int bit = which;
@@ -3256,7 +3256,7 @@ void controls_controller_page(input_map::Mapping& m, bool pro) {
             input_map::set_current(m);
         }
         help("L turns the GamePad screen between Items and Map. With Jump anywhere or the moon jump on, the input "
-             "they share with L (L1 by default) only jumps in play. On: it jumps and turns the page.");
+             "they share with L (Q by default) only jumps in play. On: it jumps and turns the page.");
     }
     if (check("File select Quit button", m.file_select_quit, &v)) {
         m.file_select_quit = v;

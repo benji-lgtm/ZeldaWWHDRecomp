@@ -290,8 +290,9 @@ Mapping Mapping::defaults() {
     key(kLUp, kVK_ANSI_W); key(kLDown, kVK_ANSI_S); key(kLLeft, kVK_ANSI_A); key(kLRight, kVK_ANSI_D);
     key(kRUp, kVK_UpArrow); key(kRDown, kVK_DownArrow); key(kRLeft, kVK_LeftArrow); key(kRRight, kVK_RightArrow);
     key(kScreenshot, kVK_F10);  // free on every host (F11: SDL full screen, F12/P: debug frame capture)
-    // Jump anywhere and the moon jump where they always were, on the L inputs: in play, while one of them
-    // is on, the game gets no L from them (play_buttons), so L1 / Q jump without turning the GamePad page
+    // Jump anywhere and the moon jump: Q on the keyboard (shared with L: in play, while one of them is on,
+    // the game gets no L from it, play_buttons); on a controller the top face button (Xbox Y, Triangle,
+    // Nintendo X), as in the Ocarina of Time remake: the item button the face preset puts there moves to L1
     key(kJump, kVK_ANSI_Q); key(kMoonJump, kVK_ANSI_Q);
     // controllers map by position: the bottom face button (Xbox A) is the Wii U's B (face_layout)
     const int pads[kActionCount] = {
@@ -300,11 +301,18 @@ Mapping Mapping::defaults() {
         kPadDUp, kPadDDown, kPadDLeft, kPadDRight, kPadL3, kPadR3,
         kPadLSUp, kPadLSDown, kPadLSLeft, kPadLSRight, kPadRSUp, kPadRSDown, kPadRSLeft, kPadRSRight,
         kPadNone,  // Screenshot: no controller input by default (every button already plays)
-        kPadLB, kPadLB,  // Jump, MoonJump: L1 (shared with the Wii U's L, see above)
+        kPadY, kPadY,  // Jump, MoonJump: the top face button (see above)
     };
     for (int a = 0; a < kActionCount; a++) m.pad[a] = pads[a];
     apply_face_layout(m, FaceLayout::kPosition);
     return m;
+}
+
+std::array<int, kActionCount> Mapping::wii_u_pads() {
+    Mapping m = defaults();
+    m.pad[kJump] = m.pad[kMoonJump] = m.pad[kL] = kPadLB;
+    apply_face_layout(m, FaceLayout::kPosition);  // the top face button is free again: X goes back to it
+    return m.pad;
 }
 
 // ---- face-button presets (issue #78): pad inputs for the actions kA, kB, kX, kY
@@ -312,13 +320,25 @@ Mapping Mapping::defaults() {
 namespace {
 const int kFaceByPosition[4] = {kPadB, kPadA, kPadY, kPadX};  // by position (default)
 const int kFaceByLabel[4] = {kPadA, kPadB, kPadX, kPadY};     // by label (Xbox)
+// a face button whose preset input Jump or the moon jump holds was moved off it (settle_virtual_inputs)
+bool face_slot(const Mapping& m, int i, const int* src) {
+    return m.pad[kA + i] == src[i] || ((m.pad[kJump] == src[i] || m.pad[kMoonJump] == src[i]) &&
+                                       (m.pad[kA + i] == kPadLB || m.pad[kA + i] == kPadDDown));
+}
+// after a face preset wrote kA..kY: Jump and the moon jump keep a face input they sit on, and the game
+// button the preset put there moves (L1 first, else d-pad down), as binding Jump there would have done
+void settle_virtual_inputs(Mapping& m) {
+    for (int v : {kJump, kMoonJump})
+        if (const int p = m.pad[v]; p >= kPadA && p <= kPadY && !displaced_by(m, p).empty())
+            bind_virtual(m, v, p, Displace::kMove);
+}
 }
 
 FaceLayout face_layout(const Mapping& m) {
     bool pos = true, lab = true;
     for (int i = 0; i < 4; i++) {
-        pos &= m.pad[kA + i] == kFaceByPosition[i];
-        lab &= m.pad[kA + i] == kFaceByLabel[i];
+        pos &= face_slot(m, i, kFaceByPosition);
+        lab &= face_slot(m, i, kFaceByLabel);
     }
     return pos ? FaceLayout::kPosition : lab ? FaceLayout::kLabels : FaceLayout::kCustom;
 }
@@ -329,6 +349,7 @@ void apply_face_layout(Mapping& m, FaceLayout layout) {
     m.face_auto = false;  // a preset is a choice, not a pad's to make
     const int* src = layout == FaceLayout::kLabels ? kFaceByLabel : kFaceByPosition;
     for (int i = 0; i < 4; i++) m.pad[kA + i] = src[i];
+    settle_virtual_inputs(m);
 }
 
 int face_input(int action) {
@@ -539,13 +560,34 @@ PadFamily pad_family_from_labels(const FaceLabel labels[4]) {
     return PadFamily::kUnknown;
 }
 
+// The face buttons the four Wii U faces count as for the prompts: their own pad input, except a face
+// that moved to a shoulder because Jump or the moon jump took its face button (settle_virtual_inputs):
+// it counts as on that face button, and `shoulder` gets which shoulder it shows (0 L, 1 R, 2 ZL, 3 ZR).
+static std::array<int, 4> prompt_pads(const Mapping& m, std::array<int, 4>* shoulder = nullptr) {
+    std::array<int, 4> pads{};
+    for (int i = 0; i < 4; ++i) pads[i] = m.pad[kA + i];
+    for (int v : {kJump, kMoonJump}) {
+        const int held = m.pad[v];
+        if (held < kPadA || held > kPadY || std::find(pads.begin(), pads.end(), held) != pads.end()) continue;
+        for (int i = 0; i < 4; ++i) {
+            const int at = pads[i] == kPadLB ? 0 : pads[i] == kPadRB ? 1 : pads[i] == kPadLT ? 2 : pads[i] == kPadRT ? 3 : -1;
+            if (at < 0) continue;
+            pads[i] = held;
+            if (shoulder) (*shoulder)[i] = at;
+            break;
+        }
+    }
+    return pads;
+}
+
 std::array<int, 4> hud_spots(const Mapping& m) {
+    const std::array<int, 4> pads = prompt_pads(m);
     // The game draws A east, B south, X north and Y west; host buttons are named by Xbox
     // position (A south, B east, X west, Y north), so host button h sits on face h ^ 1's spot.
     std::array<int, 4> spots = {-1, -1, -1, -1};
     unsigned taken = 0;
     for (int i = 0; i < 4; ++i) {
-        const int button = m.pad[kA + i] - kPadA;
+        const int button = pads[i] - kPadA;
         if (button < 0 || button >= 4 || (taken & (1u << (button ^ 1)))) continue;
         spots[i] = button ^ 1;
         taken |= 1u << spots[i];
@@ -567,8 +609,9 @@ PromptStyle prompt_style(const Mapping& m, PadFamily family) {
     const bool labels = face_layout(m) == FaceLayout::kLabels;
     bool unambiguous = true;
     unsigned used = 0;
+    const std::array<int, 4> pads = prompt_pads(m, &s.shoulder);
     for (int i = 0; i < 4; ++i) {
-        const int button = m.pad[kA + i] - kPadA;
+        const int button = pads[i] - kPadA;
         // Non-face inputs and duplicate bindings cannot describe a four-button pad picture.
         // Fall back as a complete set rather than mixing original and restyled icons.
         if (button < 0 || button >= 4 || (used & (1u << button))) { unambiguous = false; break; }
@@ -606,6 +649,7 @@ PromptStyle prompt_style(const Mapping& m, PadFamily family) {
     if (m.prompts == Mapping::Prompts::kKeyboard) {
         s.face = FaceStyle::kKeyboard;
         s.buttons = s.spots = {0,1,2,3};
+        s.shoulder = {-1,-1,-1,-1};  // keycaps show each action's own key
         s.positions = s.colours = s.text_colours = false;
         s.shoulders = ShoulderStyle::kOriginal;
     }
@@ -1130,7 +1174,7 @@ bool bind_virtual(Mapping& m, int v, int pad, Displace d) {
         set_pad_binding(m, users[i], to[i]);
         // on L1 the moved button is the one that counts, in menus too (no page turns with L1)
         if (to[i] == kPadLB && m.pad[kL] == kPadLB) m.pad[kL] = kPadNone;
-        // the other virtual action there (Jump and the moon jump sit together on L1 by default) comes
+        // the other virtual action there (Jump and the moon jump sit together by default) comes
         // along to the new input: on one input the moon jump wins while it is on
         for (int o = kFirstVirtual; o < kActionCount; o++)
             if (o != v && to[i] != kPadNone && m.pad[o] == to[i]) m.pad[o] = pad;
@@ -1683,10 +1727,11 @@ void note_face_labels(const FaceLabel labels[4]) {
     if (!m.face_auto) return;
     int out[4];
     if (!face_bindings_from_labels(labels, out)) return;
-    bool changed = false;
-    for (int i = 0; i < 4; i++) changed |= m.pad[kA + i] != out[i];
-    if (!changed) return;
-    for (int i = 0; i < 4; i++) m.pad[kA + i] = out[i];
+    Mapping next = m;
+    for (int i = 0; i < 4; i++) next.pad[kA + i] = out[i];
+    settle_virtual_inputs(next);
+    if (next.pad == m.pad) return;
+    m.pad = next.pad;
     set_current(m);
 }
 
@@ -1700,8 +1745,10 @@ void set_face_auto(Mapping& m, bool on) {
         std::lock_guard<std::mutex> lk(g_labels_mu);
         for (int i = 0; i < 4; i++) labels[i] = g_labels[i];
     }
-    if (face_bindings_from_labels(labels, out))  // none noted: the bindings wait for a pad
+    if (face_bindings_from_labels(labels, out)) {  // none noted: the bindings wait for a pad
         for (int i = 0; i < 4; i++) m.pad[kA + i] = out[i];
+        settle_virtual_inputs(m);
+    }
 }
 
 void load_startup() {

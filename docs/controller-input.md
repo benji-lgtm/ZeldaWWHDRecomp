@@ -92,8 +92,12 @@ play with it and this device's while you play by touch.
 ## Jump anywhere and the moon jump on inputs of their own
 
 Jump anywhere and the moon jump cheat have their own inputs in Controls (the **Jump anywhere** and
-**Moon jump** row): a controller input and a key each, L1 and Q by default. They never press a Wii U
-button themselves. On one input the moon jump wins while it is on. On a touch screen each has a
+**Moon jump** row): a controller input and a key each: by default the top face button (Xbox Y, PlayStation Triangle,
+Nintendo X) and Q, as in the Ocarina of Time remake. The Wii U button the face buttons put on top (X by
+position, Y by label) is on L1 instead, and the button prompts show that item as L1 / LB / L; L1 no
+longer turns the GamePad page. Switching **Face buttons** keeps Jump on top and moves whichever item
+lands there to L1. **Set up controller**'s **Original** layout is the Wii U's (Jump on L1). Controls
+files saved before this keep their own bindings. They never press a Wii U button themselves. On one input the moon jump wins while it is on. On a touch screen each has a
 button of its own while it is on, hidden in cutscenes, talks, menus, the Picto Box and the telescope
 (and Jump also in water, on ladders and walls, where it does nothing).
 
@@ -106,7 +110,7 @@ you play, d-pad down in menus.
 
 L turns the game's GamePad screen between Items and Map, in play too, as on the Wii U, whichever
 game window (TV or GamePad) is in front. Only while Jump anywhere or the moon jump is on does an input
-they share with L (L1 / Q by default) jump in play without turning the page.
+they share with L (Q by default; L1 in a Wii U layout) jump in play without turning the page.
 
 **L turns the GamePad page** (Controls, off by default): on, that shared input jumps **and** turns the
 page in play. It applies the same way with **Wii U Pro Controller** chosen in Controls.

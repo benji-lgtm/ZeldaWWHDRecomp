@@ -169,8 +169,9 @@ flight or grapple countdowns. Choosing a speed alone does not enable quick use.
 **Out of the box: Ocarina of Time remake controls.** Run/swim speed and Jump anywhere are on by
 default. Roll while running and keep A held: Link comes out of the roll sprinting at 1.3x, for as
 long as you hold A, with no stamina limit and so no bar, on the game's own run cycle played 1.3x
-faster (**Native**), so the legs keep up with the ground. Jump anywhere jumps on its own input (L1
-and Q by default), in place from standing still too, and Link no longer jumps off ledges by himself:
+faster (**Native**), so the legs keep up with the ground. Jump anywhere jumps on its own input (the top face
+button, Xbox Y / Triangle / Nintendo X, and Q by default; the item button that sat there is on L1),
+in place from standing still too, and Link no longer jumps off ledges by himself:
 he drops off, and the jump input just after the edge still jumps. Every part is a setting on the
 two mods' pages (speed, boost time, button, animation, automatic ledge jumps), and either mod can be
 switched off. Mod profiles that already store these settings keep them; a new profile, or one
@@ -243,8 +244,8 @@ the game runs its original code. These mods work the same at 30 fps and with 40/
 interpolation: they change animation rates and speed targets inside the game's
 own steps, never amounts added per frame.
 
-Jump anywhere makes Link jump from standing or running with an input of its own (L1 and Q by
-default; any controller button, key or, on a touch screen, a Jump button: see
+Jump anywhere makes Link jump from standing or running with an input of its own (the top face
+button and Q by default; any controller button, key or, on a touch screen, a Jump button: see
 [controller-input.md](controller-input.md#jump-anywhere-and-the-moon-jump-on-inputs-of-their-own)),
 using the game's own jump off a ledge, a little higher. It never presses the game's L. Options on
 its mod page: **Double jump** allows one more jump in the air, and **No automatic jumps off

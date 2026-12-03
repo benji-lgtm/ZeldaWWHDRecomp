@@ -71,7 +71,7 @@ const Entry catalogue[] = {
      "Makes the normal sail behave like the Swift Sail: the wind always blows the way the boat is heading.",
      "WWHD_MOD_AUTO_WIND", auto_wind, set_auto_wind},
     {"jump-anywhere", "Jump anywhere", "Gameplay",
-     "Jump from standing or running with a button (default L), optionally once more in the air. "
+     "Jump from standing or running with a button (default: the top face button, Y / Triangle, or Q), optionally once more in the air. "
      "Link no longer jumps off ledges on his own (an option; on by default).",
      "WWHD_MOD_JUMP", jump_anywhere, set_jump_anywhere, false, true},
     {"leaf-rise", "Deku Leaf: wave to rise", "Gameplay",

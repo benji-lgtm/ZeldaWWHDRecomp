@@ -104,6 +104,14 @@ void expect_current() {
     expect_shapes = look.face == input_map::FaceStyle::kPlayStation ? (look.colours ? 1 : 0)
                   : look.face == input_map::FaceStyle::kGameCube ? 2 : -1;
 }
+// The faces' layout from before Jump took the top face button (Jump on L1, X on top): these tests are
+// about restyled faces, not about where Jump sits (moved_face_test covers the default)
+static input_map::Mapping classic() {
+    auto m = input_map::Mapping::defaults();
+    m.pad[input_map::kJump] = m.pad[input_map::kMoonJump] = m.pad[input_map::kL] = input_map::kPadLB;
+    input_map::apply_face_layout(m, input_map::FaceLayout::kPosition);
+    return m;
+}
 int picture_face;
 unsigned prints = 0, text_draws = 0;
 std::atomic<unsigned> picture_draws{0};  // also drawn from two threads (concurrent_draw_test)
@@ -276,7 +284,7 @@ void positions_test() {
                      int(input_map::FaceLayout::kCustom), -1, int(input_map::FaceLayout::kPosition)}) {
         if (mode >= 0) layout(input_map::FaceLayout(mode));
         else {
-            auto mapping = input_map::Mapping::defaults();
+            auto mapping = classic();
             mapping.pad[input_map::kA] = input_map::kPadA;
             mapping.pad[input_map::kB] = input_map::kPadX;
             mapping.pad[input_map::kX] = input_map::kPadY;
@@ -302,7 +310,7 @@ void positions_test() {
             for (uint32_t j = 0; j < 8; j++) assert(ld32(nodes[i] + 0x1C + 4*j) == authored_positions[i][j]);
     }
 
-    auto mapping = input_map::Mapping::defaults();
+    auto mapping = classic();
     mapping.prompts = input_map::Mapping::Prompts::kGameCube;
     input_map::set_current(mapping, false); expect_current();
     calculate(false);
@@ -337,7 +345,7 @@ void positions_test() {
         {2, 3, {left.x + right_shift, bottom.y}, {top.x + right_shift, right.y}},
     };
     for (const auto& pair : pairs) for (bool reverse : {false, true}) {
-        auto mapping = input_map::Mapping::defaults();
+        auto mapping = classic();
         mapping.prompts = input_map::Mapping::Prompts::kXbox;
         mapping.pad[input_map::kA] = input_map::kPadA + (reverse ? pair.b : pair.a);
         mapping.pad[input_map::kB] = input_map::kPadA + (reverse ? pair.a : pair.b);
@@ -370,7 +378,7 @@ void positions_test() {
                          input_map::Mapping::Prompts::kPlayStation}) {
         std::array<int, 4> buttons{0, 1, 2, 3};
         do {
-            auto mapping = input_map::Mapping::defaults();
+            auto mapping = classic();
             mapping.prompts = prompts;
             for (int i = 0; i < 4; ++i) mapping.pad[input_map::kA + i] = input_map::kPadA + buttons[i];
             input_map::set_current(mapping, false); expect_current();
@@ -527,7 +535,7 @@ void draw_order_test() {
         for (const char* b : buttons) assert(at(w) > at(b));
     assert(at("T_CommandA_00") < at("T_CommandB_00") && at("T_CommandX_00") < at("T_CommandY_00"));
     // the original look: the game's order, each word with its own button
-    auto mapping = input_map::Mapping::defaults();
+    auto mapping = classic();
     mapping.prompts = input_map::Mapping::Prompts::kOriginal;
     input_map::set_current(mapping, false);
     run();
@@ -541,7 +549,7 @@ void draw_order_test() {
 }
 
 void layout(input_map::FaceLayout choice) {
-    auto mapping = input_map::Mapping::defaults();
+    auto mapping = classic();
     input_map::apply_face_layout(mapping, choice);
     if (choice == input_map::FaceLayout::kCustom) mapping.pad[input_map::kX] = input_map::kPadLB;
     input_map::set_current(mapping, false);
@@ -572,8 +580,36 @@ void draw() {
     assert(ld32(c.r[5]) == 0x121212A0);
 }
 
+// The default since Jump took the top face button: the Wii U's X sits on L1, so its icon in text prints
+// as the L icon (marked as that shoulder, so it is captioned LB / L1 / L like any L icon), with any
+// prompt style but the keyboard's
+void moved_face_test() {
+    for (auto prompts : {input_map::Mapping::Prompts::kOriginal, input_map::Mapping::Prompts::kXbox}) {
+        auto mapping = input_map::Mapping::defaults();
+        mapping.prompts = prompts;
+        input_map::set_current(mapping, false);
+        expect_current();
+        assert(input_map::active_prompt_style().shoulder[2] == 0);
+        st32(writer + 0x2C, list);
+        st32(text_box + 0xFC, list);
+        st32(list, 8); st16(list + 4, 0); st8(list + 6, 0);
+        expected_plain = 0xE083;
+        print(0xE002);
+        expected_plain = -1;
+        assert(button_glyphs::marked_shoulder(ld8(first_quad + 0x2F)) == 0);
+        assert(button_glyphs::marked_face(ld8(first_quad + 0x2F)) < 0);
+        // the other faces print as before
+        st16(list + 4, 0);
+        print(0xE000);
+        assert(button_glyphs::marked_face(ld8(first_quad + 0x2F)) == 0);
+    }
+    st32(writer + 0x2C, 0);
+    input_map::set_current(classic(), false);
+    expect_current();
+}
+
 void gamecube_start_test() {
-    auto mapping = input_map::Mapping::defaults();
+    auto mapping = classic();
     mapping.prompts = input_map::Mapping::Prompts::kGameCube;
     input_map::set_current(mapping, false);
     expect_current();
@@ -815,7 +851,7 @@ void automatic_test() {
     const FL nintendo[4] = {FL::kB, FL::kA, FL::kY, FL::kX};  // Switch Pro prints B A Y X
 
     input_map::note_face_labels(xbox);
-    auto mapping = input_map::Mapping::defaults();
+    auto mapping = classic();
     input_map::set_face_auto(mapping, true);
     assert(mapping.face_auto);
     assert(input_map::face_layout(mapping) == input_map::FaceLayout::kLabels);
@@ -838,7 +874,7 @@ void automatic_test() {
 
     // A Nintendo pad on Automatic resolves to by position: the prompts keep the stock colours.
     input_map::note_face_labels(nintendo);
-    auto stock = input_map::Mapping::defaults();
+    auto stock = classic();
     input_map::set_face_auto(stock, true);
     assert(input_map::face_layout(stock) == input_map::FaceLayout::kPosition);
     input_map::set_current(stock, false);
@@ -859,7 +895,7 @@ void automatic_test() {
 
 void gamecube_picture_test() {
     input_map::note_gamecube(true);
-    auto mapping = input_map::Mapping::defaults();
+    auto mapping = classic();
     input_map::apply_face_layout(mapping, input_map::FaceLayout::kLabels);
     mapping.prompts = input_map::Mapping::Prompts::kGameCube;
     input_map::set_current(mapping, false);
@@ -888,7 +924,7 @@ void gamecube_picture_test() {
         assert(ld32(gamecube_material + 0x28) == stock_picture_texture);
     }
     input_map::note_gamecube(false);
-    input_map::set_current(input_map::Mapping::defaults(), false);
+    input_map::set_current(classic(), false);
     expect_current();
 }
 
@@ -901,7 +937,7 @@ void active_controller_test() {
     const auto previous = input_map::current();
     const uint32_t previous_list = ld32(writer + 0x2C);
     st32(writer + 0x2C, 0);
-    auto mapping = input_map::Mapping::defaults();
+    auto mapping = classic();
     input_map::apply_face_layout(mapping, input_map::FaceLayout::kLabels);
     mapping.prompts = input_map::Mapping::Prompts::kXbox;
     input_map::Mapping::Controller one, two;
@@ -941,7 +977,7 @@ void active_controller_test() {
 // a change between two restyled looks rebuilds each text once, and an unchanged look reuses it.
 void set_options(input_map::FaceLayout face, input_map::Mapping::Prompts prompts, input_map::Mapping::ShoulderNames names,
                  bool colours) {
-    auto mapping = input_map::Mapping::defaults();
+    auto mapping = classic();
     input_map::apply_face_layout(mapping, face);
     mapping.prompts = prompts;
     mapping.shoulder_names = names;
@@ -1654,7 +1690,7 @@ void gamecube_hud_plate_test() {
     // Defend follows GC's grey R rather than multiplying grey into the old blue ink.
     for (auto prompts : {input_map::Mapping::Prompts::kGameCube,input_map::Mapping::Prompts::kOriginal})
       for (bool colours : {false,true}) {
-        auto mapping=input_map::Mapping::defaults();mapping.prompts=prompts;mapping.prompt_text_colours=colours;
+        auto mapping=classic();mapping.prompts=prompts;mapping.prompt_text_colours=colours;
         input_map::set_current(mapping,false);expect_current();
         pane(picture,"P_ZR_00",0,0);pane(text_box,"T_CommandZR_00",0,0);
         st32(text_box+0x0C,picture);st32(text_box+0xFC,list);st32(writer+0x2C,list);
@@ -1688,6 +1724,7 @@ void gamecube_hud_plate_test() {
 // process brings cached texts whose batches bind that process's host-only sheets. Those are rebuilt;
 // the session's own texts, and every text before a load, stay untouched.
 void foreign_sheet_test() {
+    input_map::set_current(classic(), false);  // a never-restyled look
     static unsigned drawn = 0;
     const auto draw_box = [] {
         Cpu c{};c.r[3] = text_box;
@@ -1865,7 +1902,7 @@ int main() {
     assert(!std::memcmp(stock_list.data(), mem::ptr(list), stock_list.size()));
     // With Original prompts, Coloured face button text off changes nothing: the gate stays
     // closed, so a printed button is not marked and the guides run the stock matrix pass.
-    auto text_off = input_map::Mapping::defaults();
+    auto text_off = classic();
     text_off.prompts = input_map::Mapping::Prompts::kOriginal;
     text_off.prompt_text_colours = false;
     input_map::set_current(text_off, false); expect_current();
@@ -1973,7 +2010,7 @@ int main() {
     do {
         for (auto appearance : {input_map::Mapping::Prompts::kXbox, input_map::Mapping::Prompts::kPlayStation,
                                 input_map::Mapping::Prompts::kGameCube, input_map::Mapping::Prompts::kOriginal}) {
-            auto mapping = input_map::Mapping::defaults();
+            auto mapping = classic();
             for (int i = 0; i < 4; ++i) mapping.pad[input_map::kA+i] = input_map::kPadA + permutation[i];
             mapping.prompts = appearance;
             input_map::set_current(mapping, false);
@@ -2001,7 +2038,7 @@ int main() {
                                 input_map::Mapping::Prompts::kGameCube, input_map::Mapping::Prompts::kOriginal})
             for (bool colours : {true, false}) for (bool text_colours : {true, false})
             for (int face = 0; face < 4; ++face) {
-                auto mapping = input_map::Mapping::defaults(); mapping.prompts = appearance;
+                auto mapping = classic(); mapping.prompts = appearance;
                 mapping.prompt_colours = colours;
                 mapping.prompt_text_colours = text_colours;
                 for (int i = 0; i < 4; ++i) mapping.pad[input_map::kA+i] = input_map::kPadA + permutation[i];
@@ -2053,7 +2090,7 @@ int main() {
     } while (std::next_permutation(permutation.begin(), permutation.end()));
 
     {
-        auto mapping=input_map::Mapping::defaults();
+        auto mapping=classic();
         mapping.prompts=input_map::Mapping::Prompts::kKeyboard;
         mapping.keys[input_map::kA]={input_map::key_from_id("Tab"),input_map::kNoKey};
         input_map::set_current(mapping,false);
@@ -2203,6 +2240,7 @@ int main() {
         input_map::set_current(mapping,false);
     }
     gamecube_start_test();
+    moved_face_test();
     shared_patch_test();
     concurrent_draw_test();
 
