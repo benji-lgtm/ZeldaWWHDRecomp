@@ -8,6 +8,7 @@
 #include "great_sea_wind.h"
 #include "gfx/great_sea_soft.h"
 
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -869,6 +870,49 @@ static void soft_particles() {
     assert(!add_soft_fade(noOut));
 }
 
+// the realistic sea (great_sea_sea_ocean.h): the switch, the row, the wave set's seamless wraps, the shader text
+static void sea_ocean() {
+    assert(ocean_mode(nullptr).strength == 0.0f && !ocean_mode("").split);
+    assert(ocean_mode("1").strength == 1.0f && ocean_mode("0.5").strength == 0.5f && ocean_mode("7").strength == 1.0f);
+    assert(ocean_mode("junk").strength == 0.0f && ocean_mode("nan").strength == 0.0f);
+    assert(ocean_mode("split").split && ocean_mode("split").strength == 1.0f);
+    SeaInputs in;
+    float row[4];
+    build_sea_ocean(in, row, OceanMode{1.0f, true});
+    assert(row[3] == 0.0f && row[2] == 1.0f);  // no camera: off (the ocean needs the world position)
+    in.camValid = true;
+    build_sea_ocean(in, row, OceanMode{NAN, false});
+    assert(row[3] == 0.0f && row[2] == 0.0f);
+    build_sea_ocean(in, row, OceanMode{1.0f, false});
+    assert(row[3] == 1.0f);
+    const float tau = 6.28318531f;
+    float prevLen = 1e9f, total = 0.0f;
+    for (const OceanWave& w : ocean_waves()) {
+        // whole crests per sea period in x and z, whole cycles per clock wrap: no seam at either wrap
+        const float nx = w.kx * kSeaPeriod / tau, nz = w.kz * kSeaPeriod / tau, cyc = w.omega * kSeaTimeWrap / tau;
+        assert(near(nx, std::round(nx), 1e-3f) && near(nz, std::round(nz), 1e-3f) && (nx != 0.0f || nz != 0.0f));
+        assert(near(cyc, std::round(cyc), 1e-3f) && cyc >= 1.0f);
+        // deep-water speed within the rounding of one cycle per wrap
+        const float k = std::sqrt(w.kx * w.kx + w.kz * w.kz);
+        assert(std::fabs(w.omega - std::sqrt(kOceanGravity * k)) <= tau / kSeaTimeWrap * 0.5f + 1e-4f);
+        assert(w.length < prevLen && w.length > 2.0f && w.steep > 0.0f && w.steep < 0.2f);
+        prevLen = w.length;
+        total += ocean_crest_share(w) / ocean_crest_total();
+    }
+    assert(near(total, 1.0f, 1e-4f));  // the crest height reaches 1 when every mid wave is at its top
+    assert(ocean_waves().front().length > 1000.0f && ocean_waves().back().length < 6.0f);
+    in.center[2] = 1.0f;
+    SeaUniforms u;
+    build_sea(in, u);
+    assert(u.s[12][3] == std::min(ocean_mode_env().strength, 1.0f));
+    const std::string lines = ocean_wave_lines();
+    assert(std::count(lines.begin(), lines.end(), '\n') == kOceanWaves);
+    assert(std::strstr(sea_shader(), "vec4 s12;") && std::strstr(sea_shader(), "vec3 gs_sea_ocean(") &&
+           std::strstr(sea_shader(), "acc += gso_wave(") && std::strstr(sea_shader(), "c = gs_sea_ocean("));
+    std::printf("sea ocean: switch, row, %d seamless waves (%.0f .. %.1f units), shader text\n", kOceanWaves,
+                double(ocean_waves().front().length), double(ocean_waves().back().length));
+}
+
 int main() {
     soft_particles();
     sea_wake();
@@ -886,6 +930,7 @@ int main() {
     wind();
     world_materials();
     cinema();
+    sea_ocean();
     colour_conversions();
     shoulder_curve();
     grade_guarantees();

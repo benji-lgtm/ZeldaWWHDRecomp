@@ -271,6 +271,33 @@ what each adds and its `WWHD_GREAT_SEA_<THEME>` switch.
 - **Not done**: gentler camera cuts (a short dissolve at a cut needs the previous frame kept; the interpolation
   already detects cuts in `interp_camera.h`); no capture of a real conversation (only the forced switch).
 
+## Realistic sea prototype (tenth session)
+
+- **What**: `great_sea_sea_ocean.h`, row 12 of SeaUniforms, off by default. `WWHD_GREAT_SEA_OCEAN=1` replaces the cel
+  sea's shading on open water (shore body, reflect, waves, glint) with a procedural ocean evaluated where the view ray
+  meets the game's own water (so the game's swell keeps the shape and the boat floats as before); `=split` draws the
+  cel sea on the left half and the realistic sea on the right (one frame, for comparisons). Shore foam, the wake and
+  the weather still run on top. Metal and Vulkan share the shader text (the GLSL compiles); only Metal was looked at.
+- **How**: 28 sharp-crested travelling waves (1280 down to 3 units) on the integer lattice of the sea period, each a
+  whole number of cycles per clock wrap (no seam at either wrap; host test), at deep-water speed. Waves shorter than a
+  few pixels fade out and their slope widens the GGX sun path instead of aliasing. Deep blue opaque body, turquoise
+  subsurface in the crests (more towards a low sun), Fresnel sky reflection taken from the game's own sky on screen
+  where the mirrored ray lands on open sky (else a gradient from the horizon colour), islands mirrored by the
+  existing march, thin swirling crest foam from iso-lines of warped noise.
+- **Captures** (slot 2 Outset beach, `--profile sunset` + `WWHD_GREAT_SEA_SUN_AHEAD=7` for golden hour: the game
+  keeps the quest log's clock, so the sky stays day; Windfall cove with the King of Red Lions): the water reads as a
+  real surface with a sun path; it does not yet reach the reference. Ripples still look regular in the middle
+  distance, there is little visible swell (the game's sea is nearly flat near islands), crest foam barely shows in
+  calm water, and the night / storm previews only darken it.
+- **GPU time** (Metal, 1x, Outset beach, machine under heavy load from other builds): pass 1.10-1.23 ms cel,
+  1.17-1.20 ms realistic. About +0.1 ms, within the noise.
+- **For a full version**: the swell from the game's own wave field (daSea_packet_c's 65x65 height table, +0x20C,
+  grid origin +0x1FC/+0x200, strength CalcFlatInter +0x130) uploaded per frame, so the shaded swell and the boat's
+  motion agree; the game's wind direction instead of the fixed one; shorelines (depth-based shallows, breaking
+  foam bands); storms (rougher spectrum, darker body, whitecaps) and night (moonlight path, the game's night sky in
+  the reflection); a sailing capture for the wake (no state with the boat exists yet); Vulkan captures; timing
+  at 2x and on the Steam Deck.
+
 ## Remaining issues
 
 **Renderer bugs**: none known.

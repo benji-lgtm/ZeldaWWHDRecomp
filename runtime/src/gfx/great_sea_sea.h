@@ -15,6 +15,7 @@
 //   great_sea_sea_glint.h    the sun path and sparkles, moonlight, crest glow (gs_sea_glint)                row 5
 //   great_sea_sea_wake.h     the ship's wake and hull foam (gs_sea_wake)                                    row 9
 //   great_sea_sea_weather.h  storm sea, cloud shadows on the water, rain (gs_sea_weather)                    row 8
+//   great_sea_sea_ocean.h    the "Realistic sea" mode, off by default (gs_sea_ocean replaces body to glint)  row 12
 // Shared code samples the scene and depth with GS_SCENE(uv) / GS_DEPTH(uv) through the GS_TEXP parameter
 // (great_sea.h prefixes: Vulkan's globals, Metal's textures passed down; nearest, clamped to the edge).
 #pragma once
@@ -28,9 +29,9 @@ namespace great_sea {
 constexpr float kSeaPeriod = 8192.0f, kSeaTimeWrap = 1024.0f;
 
 struct SeaUniforms {
-    float s[12][4];
+    float s[13][4];
 };
-static_assert(sizeof(SeaUniforms) == 192, "small fragment block");
+static_assert(sizeof(SeaUniforms) == 208, "small fragment block");
 // s0: direction towards the sun (world), daylight 0..1
 // s1: camera forward.x, forward.z, right.x, right.z  (world; the .y parts are in the main block's v1)
 // s2: up.x, up.z, eye.x, eye.z (eye wrapped to kSeaPeriod)
@@ -38,6 +39,7 @@ static_assert(sizeof(SeaUniforms) == 192, "small fragment block");
 // s4..s9: one row per theme file (the list above), filled by its build_sea_* function
 // s10: world materials (great_sea_material.h; not a sea theme, the block carries it)
 // s11: the cinematic camera (great_sea_cinema.h; likewise)
+// s12: the realistic sea (great_sea_sea_ocean.h)
 
 struct SeaInputs {
     float eye[3] = {0, 0, 0}, center[3] = {0, 0, 1}, up[3] = {0, 1, 0};
@@ -66,6 +68,7 @@ inline float sea_wrap(float v, float period) {
 #include "great_sea_sea_glint.h"
 #include "great_sea_sea_wake.h"
 #include "great_sea_sea_weather.h"
+#include "great_sea_sea_ocean.h"
 #include "great_sea_material.h"
 #include "great_sea_cinema.h"
 #include <string>
@@ -110,6 +113,7 @@ inline void build_sea(const SeaInputs& in, SeaUniforms& u) {
     build_sea_shore(in, u.s[7]);
     build_sea_weather(in, u.s[8]);
     build_sea_wake(in, u.s[9]);
+    build_sea_ocean(in, u.s[12]);
     static const float materials = material_strength(std::getenv("WWHD_GREAT_SEA_MATERIALS"));
     build_material(u.s[10], materials);
     static const float cinema = cinema_strength(std::getenv("WWHD_GREAT_SEA_CINEMA"));
@@ -124,7 +128,7 @@ void frame_sea(SeaUniforms& out);
 // The shader part (GLSL / MSL common subset, after the helpers of shader_common(), before gs_shade).
 inline const char* sea_shader() {
     static const std::string text = std::string(R"sea(
-struct GSSea { vec4 s0; vec4 s1; vec4 s2; vec4 s3; vec4 s4; vec4 s5; vec4 s6; vec4 s7; vec4 s8; vec4 s9; vec4 s10; vec4 s11; };
+struct GSSea { vec4 s0; vec4 s1; vec4 s2; vec4 s3; vec4 s4; vec4 s5; vec4 s6; vec4 s7; vec4 s8; vec4 s9; vec4 s10; vec4 s11; vec4 s12; };
 // hash of a lattice point, periodic in `per` cells (the world pattern tiles with the wrapped eye position)
 float gss_h(vec2 q, float per) { q = q - per * floor(q / per); return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
 float gss_noise(vec2 x, float per) {
@@ -151,7 +155,7 @@ struct GSSeaPx {
     vec3 sunCol;                  // the sun's light colour (warm at golden hour)
 };
 )sea") + sea_shader_shore() + sea_shader_reflect() + sea_shader_waves() + sea_shader_glint() + sea_shader_wake() +
-                                   sea_shader_weather() + R"sea(
+                                   sea_shader_weather() + sea_shader_ocean() + R"sea(
 // c: linear colour after haze; z / dist / height / dy / rx / ry: gs_shade's reconstruction; nTag / nDepth: the
 // rim neighbours (2 px), fTag / fDepth: four diagonal neighbours a little farther out (foam)
 vec3 gs_sea(vec3 c, GS p, GSSea s, int mat, bool tags, float z, float dist, float height, float dy, float rx, float ry,
@@ -174,10 +178,15 @@ vec3 gs_sea(vec3 c, GS p, GSSea s, int mat, bool tags, float z, float dist, floa
     q.t = s.s3.x; q.day = s.s0.w; q.k = k;
     q.level = level; q.open = open; q.shallow = shallow;
     q.sunCol = mix(vec3(1.0, 0.95, 0.84), vec3(1.0, 0.62, 0.32), s.s3.w);
-    c = gs_sea_body(c, p, s, q, GS_TEXA);     // depth colour, shallows, caustics (great_sea_sea_shore.h)
-    c = gs_sea_reflect(c, p, s, q, GS_TEXA);  // the sky and the world in the water (great_sea_sea_reflect.h)
-    c = gs_sea_waves(c, p, s, q, GS_TEXA);    // wave shading and lines (great_sea_sea_waves.h)
-    c = gs_sea_glint(c, p, s, q, GS_TEXA);    // sun path, sparkles, moonlight, crest glow (great_sea_sea_glint.h)
+    // the realistic sea (great_sea_sea_ocean.h): its share here; the cel steps only where it does not cover all
+    float ocean = s.s12.w * (s.s12.z > 0.0 && uv.x < 0.5 ? 0.0 : 1.0);
+    if (ocean < 1.0 || open < 0.999) {
+        c = gs_sea_body(c, p, s, q, GS_TEXA);     // depth colour, shallows, caustics (great_sea_sea_shore.h)
+        c = gs_sea_reflect(c, p, s, q, GS_TEXA);  // the sky and the world in the water (great_sea_sea_reflect.h)
+        c = gs_sea_waves(c, p, s, q, GS_TEXA);    // wave shading and lines (great_sea_sea_waves.h)
+        c = gs_sea_glint(c, p, s, q, GS_TEXA);    // sun path, sparkles, moonlight, crest glow (great_sea_sea_glint.h)
+    }
+    if (ocean > 0.0 && open > 0.0) c = gs_sea_ocean(c, p, s, q, ocean, GS_TEXA);
     c = gs_sea_foam(c, p, s, q, GS_TEXA);     // shore foam (great_sea_sea_shore.h)
     c = gs_sea_wake(c, p, s, q, GS_TEXA);     // the ship's wake (great_sea_sea_wake.h)
     c = gs_sea_weather(c, p, s, q, GS_TEXA);  // storm, cloud shadows, rain (great_sea_sea_weather.h)
