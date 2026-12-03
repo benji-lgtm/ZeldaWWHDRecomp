@@ -82,14 +82,14 @@ One file per theme, each on open water only (the water tag), each with a strengt
 | Shore (`SHORE`) | deeper blue looking down into open water, turquoise over sand, caustic light in the shallows, broken white foam where something meets the water (within 60 units of sea level: a deck above the water gets none) |
 | Reflect (`REFLECT`) | the sky's time-of-day colour in the water, the world (islands, the ship, characters at half) mirrored at grazing views with a wave wobble, a thin horizon glow (strongest at golden hour towards the sun) |
 | Waves (`WAVES`) | two-step cel shading of wave faces towards / away from the sun (the mesh's slope plus a drifting world wave pattern: the game's sea is nearly flat), pale crest lines near the camera, a finer calmer octave far away |
-| Glint (`GLINT`) | a brighter sun path with four-point star sparkles in it only (gold at golden hour; none elsewhere: a carpet of them read as ice), turquoise glow through backlit wave tops, the moon's silver path at night |
+| Glint (`GLINT`) | a brighter sun path with a few small sparkles gathered in its middle (gold at golden hour; none elsewhere: a carpet of them read as ice, big four-point stars as confetti), turquoise glow through backlit wave tops, a dim, narrow silver moon path at night with fewer sparkles |
 | Wake (`WAKE`) | a foam trail and bow foam behind the boat when sailing (from the ship actor's position and heading) |
 | Weather (`WEATHER`) | at storm: darker greener water, drifting cloud shadows, whitecaps; rain rings near the camera in heavy storms |
 | Soft particles (`SOFT_PARTICLES`, Metal) | splashes and other blended effects fade where they touch the scene instead of cutting off at a hard line |
 
 Everything stays cel: hard-edged steps and flecks, no normal-mapped glossy water. The strongest themes need the
 sun in front of the camera (sun path, sparkles, crest glow, wave steps facing it); with the sun high behind,
-the sea changes only gently. `WWHD_GREAT_SEA_SUN_AHEAD=<degrees>` previews a sun straight ahead.
+the sea changes only gently. `WWHD_GREAT_SEA_SUN_AHEAD=<degrees>` previews a sun straight ahead, `WWHD_GREAT_SEA_MOON_AHEAD=<degrees>` a moon.
 
 ## Rupees (`runtime/src/gfx/great_sea_jewel.h`)
 

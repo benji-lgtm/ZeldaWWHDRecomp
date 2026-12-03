@@ -315,6 +315,20 @@ Metal and Vulkan pick the same profile on every scene and look alike (Vulkan has
   Vulkan (no contact creases) clear it too, and the grade-only view (7) keeps it. Something gated on that view
   in `gs_shade` lifts the game's fog in a no-sky dungeon; needs a look by whoever owns that stage.
 
+## Sea sparkles toned down (ninth session, play test)
+
+Play test: at night under sail the moon path was wide and bright and big four-point star sparkles covered the
+lower half of the screen ("confetti"). Reproduced from the Tower of the Gods save with the clock at midnight,
+noon-ish (120 deg) and dusk (240 deg), sailing away from the tower (`WWHD_STICK`), with the light ahead of the
+camera (`WWHD_GREAT_SEA_SUN_AHEAD`, the new `WWHD_GREAT_SEA_MOON_AHEAD`). Changed in `great_sea_sea_glint.h`:
+sparkle cells twice as large (a quarter as many candidates), the chance squared with the path (they gather in
+its middle), base size smaller, no size boost, a short flare and a mostly round core instead of a star; the
+moon path half as bright and half as wide, its sparkles fewer and dimmer; the sun path a little narrower and its
+glint boost halved. `WWHD_GREAT_SEA_GLINT` still scales the theme (0: the plain path). Captures:
+`~/code/gs-captures/glint/{before,after}` (Metal; night also on Vulkan). Not checked: the user's exact spot near
+Dragon Roost with the game's own moon low ahead (the moon there was high behind the camera, so the path was
+forced ahead instead), storms at sea, `WWHD_GREAT_SEA_GLINT=0` / `2` visually.
+
 ## Remaining issues
 
 **Renderer bugs**: none known.

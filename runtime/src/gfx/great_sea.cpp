@@ -248,6 +248,16 @@ bool frame_uniforms(uint64_t frame, uint32_t guestW, uint32_t guestH, uint32_t p
     sea.seconds = std::fmod(std::chrono::duration<double>(now - t0).count(), double(kSeaTimeWrap));
     // [sea: moon] the moon's direction for moonlight on the water (great_sea_sea_glint.h): sea.moon, sea.moonVisible
     sea.moonVisible = outdoors && sea.moon[1] > 0.05f * std::sqrt(sea.moon[0] * sea.moon[0] + sea.moon[1] * sea.moon[1] + sea.moon[2] * sea.moon[2]);  // above the horizon (moon set in on_sky)
+    // developer switch WWHD_GREAT_SEA_MOON_AHEAD=<elevation degrees>: the moon straight ahead (moon path previews)
+    static const char* moonEnv = std::getenv("WWHD_GREAT_SEA_MOON_AHEAD");
+    if (moonEnv && *moonEnv && outdoors) {
+        const float e = std::strtof(moonEnv, nullptr) * 3.14159265f / 180.0f;
+        const float fx = R.cam.center[0] - R.cam.eye[0], fz = R.cam.center[2] - R.cam.eye[2], fl = std::sqrt(fx * fx + fz * fz);
+        if (fl > 1e-3f && std::isfinite(e)) {
+            sea.moon[0] = fx / fl * std::cos(e), sea.moon[1] = std::sin(e), sea.moon[2] = fz / fl * std::cos(e);
+            sea.moonVisible = true;
+        }
+    }
     // [sea: rain] how hard it rains (great_sea_sea_weather.h): sea.rain. The game's rain count is not in the cloud
     // snapshot (and the code base reads env +0xA44 two ways), so: rain with the heavy storm (storm 0.6 .. 1)
     sea.rain = std::clamp((sea.storm - 0.6f) / 0.4f, 0.0f, 1.0f);
