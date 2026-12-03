@@ -47,6 +47,7 @@ def run(a):
         "WWHD_HIDDEN_WINDOWS": "0" if a.visible else "1",
         "WWHD_GREAT_SEA": a.mode,
         "WWHD_GREAT_SEA_LOG": "1",
+        "WWHD_AUDIO_VOLUME": "0",  # captures are silent; --env WWHD_AUDIO_VOLUME=1 to hear them
     })
     if a.quest_log:  # title (A), file select: Down to Quest Log N, A, Start (A) and its prompts
         downs = ",".join("%d-%d:0100" % (820 + 40 * i, 824 + 40 * i) for i in range(a.quest_log - 1))
