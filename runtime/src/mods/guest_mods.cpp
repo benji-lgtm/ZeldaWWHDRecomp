@@ -1594,6 +1594,27 @@ void init() {
     // The item icons (item_icons.h): the notebook (key 0), then the mod items in declaration order (frames
     // 56...), built into the game's 2D pack before the game opens it; the mod items draw from those frames.
     // (test aid WWHD_TEST_ITEM_ICONS=a.png,b.png adds pictures as more items)
+    if(g_story_package)heat_tunic::declare(g_icon_cache);  // built-in Heat tunic: the outfits as items (before their icons)
+    if(g_story_package&&heat_tunic::enabled()) {
+        // ... and the tunic Link holds up when he gets it: the game's own hero's clothes (the player's Vfuku), made
+        // red in the player's model cache (tools/story_mods/tinted_item_model.py); without it the get shows the caption
+        namespace fs=std::filesystem;
+        const std::string identity="ht"+mods::hash::sha256_text(std::string(heat_tunic::kHeldArchive)+":red:1").substr(0,29);
+        const fs::path out=fs::path(g_icon_cache)/heat_tunic::kMod/(identity+".szs");
+        try {
+            const auto bridge=BuildBridge::installed(std::string(),false);
+            const auto tool=fs::path(bridge.builder).parent_path().parent_path()/"story_mods"/"tinted_item_model.py";
+            auto command=bridge.tool_python();
+            command.insert(command.end(),{tool.string(),"--game",config::game_dir,"--archive",heat_tunic::kHeldArchive,"--identity",identity,"--out",out.string()});
+            const auto process=host::run_process(command);
+            if(!process.error.empty()||process.code!=0)throw std::runtime_error(process.error.empty()?process.output.substr(0,200):process.error);
+            std::string why;
+            if(!actor_model_cache::register_external(identity,out.string()))throw std::runtime_error("its archive could not be registered");
+            if(!story_item_models::declare(story_items::item_key(heat_tunic::kMod,heat_tunic::info(heat_tunic::Outfit::kHeat).id),identity,90,why,mods::hash::sha256_file(out.string())))
+                throw std::runtime_error(why);
+            LOG("[heat] the heat tunic's held model is ready: the hero's clothes in red (%s)",identity.c_str());
+        } catch(const std::exception& e) {LOG("[heat] the heat tunic's held model is not ready (the get shows its caption): %s",e.what());}
+    }
     if(g_story_package) {
         std::vector<item_icons::Item> icons;
         if(!g_notebook_icon.empty())icons.push_back({0,g_notebook_icon});
@@ -1652,6 +1673,14 @@ void init() {
         if(ordinal<0)fatal("[guestmods] letters: %08X is not a game function",addr);
         Chain& ch=g_chains[addr];
         ch.addr=addr;ch.ordinal=uint32_t(ordinal);ch.replace=fn;ch.replace_mod="the port's letter service";
+        set_mod_hook_flag(ordinal);
+    });
+    // built-in Heat tunic: the chieftain's first message and Link's clothes (heat_tunic.h), with the story system
+    heat_tunic::install(call_original,[](uint32_t addr,PpcFunc fn) {
+        int ordinal=ordinal_of(addr);
+        Chain& ch=g_chains[addr];
+        if(ordinal<0||ch.replace){LOG("[heat] %08X is replaced by %s: not installed",addr,ch.replace_mod.c_str());return;}
+        ch.addr=addr;ch.ordinal=uint32_t(ordinal);ch.replace=fn;ch.replace_mod="the port's Heat tunic";
         set_mod_hook_flag(ordinal);
     });
     // Mod charts: host replacements of the sea chart menu's story marks, only when a loaded mod uses

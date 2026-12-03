@@ -134,19 +134,35 @@ their own instead, and switching mods does not open a popup.
 
 ### Heat tunic
 
-**Heat tunic** (Gameplay, off by default) works like Ocarina of Time's Goron Tunic. Dragon Roost
-Cavern (`M_NewD2`), Gohma's room (`M_DragB`) and the inside of Fire Mountain (`MiniKaz`) are too hot
-for Link's green tunic. Coming in without the red tunic, a notice says it is scorching; after 3
-seconds in play Link catches fire, with the game's own flame on him as a fire hit gives it, and he
-loses a quarter heart each second until he leaves or falls. Events, menus and fades pause the count.
+**Heat tunic** (Gameplay, off by default; needs the **Story system**) works like Ocarina of Time's
+Goron Tunic. Dragon Roost Cavern (`M_NewD2`), Gohma's room (`M_DragB`) and the inside of Fire
+Mountain (`MiniKaz`) are too hot for Link's green clothes. Coming in without wearing the red tunic,
+a notice says it is scorching; after 3 seconds in play Link catches fire, with the game's own flame
+on him as a fire hit gives it, and he loses a quarter heart each second until he leaves, puts the
+tunic on or falls. Events, menus and fades pause the count.
 
-A Rito on Dragon Roost Island gives the tunic: the first talk with one in the Rito Aerie (`Atorizk`)
-or on the path to the cavern (`Adanmae`) ends with "You got the Heat Tunic!". From then on Link never
-burns, and in the hot places he wears it: his tunic and hat turn red, by the **Link's appearance**
-colours (only shown, not saved as his look). The tunic is kept in the save's story record, saved when
-the game saves, so a tunic received and not saved is gone after a reload. Switching it on takes
-effect after a restart (the story record is made at startup). `WWHD_MOD_HEAT_TUNIC=1` switches it on
-at startup; the log has `[heat]` lines.
+The Rito chieftain gives the tunic. While Link has none, the chieftain's talk in the Rito Aerie
+starts with a box of his own: the cavern is as hot as a forge, take this red tunic, without it
+you'll burn up in there. Then his usual lines follow, and when the talk ends Link gets the **Heat
+Tunic**: he holds it up in the game's item-get pose, the same model the game shows for the hero's
+clothes, in red. It is made at startup from your own game files (`Common/Object/Vfuku.szs`, its green
+turned red by `tools/story_mods/tinted_item_model.py`) into the mod's cache; nothing from the game
+comes with the port. Without the guest build tools the get shows the item's caption instead.
+
+Link's clothes are items on the Delivery Bag's extra pages (R in the bag): **Hero's Clothes**,
+**Heat Tunic** and **Pajamas**, his Outset Island clothes (the first and last come once the game has
+given him the hero's clothes). A on one, then **Use**, puts it on (in No GamePad mode the bag opens
+from the item menu with Y on it). The Heat Tunic is the hero's clothes in red (shown with the
+**Link's appearance** colours, not saved as his look); the Pajamas are the game's own island clothes,
+and once the menu is closed the room is made again where Link stands to change into them or out of
+them. The worn outfit and the items are kept in the save's story record,
+saved when the game saves.
+
+Switching it on takes effect after a restart: the items, the chieftain's message hook
+(`daNpc_Bm1_c::getMsg`) and the clothes hook (`daPy_lk_c::playerInit`, which sees the hero's clothes
+bit cleared only while Link is made) are set up at startup, with the story system (the Story
+Notebook package and a game translated for code mods). `WWHD_MOD_HEAT_TUNIC=1` switches it on at
+startup; the log has `[heat]` lines.
 
 ### Camera-directed items (prototype)
 

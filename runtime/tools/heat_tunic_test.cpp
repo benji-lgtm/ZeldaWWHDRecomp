@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-// The built-in Heat tunic's pure part (runtime/src/mods/heat_tunic.h): the hot and giving stages, the burn's
-// pacing, the end of a Rito's talk and the save record.
+// The built-in Heat tunic's pure part (runtime/src/mods/heat_tunic.h): the hot stages, the burn's pacing, the
+// end of the chieftain's talk, the outfit record, the chieftain's box and the items' pictures.
 #include <cassert>
 #include <cstdio>
 
@@ -11,9 +11,8 @@ using namespace heat_tunic;
 int main() {
     assert(hot_stage("M_NewD2") && hot_stage("M_DragB") && hot_stage("MiniKaz"));
     assert(!hot_stage("Adanmae") && !hot_stage("sea") && !hot_stage("MiniHyo") && !hot_stage(""));
-    assert(giver_stage("Atorizk") && giver_stage("Adanmae") && !giver_stage("M_NewD2"));
 
-    // without the tunic: a warning on the first step, fire after kGrace steps, a quarter heart each kEvery
+    // not wearing the tunic: a warning on the first step, fire after kGrace steps, a quarter heart each kEvery
     Burn b;
     int warns = 0, hurts = 0, first_fire = 0;
     for (int i = 1; i <= kGrace + 3 * kEvery; i++) {
@@ -27,24 +26,51 @@ int main() {
     const int kept = b.steps;
     assert(!step(b, true, false, false).burning && b.steps == kept);
     assert(step(b, true, false, true).burning);
-    // leaving, or the tunic: no burn, and the count starts again
+    // leaving, or putting the tunic on: no burn, and the count starts again
     assert(!step(b, false, false, true).burning && b.steps == 0);
     for (int i = 0; i < kGrace * 2; i++) assert(!step(b, true, true, true).burning && !step(b, true, true, true).hurt);
     assert(b.steps == 0 && step(b, true, false, true).warn);
 
-    // a talk on a giver stage gives on its end, not on its start; elsewhere never
+    // an armed talk gives on its end, not on its start; an unarmed one never
     Giver g;
     assert(!talk_ended(g, true, false) && !talk_ended(g, true, true) && !talk_ended(g, true, true));
     assert(talk_ended(g, true, false) && !talk_ended(g, true, false));
     assert(!talk_ended(g, false, true) && !talk_ended(g, false, false));
 
-    // the record: none in a fresh block, kept once given, beside other mods' records
+    // the outfit record: the hero's clothes without one, kept beside other mods' records, the hero's erases it
     uint8_t bytes[4 + 4 * story_mail::kRecords] = {};
     story_mail::Book book(bytes);
-    assert(!owned(book) && book.set(story_mail::kRecordAppearance, 0, 12));
-    assert(give(book) && owned(book) && book.get(story_mail::kRecordAppearance, 0) == 12);
-    assert(give(book) && book.free_records() == story_mail::kRecords - 2);
+    assert(worn(book) == Outfit::kHero && book.set(story_mail::kRecordAppearance, 0, 12));
+    assert(wear(book, Outfit::kPajamas) && worn(book) == Outfit::kPajamas && casual(worn(book)));
+    assert(wear(book, Outfit::kHeat) && worn(book) == Outfit::kHeat && !casual(Outfit::kHeat));
+    assert(book.get(story_mail::kRecordAppearance, 0) == 12 && book.free_records() == story_mail::kRecords - 2);
+    assert(wear(book, Outfit::kHero) && worn(book) == Outfit::kHero && book.free_records() == story_mail::kRecords - 1);
+    book.set(story_mail::kRecordHeatTunic, 0, 9);  // a value from a later version: the hero's clothes
+    assert(worn(book) == Outfit::kHero);
     story_mail::Book none(nullptr);
-    assert(!give(none) && !owned(none));
+    assert(!wear(none, Outfit::kHeat) && !wear(none, Outfit::kHero) && worn(none) == Outfit::kHero);
+
+    // the items: distinct ids and names within the item limits; the chieftain's box fits three lines
+    for (uint8_t i = 0; i < uint8_t(Outfit::kCount); i++) {
+        const OutfitInfo& o = info(Outfit(i));
+        assert(strlen(o.name) <= 40 && strlen(o.description) <= 200 && strlen(o.id) <= 32);
+        for (const char *line = o.description, *end; *line; line = *end ? end + 1 : end)
+            end = line + strcspn(line, "\n"), assert(end - line <= 40);
+        for (uint8_t j = 0; j < i; j++) assert(strcmp(o.id, info(Outfit(j)).id) != 0);
+    }
+    size_t lines = 1;
+    for (char16_t u : chieftain_lines()) lines += u == u'\n';
+    assert(lines <= 3 && chieftain_lines().size() <= 240);
+
+    // the pictures: opaque cloth in each outfit's colour, transparent corners, a cap only on the hero's clothes
+    for (uint8_t i = 0; i < uint8_t(Outfit::kCount); i++) {
+        const std::vector<uint8_t> px = icon(Outfit(i));
+        assert(px.size() == size_t(kIcon) * kIcon * 4 && px[3] == 0);
+        auto at = [&](int x, int y) { return &px[(size_t(y) * kIcon + size_t(x)) * 4]; };
+        const uint8_t* body = at(32, 30);
+        assert(body[3] == 255);
+        if (Outfit(i) == Outfit::kHeat) assert(body[0] == 0xE5 && body[1] == 0x2B);
+        assert((at(38, 10)[3] == 255) == (Outfit(i) != Outfit::kPajamas));
+    }
     std::puts("heat_tunic_test: ok");
 }
