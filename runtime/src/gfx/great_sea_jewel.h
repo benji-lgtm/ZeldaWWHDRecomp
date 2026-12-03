@@ -16,6 +16,8 @@
 // weights of its glow output), never by game data. The strength is the Characters control (0 = the game's look):
 // the float4 at kLightBuffer on Metal (as the character light), the constant gsK on Vulkan (set_character_strength).
 #pragma once
+#include <array>
+#include <cstdint>
 #include <string>
 #include "great_sea_lighting.h"  // kLightBuffer
 
@@ -126,5 +128,23 @@ inline bool add_jewel_glsl(std::string& src, int debug = 0) {
     src.insert(main, std::string("const float gsK = 1.0;\n") + jewel_body());
     return true;
 }
+
+// The rupee models the jewel program drew lately, by their first vertex (12 bytes): the shadow pass's draws of the
+// same model are left out. By content, not address: field rupees of several kinds use several vertex buffers, and
+// the shadow pass runs before the frame's colour draws, so one remembered address missed most rupee shadows.
+struct RupeeModels {
+    std::array<std::array<uint32_t, 3>, 8> v0{};
+    int n = 0, next = 0;
+    void note(const std::array<uint32_t, 3>& v) {
+        for (int i = 0; i < n; ++i) if (v0[i] == v) return;
+        v0[next] = v;
+        next = (next + 1) % 8;
+        if (n < 8) ++n;
+    }
+    bool has(const std::array<uint32_t, 3>& v) const {
+        for (int i = 0; i < n; ++i) if (v0[i] == v) return true;
+        return false;
+    }
+};
 
 }  // namespace great_sea
