@@ -194,16 +194,16 @@ vec4 gso_wave(vec2 P, float t, float F, vec2 k, float w, float ph, float S, floa
     float a = gs_ss(1.5 * F, 4.0 * F, L);
     float x = dot(k, P) - w * t + ph;
     vec2 sl = (a * S * cos(x) / length(k)) * k;
-    return vec4(sl.x, sl.y, a * 0.12 * sin(x), (1.0 - a) * S * S * 0.5);
+    return vec4(sl.x, sl.y, 0.12 * sin(x), (1.0 - a) * S * S * 0.5);  // (height unfaded: crests stay put in the world)
 }
 // one ripple octave: gradient noise on the lattice M x P (n cells per sea period), drifting
 vec4 gso_oct(vec2 P, float t, float F, vec4 M, float n, vec2 dr, float S, float L) {
     float a = gs_ss(1.5 * F, 4.0 * F, L);
-    if (a <= 0.0) return vec4(0.0, 0.0, 0.0, S * S * 0.5);
+    if (a <= 0.0 && L < 60.0) return vec4(0.0, 0.0, 0.0, S * S * 0.5);
     vec2 q = vec2(M.x * P.x + M.y * P.y, M.z * P.x + M.w * P.y) * (n / 8192.0) + dr * t;
     vec3 v = gso_gnoise(q, vec2(n, n));
     vec2 g = vec2(M.x * v.y + M.z * v.z, M.y * v.y + M.w * v.z) / length(M.xy);
-    return vec4(a * S * g.x, a * S * g.y, a * 0.25 * v.x * step(60.0, L), (1.0 - a) * S * S * 0.5);
+    return vec4(a * S * g.x, a * S * g.y, 0.25 * v.x * step(60.0, L), (1.0 - a) * S * S * 0.5);
 }
 )sea") + R"sea(
 // the sum of every swell and ripple octave; .z the height (crests above about 0.25)
@@ -248,6 +248,22 @@ vec3 gs_sea_ocean(vec3 c, GS p, GSSea s, GSSeaPx q, float amount, GS_TEXP) {
     // the body keeps the game's own water colour (its azure, and its time of day and weather), a little deeper
     // and more saturated, lit by the waves; GSO_DEEP only where the game's colour is missing (c is the hazed
     // colour gs_sea was given: the cel steps are skipped on full open water)
+    // ... without the cel sea's own pattern (white crinkles, pale patches, its sparkles): the plainest water a
+    // little way to each side on this row (one depth, one haze; not darker than shadows), taken off as a shift
+    vec4 e0 = GS_SCENE(q.uv);
+    vec3 r0 = (gs_flags(p) & 2) != 0 ? max(e0.xyz, vec3(0.0)) : gs_lin(e0.xyz);
+    vec3 plain = r0;
+    float l0 = gs_luma(r0);
+    float du = clamp(80.0 / Fx, 6.0, 160.0) / sz.x;  // ~80 world units apart
+    for (int i = -3; i <= 3; i++) {
+        vec2 u = q.uv + vec2(float(i) * du, 0.0);
+        if (i == 0 || u.x <= 0.0 || u.x >= 1.0) continue;
+        vec4 e = GS_SCENE(u);
+        vec3 r = (gs_flags(p) & 2) != 0 ? max(e.xyz, vec3(0.0)) : gs_lin(e.xyz);
+        bool water = q.tags ? gs_tag(e.w) == 2 : r.z - r.x > 0.03;
+        if (water && gs_luma(r) > 0.6 * l0) plain = min(plain, r);
+    }
+    c = max(c - (r0 - plain) * (1.0 - q.haze), vec3(0.0));
     float cl = gs_luma(c);
     vec3 game = max(vec3(cl) + (c - vec3(cl)) * 1.15, vec3(0.0)) * GSO_GAME_DEPTH;
     vec3 base = mix(GSO_DEEP * amb, game, GSO_GAME_TINT * gs_ss(0.002, 0.02, cl));
@@ -295,7 +311,7 @@ vec3 gs_sea_ocean(vec3 c, GS p, GSSea s, GSSeaPx q, float amount, GS_TEXP) {
     vec3 pn = gso_gnoise(fw * vec2(6.0, 6.0) - vec2(0.0, q.t * 6.0 / 1024.0), vec2(6.0, 6.0));
     float cover = gs_ss(0.1, 0.45, pn.x + 0.3 * (crest - 0.5));                  // sparse drifting patches
     float foam = streak * cover * GSO_STREAKS;
-    foam = max(foam, gs_ss(0.8, 0.98, crest) * gs_ss(-0.2, 0.2, pn.x) * 0.4);   // whitecaps on the highest crests
+    foam = max(foam, gs_ss(0.8, 0.98, crest) * gs_ss(-0.2, 0.2, pn.x) * 0.4 * (1.0 - gs_ss(40.0, 160.0, F)));  // whitecaps on the highest crests
     foam = max(foam, 0.05 * cover * (1.0 - lineF));                              // far away: the streaks' average
     vec3 fc = vec3(0.92, 0.96, 1.0) * (amb * 0.35 + 0.65 * q.sunCol * max(sunL.y, 0.15) * sunOn + 0.1);
     o = mix(o, fc, clamp(foam * GSO_FOAM, 0.0, 1.0));

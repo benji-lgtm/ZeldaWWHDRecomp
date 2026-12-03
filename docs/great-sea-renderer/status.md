@@ -286,6 +286,11 @@ what each adds and its `WWHD_GREAT_SEA_<THEME>` switch.
   Fresnel reflection of a sky gradient from the horizon colour (not the sky on screen: it slid off the edge as the
   camera tilted and the water near the horizon flickered), islands mirrored by the existing march, sparse thin broken
   foam wisps. The game's cel crest sprites (dKankyo_wave_Packet, hook 02582500) are hidden at full strength.
+- **Steady at any pitch**: the realistic sea covers the game's whole swell (a 200-unit band around sea level, not the
+  cel sea's 20: crests and troughs used to fall back to the cel sea and its sparkles underneath); the body's game
+  colour loses the cel pattern (the plainest water within ~240 units on the same row, taken off as a shift); the
+  crest height behind the whitecaps never fades with distance or angle, so they stay put in the world. About +0.3 ms
+  over the cel sea at 1x (machine under load).
 - **Play-test feedback** (Dragon Roost, sailing): sharp sines folded the whole sea like an accordion, high-contrast
   reflections read as oil, foam contour lines looked bad, a navy body looked like dark watercolour; all reworked as
   above. The surface still does not rise and fall: this pass shades the game's mesh, which is nearly flat near islands.

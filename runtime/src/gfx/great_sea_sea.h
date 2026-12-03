@@ -161,7 +161,11 @@ struct GSSeaPx {
 vec3 gs_sea(vec3 c, GS p, GSSea s, int mat, bool tags, float z, float dist, float height, float dy, float rx, float ry,
             float haze, vec2 uv, vec2 pixel, vec4 nTag, vec4 nDepth, vec4 fTag, vec4 fDepth, GS_TEXP) {
     float k = clamp(p.v3.w / 0.6, 0.0, 1.5);  // 1 = the Day profile at the default Ocean slider
-    float level = 1.0 - gs_ss(20.0, 50.0, abs(height));
+    // the realistic sea's share (great_sea_sea_ocean.h); it takes all of the game's swell (crests and troughs
+    // beyond 20 units would otherwise fall back to the cel sea, sparkles and all, under it)
+    float ocean = s.s12.w * (s.s12.z > 0.0 && uv.x < 0.5 ? 0.0 : 1.0);
+    float band = ocean > 0.0 ? 200.0 : 20.0;
+    float level = 1.0 - gs_ss(band, band * 2.5, abs(height));
     float watery = gs_ss(0.0, 0.03, c.z - c.x);
     float open = tags ? (mat == 2 ? level : 0.0) : level * watery * gs_ss(300.0, 900.0, dist);
     // shallows: the game blends its shallow bands over the sand, which keeps the world tag
@@ -178,8 +182,7 @@ vec3 gs_sea(vec3 c, GS p, GSSea s, int mat, bool tags, float z, float dist, floa
     q.t = s.s3.x; q.day = s.s0.w; q.k = k;
     q.level = level; q.open = open; q.shallow = shallow;
     q.sunCol = mix(vec3(1.0, 0.95, 0.84), vec3(1.0, 0.62, 0.32), s.s3.w);
-    // the realistic sea (great_sea_sea_ocean.h): its share here; the cel steps only where it does not cover all
-    float ocean = s.s12.w * (s.s12.z > 0.0 && uv.x < 0.5 ? 0.0 : 1.0);
+    // the cel steps only where the realistic sea does not cover all
     if (ocean < 1.0 || open < 0.999) {
         c = gs_sea_body(c, p, s, q, GS_TEXA);     // depth colour, shallows, caustics (great_sea_sea_shore.h)
         c = gs_sea_reflect(c, p, s, q, GS_TEXA);  // the sky and the world in the water (great_sea_sea_reflect.h)
