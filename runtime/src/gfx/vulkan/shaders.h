@@ -52,6 +52,7 @@ struct Shader {
     std::string translatedGlsl;  // verify mode only: the translation a graphics pack replaced
     std::string greatSeaLit;  // Great Sea: the character light rewrite of the final GLSL (great_sea_lighting.h), or empty
     std::string greatSeaJewel;  // Great Sea: the rupee program drawn as a jewel (great_sea_jewel.h), or empty
+    std::string greatSeaSoft;  // Great Sea: the soft-particle fade, blend mode 1 (great_sea_soft.h; draw.cpp sets the mode), or empty
     std::string greatSeaShadow;  // Great Sea: the sun shadow mask with a stable cel filter (great_sea_shadows.h), or empty
     std::string error;
     // depth clipping in shaders (clip_emulation.h): this stage carries the rewrite (vertex: writes the

@@ -7,6 +7,7 @@
 #include "Cafe/HW/Latte/ISA/LatteReg.h"
 #include "Cafe/HW/Latte/ISA/RegDefines.h"
 #include "../great_sea.h"
+#include "../great_sea_soft.h"
 #include "backend.h"
 #include "deferred_dispatch.h"
 #include "pass.h"
@@ -200,6 +201,225 @@ void sampled(Surface* s) {
 }
 
 }  // namespace
+
+// ---- soft particles (great_sea_soft.h): the scene depth, as view depth (R32F), for the fading effect variants
+namespace {
+const char* kSoftCopyFragment = R"glsl(#version 450
+layout(push_constant) uniform P { vec4 nf; } p;
+layout(set=0, binding=0) uniform sampler2D depthTex;
+layout(location=0) out vec4 color;
+void main() {
+ float d = min(texelFetch(depthTex, ivec2(gl_FragCoord.xy), 0).r, 0.99999);
+ color = vec4(p.nf.x * p.nf.y / (p.nf.y - d * (p.nf.y - p.nf.x)), 0.0, 0.0, 1.0);
+}
+)glsl";
+struct SoftState {
+    VkDevice device = VK_NULL_HANDLE;
+    VkDescriptorSetLayout dsl = VK_NULL_HANDLE;
+    VkPipelineLayout layout = VK_NULL_HANDLE;
+    VkSampler sampler = VK_NULL_HANDLE;
+    VkPipeline pipe = VK_NULL_HANDLE;
+    std::unique_ptr<Surface> copy;
+    uint64_t frame = ~0ull;
+    int copies = 0;
+    bool dirty = true, failed = false;
+} SS;
+
+bool soft_setup() {
+    if (SS.device && SS.device != R.device) SS = {};  // (a new device: the old objects went with it)
+    if (SS.failed) return false;
+    if (SS.pipe) return true;
+    SS.device = R.device;
+    SS.failed = true;  // until made
+    VkDescriptorSetLayoutBinding b{0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
+    VkDescriptorSetLayoutCreateInfo ci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
+    ci.bindingCount = 1;
+    ci.pBindings = &b;
+    if (vkCreateDescriptorSetLayout(R.device, &ci, nullptr, &SS.dsl) != VK_SUCCESS) return false;
+    VkPushConstantRange push{VK_SHADER_STAGE_FRAGMENT_BIT, 0, 16};
+    VkPipelineLayoutCreateInfo li{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+    li.setLayoutCount = 1;
+    li.pSetLayouts = &SS.dsl;
+    li.pushConstantRangeCount = 1;
+    li.pPushConstantRanges = &push;
+    if (vkCreatePipelineLayout(R.device, &li, nullptr, &SS.layout) != VK_SUCCESS) return false;
+    VkSamplerCreateInfo si{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
+    si.magFilter = si.minFilter = VK_FILTER_NEAREST;
+    si.addressModeU = si.addressModeV = si.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    if (vkCreateSampler(R.device, &si, nullptr, &SS.sampler) != VK_SUCCESS) return false;
+    VkShaderModule vs = shader_module(kVertex, true), fs = shader_module(kSoftCopyFragment, false);
+    if (vs && fs) {
+        VkPipelineShaderStageCreateInfo stages[2]{};
+        for (int i = 0; i < 2; i++) {
+            stages[i].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+            stages[i].stage = i ? VK_SHADER_STAGE_FRAGMENT_BIT : VK_SHADER_STAGE_VERTEX_BIT;
+            stages[i].module = i ? fs : vs;
+            stages[i].pName = "main";
+        }
+        VkPipelineVertexInputStateCreateInfo vi{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
+        VkPipelineInputAssemblyStateCreateInfo ia{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
+        ia.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+        VkPipelineViewportStateCreateInfo vp{VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO};
+        vp.viewportCount = vp.scissorCount = 1;
+        VkPipelineRasterizationStateCreateInfo rs{VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO};
+        rs.polygonMode = VK_POLYGON_MODE_FILL;
+        rs.cullMode = VK_CULL_MODE_NONE;
+        rs.lineWidth = 1;
+        VkPipelineMultisampleStateCreateInfo ms{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
+        ms.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+        VkPipelineDepthStencilStateCreateInfo dss{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
+        VkPipelineColorBlendAttachmentState blend{};
+        blend.colorWriteMask = 15;
+        VkPipelineColorBlendStateCreateInfo bs{VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
+        bs.attachmentCount = 1;
+        bs.pAttachments = &blend;
+        VkDynamicState dyn[] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
+        VkPipelineDynamicStateCreateInfo ds{VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO};
+        ds.dynamicStateCount = 2;
+        ds.pDynamicStates = dyn;
+        const VkFormat format = VK_FORMAT_R32_SFLOAT;
+        VkPipelineRenderingCreateInfo rendering{VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO};
+        rendering.colorAttachmentCount = 1;
+        rendering.pColorAttachmentFormats = &format;
+        VkGraphicsPipelineCreateInfo gi{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
+        pipeline_targets(gi, rendering);
+        gi.stageCount = 2;
+        gi.pStages = stages;
+        gi.pVertexInputState = &vi;
+        gi.pInputAssemblyState = &ia;
+        gi.pViewportState = &vp;
+        gi.pRasterizationState = &rs;
+        gi.pMultisampleState = &ms;
+        gi.pDepthStencilState = &dss;
+        gi.pColorBlendState = &bs;
+        gi.pDynamicState = &ds;
+        gi.layout = SS.layout;
+        if (vkCreateGraphicsPipelines(R.device, R.pipelineCache, 1, &gi, nullptr, &SS.pipe) != VK_SUCCESS) SS.pipe = VK_NULL_HANDLE;
+    }
+    if (vs) vkDestroyShaderModule(R.device, vs, nullptr);
+    if (fs) vkDestroyShaderModule(R.device, fs, nullptr);
+    LOG("[gs soft] Vulkan depth copy pipeline %s", SS.pipe ? "made" : "failed: soft particles stay off");
+    SS.failed = !SS.pipe;
+    return SS.pipe;
+}
+
+bool soft_copy_fits(const Surface* depth) {
+    if (SS.copy && SS.copy->image && SS.copy->extent.width == depth->extent.width && SS.copy->extent.height == depth->extent.height)
+        return true;
+    if (SS.copy) destroy_surface_image(SS.copy.get());
+    SS.copy = std::make_unique<Surface>();
+    Surface* s = SS.copy.get();
+    s->width = depth->extent.width;
+    s->height = depth->extent.height;
+    s->format = 0x80E;  // GX2 R32_FLOAT
+    s->fmt = format_info(s->format, false);
+    s->scale = 1;
+    s->gpuWritten = true;  // (never uploaded from guest memory)
+    s->dirty = false;
+    try {
+        create_surface_image(s, true, {s->width, s->height, 1});
+    } catch (const std::exception& e) {
+        LOG("[gs soft] depth copy %ux%u failed: %s", s->width, s->height, e.what());
+        SS.copy.reset();
+        SS.failed = true;
+        return false;
+    }
+    if (s->fmt.pixel != VK_FORMAT_R32_SFLOAT ||
+        (s->usage & (VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT)) !=
+            (VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT)) {
+        LOG("[gs soft] depth copy: R32F cannot be drawn into and sampled");
+        SS.failed = true;
+        return false;
+    }
+    return true;
+}
+
+VkImageView soft_depth_view(Surface* s, uint32_t layer) {
+    const uint32_t key = 0x9F000000u | layer;  // freed with the surface's other sampled views
+    if (auto it = s->sampledViews.find(key); it != s->sampledViews.end()) return it->second;
+    VkImageViewCreateInfo info{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+    info.image = s->image;
+    info.viewType = VK_IMAGE_VIEW_TYPE_2D;
+    info.format = s->fmt.pixel;
+    info.subresourceRange = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 1, layer, 1};
+    VkImageView view = VK_NULL_HANDLE;
+    if (vkCreateImageView(R.device, &info, nullptr, &view) != VK_SUCCESS) return VK_NULL_HANDLE;
+    s->sampledViews.emplace(key, view);
+    return view;
+}
+}  // namespace
+
+// draw.cpp: a draw wrote the 3D depth buffer (the copy is behind it)
+void great_sea_soft_depth_written() { SS.dirty = true; }
+
+// draw.cpp, before a faded effect draw's pass begins: the copy of `depth` (remade when behind, ending the open pass;
+// kSoftCopiesPerFrame at most per frame, then the last one stays) and its sampler; false: none (draw it as before)
+bool great_sea_soft_depth(Surface* depth, uint32_t slice, VkImageView& view, VkSampler& sampler) {
+    float zn = 0, zf = 0;
+    if (!depth || !(depth->usage & VK_IMAGE_USAGE_SAMPLED_BIT) || !great_sea::camera_depth_range(zn, zf) || !soft_setup())
+        return false;
+    if (SS.frame != R.frame) SS.frame = R.frame, SS.copies = 0, SS.dirty = true;
+    const bool fits = SS.copy && SS.copy->image && SS.copy->extent.width == depth->extent.width &&
+                      SS.copy->extent.height == depth->extent.height;
+    if (SS.dirty || !fits) {
+        if (SS.copies >= great_sea::kSoftCopiesPerFrame) {
+            if (!SS.copies || !fits) return false;
+        } else {
+            VkImageView src = soft_depth_view(depth, slice);
+            if (!src || !soft_copy_fits(depth)) return false;
+            Surface* c = SS.copy.get();
+            end_encoder();
+            transition_image(depth, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT);
+            transition_image(c, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+                             VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT);
+            VkDescriptorSet set = VK_NULL_HANDLE;
+            VkDescriptorSetAllocateInfo alloc{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
+            alloc.descriptorPool = R.descriptorPool;
+            alloc.descriptorSetCount = 1;
+            alloc.pSetLayouts = &SS.dsl;
+            vk_check(vkAllocateDescriptorSets(R.device, &alloc, &set), "soft particle descriptor set");
+            VkDescriptorImageInfo ii{SS.sampler, src, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+            VkWriteDescriptorSet w{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+            w.dstSet = set, w.dstBinding = 0, w.descriptorCount = 1;
+            w.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, w.pImageInfo = &ii;
+            vkUpdateDescriptorSets(R.device, 1, &w, 0, nullptr);
+            VkCommandBuffer cmd = command_buffer();
+            VkRenderingAttachmentInfo att{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
+            att.imageView = c->view;
+            att.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+            att.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;  // every pixel is written
+            att.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+            const VkExtent2D extent{c->extent.width, c->extent.height};
+            VkRenderingInfo ri{VK_STRUCTURE_TYPE_RENDERING_INFO};
+            ri.renderArea.extent = extent;
+            ri.layerCount = 1;
+            ri.colorAttachmentCount = 1;
+            ri.pColorAttachments = &att;
+            begin_pass(cmd, ri, [&] { return color_pass(c->fmt.pixel, c->layout); });
+            ++R.renderPassCount;
+            VkViewport viewport{0, 0, float(extent.width), float(extent.height), 0, 1};
+            VkRect2D area{{0, 0}, extent};
+            const float nf[4] = {zn, zf, 0, 0};
+            record::vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, SS.pipe);
+            record::vkCmdSetViewport(cmd, 0, 1, &viewport);
+            record::vkCmdSetScissor(cmd, 0, 1, &area);
+            record::vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, SS.layout, 0, 1, &set, 0, nullptr);
+            record::vkCmdPushConstants(cmd, SS.layout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof nf, nf);
+            record::vkCmdDraw(cmd, 3, 1, 0, 0);
+            end_pass(cmd);
+            mark_gpu_written(c);
+            sampled(c);
+            SS.copies++;
+            SS.dirty = false;
+            static bool logged = false;
+            if (!logged) LOG("[gs soft] Vulkan: first scene depth copy (%ux%u, near %.1f far %.1f)", extent.width, extent.height, zn, zf);
+            logged = true;
+        }
+    }
+    view = SS.copy->view;
+    sampler = SS.sampler;
+    return true;
+}
 
 // render thread (OP_FRAMEGEN_LAYOUT): a layout root is about to be drawn into the bound colour target
 void great_sea_scene(const uint32_t* regs) {

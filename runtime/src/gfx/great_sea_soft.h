@@ -141,7 +141,7 @@ inline bool add_soft_fade(std::string& src) {
     return true;
 }
 
-// Vulkan (not wired into the draws yet, see docs/great-sea-renderer/status.md): the same fade on the GLSL the
+// Vulkan (vulkan/draw.cpp, the copy in vulkan/great_sea.cpp): the same fade on the GLSL the
 // backend compiles. Game draws have no push constants, so this variant needs no near/far: it reads a copy of
 // the scene depth already turned into view depth (R32F, set 1 binding kSoftBindingGlsl) and takes its own view
 // depth from gl_FragCoord.w (1 / clip w). The blend mode is a constant of the variant. The game's main is
@@ -172,6 +172,17 @@ inline bool add_soft_fade_glsl(std::string& src, int mode) {
                   1.0f / kSoftFadeDistance, kSoftFlatBelow, kSoftFlatAbove, mode == 2 ? "gsK" : "1.0");
     src.replace(at, fn.size(), "layout(set = 1, " + binding + " uniform sampler2D gsSoftDepth;\nvoid gs_game_main()");
     src += tail;
+    return true;
+}
+// the variant's blend mode in a text made with mode 1 (Vulkan builds one text per program and compiles the mode a
+// draw needs: great_sea_text_tag's strength is mode / 10); false for another mode or another text
+inline bool set_soft_mode(std::string& src, float k) {
+    const int mode = int(k * 10.0f + 0.5f);
+    const std::string one = "passPixelColor0 *= vec4(vec3(1.0), gsK);";
+    const size_t at = src.rfind(one);
+    if ((mode != 1 && mode != 2) || at == std::string::npos) return false;
+    if (soft_debug()) src.replace(at, one.size(), "passPixelColor0 = vec4(1.0 - gsK, gsK, 0.0, 1.0);");
+    else if (mode == 2) src.replace(at, one.size(), "passPixelColor0 *= vec4(vec3(gsK), gsK);");
     return true;
 }
 

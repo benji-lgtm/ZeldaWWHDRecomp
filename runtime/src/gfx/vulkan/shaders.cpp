@@ -28,6 +28,7 @@
 #include "gfx/great_sea_lighting.h"
 #include "gfx/great_sea_jewel.h"
 #include "gfx/great_sea_shadows.h"
+#include "gfx/great_sea_soft.h"
 #include "gfx/sampler_lod_bias.h"
 #include "gfx/shader_linkage.h"
 #include "render_objects.h"
@@ -815,6 +816,11 @@ bool decompile(Shader& shader, const uint32_t* regs, bool vertex, LatteFetchShad
         static const int jewelDebug = getenv("WWHD_GREAT_SEA_JEWEL_DEBUG") ? atoi(getenv("WWHD_GREAT_SEA_JEWEL_DEBUG")) : 0;
         std::string jewel = shader.glsl;
         if (great_sea::add_jewel_glsl(jewel, jewelDebug)) shader.greatSeaJewel = std::move(jewel);
+        // soft particles (great_sea_soft.h): the fade, for a program draw.cpp may find drawing an effect
+        if (shader.kind == gfx::ProgramKind::Other && great_sea::soft_allowed()) {
+            std::string soft = shader.glsl;
+            if (great_sea::add_soft_fade_glsl(soft, 1)) shader.greatSeaSoft = std::move(soft);
+        }
         // the sun shadow mask, stable and crisp, and the Gaussian re-stepping it (great_sea_shadows.h)
         std::string mask = shader.glsl;
         if (shader.kind == gfx::ProgramKind::SunShadowMask) {

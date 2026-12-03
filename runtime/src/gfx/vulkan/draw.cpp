@@ -1,6 +1,7 @@
 #include "../great_sea.h"
 #include "../great_sea_lighting.h"
 #include "../great_sea_shadows.h"
+#include "../great_sea_soft.h"
 #include "gamepad_backdrop.h"
 #include "gamepad_backdrop_blend.h"
 #include "gamepad_backdrop_replay.h"
@@ -749,6 +750,7 @@ struct Pipeline {
   VkPipelineLayout layout{};
   VkDescriptorSetLayout sets[2]{};
   bool dynamicUniforms = false;
+  bool gsSoft = false;  // Great Sea soft particles: the pixel stage reads the scene depth copy (great_sea_soft.h)
   const LatteFetchShader* trimFetch = nullptr;
   const vk::Shader* trimVertex = nullptr;
   std::vector<BindingTrimMetadata> bindingTrims;
@@ -1134,6 +1136,14 @@ uint32_t great_sea_jewel_tag(const vk::Shader* ps) {
   return ps ? great_sea_text_tag(ps, ps->greatSeaJewel, kJewelTag, great_sea::controls().characters, great_sea::kCharactersMax,
                                  great_sea::set_character_strength, "rupee jewel") : 0;
 }
+// Soft particles (great_sea_soft.h): an effect drawn into the scene fades near the scene depth behind it. Its own
+// variant per blend mode (1, 2: great_sea::soft_mode), whose pixel stage has one more binding: the scene depth
+// copy (great_sea_soft_depth). The draw decides (soft_draw_tag in draw), this compiles it in the background.
+constexpr uint32_t kSoftTag = 1u << 13;
+uint32_t great_sea_soft_tag(const vk::Shader* ps, int mode) {
+  return ps ? great_sea_text_tag(ps, ps->greatSeaSoft, kSoftTag, float(mode) / 10.0f, 0.2f, great_sea::set_soft_mode,
+                                 "soft particle") : 0;
+}
 uint32_t great_sea_shadow_tag(const vk::Shader* ps) {
   return ps ? great_sea_text_tag(ps, ps->greatSeaShadow, kShadowTag, great_sea::controls().shadows, great_sea::kShadowsMax,
                                  great_sea::set_shadow_strength, "stable cel shadow") : 0;
@@ -1332,6 +1342,11 @@ Pipeline &pipeline(const uint32_t *r, vk::Shader *vs, vk::Shader *ps,
     if (m.tfStorageBindingPoint >= 0)
       exception_report::raise("Vulkan transform feedback unsupported");
   }
+  // Great Sea soft particles: the scene depth copy the fading variant reads (great_sea_soft.h)
+  p.gsSoft = (variant.tag & kSoftTag) != 0 && !g_recipeSink;
+  if (p.gsSoft)
+    descriptorBindings[1].push_back({uint32_t(great_sea::kSoftBindingGlsl), VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,
+                                     VK_SHADER_STAGE_FRAGMENT_BIT, nullptr});
   auto portableKey = key;
   portableKey.vs = vs->pipelineId; portableKey.ps = ps->pipelineId;
   const auto* keyBytes = reinterpret_cast<const uint8_t*>(&portableKey);
@@ -3311,6 +3326,9 @@ inline uint64_t packet_hash(uint64_t h, const void* data, size_t n) {
 template <class T> inline uint64_t packet_hash_value(uint64_t h, const T& v) { return packet_hash(h, &v, sizeof v); }
 #endif
 #include "batch_draw.h"  // (same-state draw runs, part 1)
+// Great Sea soft particles: the scene depth copy a soft pipeline's pixel stage binds (draw sets it around that
+// stage's bind_stage; render thread, as the copy is made there)
+VkDescriptorImageInfo g_gsSoftDepth{};
 StageResources bind_stage(const uint32_t *r, vk::Shader *sh,
                           VkDescriptorSetLayout layout, bool dynamicUniforms, float sx, float sy,
                           const std::array<Surface *, 8> &colors,
@@ -3722,6 +3740,23 @@ StageResources bind_stage(const uint32_t *r, vk::Shader *sh,
     std::sort(writes.begin(), writes.begin() + writeCount,
         [](const auto &a, const auto &b) { return a.dstBinding < b.dstBinding; });
     std::sort(dynamicBindings.begin(), dynamicBindings.begin() + dynamicCount);
+  }
+  // Great Sea soft particles: the scene depth copy (binding kSoftBindingGlsl, after every game binding: last either way)
+  if (!sh->vertex && g_gsSoftDepth.imageView) {
+#ifdef WWHD_NATIVE_DRAW
+    if (g_packetCapture) g_packetCapture->refuse("great sea soft particle");
+#endif
+    if (writeCount >= writes.size() || imageCount >= imageInfos.size())
+      exception_report::raise("Great Sea soft particle binding without room");
+    auto& info = imageInfos[imageCount++];
+    info = g_gsSoftDepth;
+    auto& write = writes[writeCount++];
+    write = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+    write.dstSet = out.set;
+    write.dstBinding = uint32_t(great_sea::kSoftBindingGlsl);
+    write.descriptorCount = 1;
+    write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    write.pImageInfo = &info;
   }
   out.dynamicOffsetCount = dynamicCount;
   for (uint32_t i = 0; i < dynamicCount; ++i)
@@ -4171,6 +4206,8 @@ void draw_stereo(const uint32_t *r,uint32_t prim,uint32_t count,uint32_t indexTy
   } catch(...) { stereoShadersOut=nullptr;stereoShadersIn=nullptr;stereo_select_eye(0);throw; }
 }
 void clouds_before_draw(const uint32_t* r, const vk::Shader* ps, Surface* color0, uint32_t slice0, Surface* depth);
+bool great_sea_soft_depth(Surface* depth, uint32_t slice, VkImageView& view, VkSampler& sampler);  // great_sea.cpp
+void great_sea_soft_depth_written();
 bool clouds_skip_card();
 // the tall grass vertex programs (Graphics > Grass draw distance), by vk::vertex_program_hash
 // (the three of the islands' tall grass, 832, 1120 and 1648 bytes)
@@ -4975,6 +5012,35 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
              ? (!((r[REGADDR::CB_COLOR_CONTROL] >> 8) & 1) ? great_sea_tag(ps) : 0) | great_sea_jewel_tag(ps)
              : ps->kind == gfx::ProgramKind::SunShadowMask || gsRestep ? great_sea_shadow_tag(ps) : 0)
       : 0;
+  // Great Sea soft particles (great_sea_soft.h, as metal_draw.mm): a blended draw into the scene, depth test on and
+  // writes off against the 3D depth, by a pixel shader of no 3D material that samples a texture and reads uniform
+  // blocks, with a blend the fade can scale. Never a continued, batched or replayed draw, nor in stereo.
+  DRAW_THREAD_STATIC(gsSoftLast, VkDescriptorImageInfo);
+  const uint32_t gsDepthControl = r[REGADDR::DB_DEPTH_CONTROL];  // bit 1 test, bit 2 write
+  if (depth && (gsDepthControl & 4) && depth->addr == R.mainDepthAddr) great_sea_soft_depth_written();
+  uint32_t gsSoftTag = 0;
+  if (great_sea::soft_log() && !replay && ps && ps->dec && colors[0] && colors[0]->addr == great_sea::scene_target() &&
+      ((r[REGADDR::CB_COLOR_CONTROL] >> 8) & 1) && depth && (gsDepthControl & 6) == 2) {  // WWHD_GREAT_SEA_SOFT_LOG=1
+    static std::unordered_map<uint64_t, int> seen;
+    if (seen[ps->key]++ < 3)
+      LOG("[gs soft] ps %016llx material %d kind %d tex %u blocks %zu regs %zu blend %08X depth %08X main %d text %d "
+          "(tag %u batch %d fast %d partial %d cov %u)",
+          (unsigned long long)ps->key, int(great_sea_material(ps)), int(ps->kind), ps->dec->textureUnitListCount,
+          ps->dec->list_remappedUniformEntries_bufferGroups.size(), ps->dec->list_remappedUniformEntries_register.size(),
+          r[REGADDR::CB_BLEND0_CONTROL], depth->addr, depth->addr == R.mainDepthAddr, int(!ps->greatSeaSoft.empty()),
+          gsTag, int(batch != nullptr), int(bool(fast)), int(partialPipeline), covSlot);
+  }
+  if (!gsTag && !batch && !fast && !partialPipeline && !covSlot && !replay && !backdropReplay && !aoPrivateReplay &&
+      great_sea::soft_allowed() && great_sea::tags_active() && stereo::frame.mode == stereo::Off && ps && ps->dec &&
+      !ps->greatSeaSoft.empty() && colors[0] && colors[0]->addr == great_sea::scene_target() &&
+      ((r[REGADDR::CB_COLOR_CONTROL] >> 8) & 1) && depth && depth->addr == R.mainDepthAddr && (gsDepthControl & 6) == 2 &&
+      ps->kind == gfx::ProgramKind::Other && !ps->dec->depthMask && (ps->dec->pixelColorOutputMask & 1)) {
+    // (great_sea_material: Other here means no 3D material, the program's other checks passed above)
+    const int mode = great_sea::soft_mode(r[REGADDR::CB_BLEND0_CONTROL]);
+    if (mode && great_sea::soft_program(int(ps->dec->textureUnitListCount), int(ps->dec->list_remappedUniformEntries_register.size())) &&
+        great_sea_material(ps) == great_sea::Material::Other)
+      gsSoftTag = great_sea_soft_tag(ps, mode);
+  }
   auto background_ready = [&](PipelineVariant v) -> Pipeline* {
     Pipeline& got = pipeline(r, vs, ps, fs, topology, colors, depth, v);
     if (&got != &declined_pipeline_storage() && !got.pipeline && got.pendingCompile && !got.compileError)
@@ -5003,6 +5069,18 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
   // (a continued draw keeps the pipeline its run started with)
   if (gsTag && !batch && !fast && !partialPipeline && pp->pipeline && !pp->pendingCompile)
     if (Pipeline* t = background_ready(PipelineVariant{.tag = gsTag, .background = true})) pp = t, ownTag = gsTag;
+  if (gsSoftTag && pp->pipeline && !pp->pendingCompile)
+    if (Pipeline* t = background_ready(PipelineVariant{.tag = gsSoftTag, .background = true})) {
+      VkImageView view = VK_NULL_HANDLE;
+      VkSampler sampler = VK_NULL_HANDLE;
+      if (great_sea_soft_depth(depth, depthSlice, view, sampler)) {  // (may end the open pass: the copy)
+        pp = t, ownTag = gsSoftTag;
+        gsSoftLast = {sampler, view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+        static bool logged = false;
+        if (!logged) LOG("[gs soft] Vulkan: first faded effect draw (pixel shader %016llx)", (unsigned long long)ps->key);
+        logged = true;
+      }
+    }
   // the draw's own pipeline, exactly as without the pass subset
   auto &own = *pp;
   // Pass subset (take_pass_subset): colour slots taken over from the open pass, written by nothing. Only
@@ -5127,6 +5205,10 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
                       recordState && !partialStage[0] ? &continued.stages[0] : nullptr,
                       shadersOut ? &shadersOut->stages[0] : nullptr);
   partial_stage(1);
+  struct SoftBind {  // the soft pipeline's depth copy, for the pixel stage's bind only
+    explicit SoftBind(const VkDescriptorImageInfo* i) { g_gsSoftDepth = i ? *i : VkDescriptorImageInfo{}; }
+    ~SoftBind() { g_gsSoftDepth = {}; }
+  } softBind(p.gsSoft && gsSoftLast.imageView ? &gsSoftLast : nullptr);
   if (!replayStages || !replay->stages[1].valid ||
       !replay_stage(replay->stages[1], r, ps, sunShadow ? cameraEye : 0, colors, depth, pres))
     pres = bind_stage(r, ps, p.sets[1], p.dynamicUniforms, sx, sy, colors, depth, probe,

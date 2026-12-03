@@ -196,6 +196,18 @@ passPixelColor0.xyz *= 0.5;
         if (sc.words.empty()) std::fprintf(stderr, "%s\n", sc.error.c_str());
         assert(!sc.words.empty());
     }
+    // Vulkan keeps one mode-1 text per program and sets the draw's mode before compiling (set_soft_mode)
+    for (int mode : {1, 2}) {
+        std::string soft = effect;
+        assert(great_sea::add_soft_fade_glsl(soft, 1) && great_sea::set_soft_mode(soft, float(mode) / 10.0f));
+        assert((soft.find("vec4(vec3(gsK), gsK)") != std::string::npos) == (mode == 2));
+        auto sc = compile_shader(soft, ShaderStage::Fragment, 1, 1, {}, false);
+        assert(!sc.words.empty());
+    }
+    std::string noMode = effect;
+    assert(great_sea::add_soft_fade_glsl(noMode, 1) && !great_sea::set_soft_mode(noMode, 0.3f));  // no mode 3
+    std::string notFaded = effect;
+    assert(!great_sea::set_soft_mode(notFaded, 0.1f) && notFaded == effect);  // not a fade text: untouched
     std::string twice = effect;
     assert(great_sea::add_soft_fade_glsl(twice, 1) && !great_sea::add_soft_fade_glsl(twice, 1));
     std::string badMode = effect;

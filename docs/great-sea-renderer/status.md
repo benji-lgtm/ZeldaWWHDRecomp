@@ -147,7 +147,7 @@ what each adds and its `WWHD_GREAT_SEA_<THEME>` switch.
   patch behind a rupee on a rock: not the sea code (its sun shadow; see the materials section).
 - **Unverified on screen**: the wake (no sailing state: the log reads the ship actor, "boat none" on the
   beach), moonlight (no night state), rain rings, the world reflection of tall objects (only the far island
-  and the pier tower in view), soft particles on Vulkan (not wired; see below).
+  and the pier tower in view); soft particles on Vulkan were wired later (see below).
 
 ## Materials: rupees (fifth session)
 
@@ -288,18 +288,22 @@ hand-authored ramps per character.
 **Shadows & contact**: one tap radius (40 units), so a crease band can show a faint second edge on thin posts;
 no temporal filtering (none needed: the kernel is fixed, no noise).
 
-**Soft particles** (`gfx/great_sea_soft.h`, Metal): blended effect draws into the scene with the depth test on
+**Soft particles** (`gfx/great_sea_soft.h`, Metal and Vulkan): blended effect draws into the scene with the depth test on
 and depth writes off (splashes, spray, bubbles; programs of no 3D material, reading uniform blocks) fade out over
 `kSoftFadeDistance` in front of the scene depth, from a copy of the depth taken before the first such draw of a
 frame (again after more depth was drawn, `kSoftCopiesPerFrame` at most). Effects lying on the surface behind them
 (the swimming wake, footprints) keep their look (`kSoftFlatBelow` / `kSoftFlatAbove`). The game's dust puffs are
 opaque cel shapes and are not touched. `WWHD_GREAT_SEA_SOFT_PARTICLES=0` turns it off,
 `WWHD_GREAT_SEA_SOFT_DEBUG=1` paints faded draws red (faded) to green (kept), `WWHD_GREAT_SEA_SOFT_LOG=1` lists
-the candidate programs. **Vulkan: not wired yet**: the GLSL rewrite (`add_soft_fade_glsl`, compiled by
-great_sea_shader_test) is ready; missing are a linear view-depth copy (R32F, a full-screen pass like the cloud
-shadows' after `end_encoder`), the extra fragment binding in `pipeline()`'s set layout and in the stage's
-descriptor writes for the soft variant, its background compile (as the character light variants), and keeping it
-out of continued / batched / replayed draws.
+the candidate programs. **Vulkan** (ninth session): each candidate pixel shader keeps the GLSL fade text
+(`add_soft_fade_glsl`, `Shader::greatSeaSoft`); a draw that qualifies asks for its variant per blend mode (tag
+`kSoftTag | mode << 4`, compiled in the background like the jewel and shadow variants, never waited for), whose
+pipeline layout has one more pixel binding (`kSoftBindingGlsl`); once it is ready the draw ends the open pass for
+the depth copy (`vulkan/great_sea.cpp great_sea_soft_depth`: a full-screen pass writing view depth into R32F) and
+`bind_stage` adds the copy last among the pixel stage's writes (ranked or not). Never for continued, batched,
+replayed or stereo draws. Checked on the cliff path (slot 4): the floating leaves are kept (green) on both
+renderers in the debug view, and a temporary raw view of the variant's own view depth (`1 / gl_FragCoord.w`)
+against the copy's showed the two agree. No capture with sea spray yet (no saved state at sea).
 
-**Future enhancements**: material recognition → toon ramps and rim light; soft particles on Vulkan;
+**Future enhancements**: material recognition → toon ramps and rim light;
 an item-menu Settings-page entry for the mode; LUT import for artists.
