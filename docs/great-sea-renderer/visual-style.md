@@ -98,6 +98,12 @@ light bends back out) so the cut reads as it turns, crisp white glints on the br
 body. Drawn at 0.7 of the game's size, and without the sun shadow that smeared into a blocky dark halo behind
 them. The Characters control sets the strength (0 = the game's rupee).
 
+## Sun shadows (`runtime/src/gfx/great_sea_shadows.h`)
+
+Cel shadows: one clean edge, the same every frame. The game's noisy two-tap lookup becomes a fixed 12-tap filter
+and a step, and the shadow buffer's blur is steepened again; distant shadows still fade out gently. The Shadows
+control sets the edge (0 = the game's soft shadow, 1 crisp, 2 crisper).
+
 ## Debug palette
 
 The classification view uses the Okabe–Ito colours (readable with the common colour-vision deficiencies):

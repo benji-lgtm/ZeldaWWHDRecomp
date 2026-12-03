@@ -1,6 +1,7 @@
 #include "great_sea.h"
 #include "great_sea_lighting.h"
 #include "great_sea_jewel.h"
+#include "great_sea_shadows.h"
 #include "great_sea_soft.h"
 #include "gamepad_backdrop.h"
 #include "metal_gamepad_backdrop.h"
@@ -405,6 +406,9 @@ struct Shader {
     Shader* soft = nullptr;
     // Great Sea jewel (great_sea_jewel.h): the rupee program drawing a cut stone; used for its draws into the scene
     Shader* jewel = nullptr;
+    // Great Sea shadows (great_sea_shadows.h): the sun shadow mask with a stable filter and a cel step, or the
+    // game's Gaussian re-stepping G (used only when it writes into the light buffer the mask wrote)
+    Shader* gsShadow = nullptr;
 };
 
 // A Metal compile or pipeline build can fail for reasons that have nothing to do with the source:
@@ -1004,6 +1008,22 @@ static Shader* make_tagged_variant(Shader* s) {
     if (!great_sea::add_tag_write(src, "out.passPixelColor0", "return out;", s->material)) return nullptr;
     return make_variant(s, src);
 }
+// Great Sea shadows: the sun shadow mask's variant (great_sea_shadows.h)
+static Shader* make_shadow_variant(const Shader* s) {
+    if (!s->dec->strBuf_shaderSource) return nullptr;
+    std::string src = s->dec->strBuf_shaderSource->c_str();
+    if (s->kind != gfx::ProgramKind::SunShadowMask) {
+        if (!great_sea::add_shadow_restep(src, true)) return nullptr;
+        LOG("[gs shadow] blur %016llx: shadow re-step variant", (unsigned long long)s->key);
+        return make_variant(s, src);
+    }
+    if (!great_sea::add_shadow_filter(src, true)) {
+        LOG("[gs shadow] shadow mask %016llx: tap pattern not found, left as it is", (unsigned long long)s->key);
+        return nullptr;
+    }
+    LOG("[gs shadow] shadow mask %016llx: stable cel filter variant", (unsigned long long)s->key);
+    return make_variant(s, src);
+}
 // Great Sea soft particles: the variant of a pixel shader of no 3D material (after make_tagged_variant)
 static Shader* make_soft_variant(const Shader* s) {
     const auto& d = *s->dec;
@@ -1080,6 +1100,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
     if (!vertex) s->noDepth = make_no_depth_variant(s);
     if (!vertex) s->tagged = make_tagged_variant(s);
     if (!vertex) s->soft = make_soft_variant(s);
+    if (!vertex) s->gsShadow = make_shadow_variant(s);
     if (!use.known) {
         const auto& dec = *s->dec;
         use.unitCount = (uint8_t)std::clamp((int)dec.textureUnitListCount, 0, (int)LATTE_NUM_MAX_TEX_UNITS);
@@ -2969,6 +2990,20 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         compile_deferred(ps->jewel);
         if (ps->jewel->state.load(std::memory_order_acquire) == CS_READY) ps = ps->jewel, jewel = true;
     }
+    // the sun shadow mask, stable and crisp (great_sea_shadows.h), never waited for
+    // (and the light buffer's blur, re-stepping G, in its first pass back into the buffer the mask wrote: the
+    // bloom chain reuses that buffer later in the frame with the same blur)
+    static uint32_t lightBuffer = 0;
+    static bool restepArmed = false;
+    if (ps->kind == gfx::ProgramKind::SunShadowMask && colors[0]) lightBuffer = colors[0]->addr, restepArmed = true;
+    const bool restep = ps->kind != gfx::ProgramKind::SunShadowMask && restepArmed && colors[0] && colors[0]->addr == lightBuffer;
+    if (restep) restepArmed = false;
+    bool gsShadow = false;
+    if (ps->gsShadow && !backdropReplay && great_sea::tags_active() && (ps->kind == gfx::ProgramKind::SunShadowMask || restep)) {
+        retry_failed_compile(ps->gsShadow);
+        compile_deferred(ps->gsShadow);
+        if (ps->gsShadow->state.load(std::memory_order_acquire) == CS_READY) ps = ps->gsShadow, gsShadow = true;
+    }
     bool soft = softDepth != nil;
     id<MTLRenderPipelineState> pipe = soft ? get_pipeline(regs, vs, ps, fs, fsKey, tf, 0, false, &soft) : nil;
     if (!pipe) soft = false, pipe = get_pipeline(regs, vs, ps, fs, fsKey, tf, backdropReplay ? backdropCapture->coverage : 0, tag);
@@ -3066,6 +3101,10 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         if (tag || jewel) {  // the character light's strength (great_sea_lighting.h, great_sea_jewel.h; only those variants read it)
             const float light[4] = {great_sea::controls().characters, 0.0f, 0.0f, 0.0f};
             [enc setFragmentBytes:light length:sizeof light atIndex:great_sea::kLightBuffer];
+        }
+        if (gsShadow) {  // the filter's strength (great_sea_shadows.h; 0: the game's two taps)
+            const float k[4] = {great_sea::controls().shadows, 0.0f, 0.0f, 0.0f};
+            [enc setFragmentBytes:k length:sizeof k atIndex:great_sea::kLightBuffer];
         }
         if (soft) {  // the scene depth and the fade (great_sea_soft.h; only the soft variants read them)
             static bool logged = false;

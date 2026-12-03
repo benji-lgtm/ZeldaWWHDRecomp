@@ -3,6 +3,7 @@
 #include "gfx/great_sea.h"
 #include "gfx/great_sea_lighting.h"
 #include "gfx/great_sea_jewel.h"
+#include "gfx/great_sea_shadows.h"
 #include "gfx/great_sea_soft.h"
 #include "gfx/vulkan/great_sea_tags.h"
 #include "gfx/vulkan/shader_compiler.h"
@@ -130,6 +131,49 @@ passPixelColor1 = vec4(PV0fx);
     const std::string kept = notRupee;
     assert(!great_sea::add_jewel_glsl(notRupee) && notRupee == kept);
     std::printf("jewel: GLSL rewrite compiles\n");
+    // shadows (great_sea_shadows.h): the mask's stable filter and the blur's re-step compile
+    const std::string mask = R"(#version 450
+layout(set = 1, binding = 5, std140) uniform ufBlock { ivec4 uf_remappedPS[20]; };
+layout(set = 1, binding = 1) uniform sampler2DArrayShadow textureUnitPS1;
+layout(location = 0) in vec4 passParameterSem0;
+layout(location = 0) out vec4 passPixelColor0;
+void main()
+{
+ivec4 R0i = floatBitsToInt(passParameterSem0);
+ivec4 R3i = floatBitsToInt(passParameterSem0 + vec4(intBitsToFloat(uf_remappedPS[19].x)));
+ivec4 R4i = ivec4(0);
+R3i.x = floatBitsToInt(texture(textureUnitPS1, vec4(intBitsToFloat(R3i.x),intBitsToFloat(R3i.y),intBitsToFloat(R3i.z),intBitsToFloat(R3i.w))));
+R0i.x = floatBitsToInt(texture(textureUnitPS1, vec4(intBitsToFloat(R0i.x),intBitsToFloat(R0i.y),intBitsToFloat(R0i.z),intBitsToFloat(R0i.w))));
+R4i.y = floatBitsToInt(intBitsToFloat(R3i.x) * intBitsToFloat(0x3f4ccccd) + intBitsToFloat(R0i.x) * intBitsToFloat(0x3e4ccccd));
+passPixelColor0 = vec4(0.0, intBitsToFloat(R4i.y), 0.0, 1.0);
+}
+)";
+    std::string sm = mask;
+    assert(great_sea::add_shadow_filter(sm, false) && great_sea::set_shadow_strength(sm, 1.5f) &&
+           sm.find("const float gsShadowK = 1.500;") != std::string::npos);
+    auto sc = compile_shader(sm, ShaderStage::Fragment, 1, 1, {}, false);
+    if (sc.words.empty()) std::fprintf(stderr, "%s\n", sc.error.c_str());
+    assert(!sc.words.empty());
+    const std::string blur = R"(#version 450
+layout(set = 1, binding = 0) uniform sampler2D textureUnitPS0;
+layout(location = 0) in vec4 passParameterSem0;
+layout(location = 0) out vec4 passPixelColor0;
+void main()
+{
+vec4 R0f = texture(textureUnitPS0, passParameterSem0.xy) * intBitsToFloat(0x3eb4b4b5) + texture(textureUnitPS0, passParameterSem0.zw) * intBitsToFloat(0x3e969697);
+passPixelColor0 = R0f;
+}
+)";
+    std::string sb = blur;
+    assert(great_sea::add_shadow_restep(sb, false));
+    auto bc = compile_shader(sb, ShaderStage::Fragment, 1, 1, {}, false);
+    if (bc.words.empty()) std::fprintf(stderr, "%s\n", bc.error.c_str());
+    assert(!bc.words.empty());
+    std::string notMask = mask;
+    notMask.replace(notMask.find("0x3f4ccccd"), 10, "0x3f000000");
+    const std::string keptMask = notMask;
+    assert(!great_sea::add_shadow_filter(notMask, false) && notMask == keptMask);
+    std::printf("shadows: GLSL rewrites compile\n");
     // soft particles (great_sea_soft.h): the GLSL fade compiles for both blend modes, with an early return and a
     // discard in the game's main; other shapes stay untouched
     const std::string effect = R"(#version 450

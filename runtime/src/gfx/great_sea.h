@@ -43,7 +43,7 @@ struct Controls {
     float grade = 1.0f;       // 0..1: how much of the scene profile's grade is applied
     float bloom = 1.0f;       // 0.5..1.5: multiplies the profile's bloom scale (with the Bloom strength slider)
     float characters = 1.0f;  // 0..2: light on characters and props, in their own shaders (great_sea_lighting.h)
-    float shadows = 1.0f;     // 0..2: contact shadows and creases (great_sea_contact.h)
+    float shadows = 1.0f;     // 0..2: contact shadows and creases (great_sea_contact.h), sun shadow edge (great_sea_shadows.h)
 };
 constexpr float kAtmosphereMax = 2.0f, kOceanMax = 2.0f, kGradeMax = 1.0f, kBloomMin = 0.5f, kBloomMax = 1.5f,
                 kCharactersMax = 2.0f, kShadowsMax = 2.0f;

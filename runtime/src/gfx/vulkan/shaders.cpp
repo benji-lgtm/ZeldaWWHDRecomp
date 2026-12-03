@@ -27,6 +27,7 @@
 #include "gfx/area_sample.h"
 #include "gfx/great_sea_lighting.h"
 #include "gfx/great_sea_jewel.h"
+#include "gfx/great_sea_shadows.h"
 #include "gfx/sampler_lod_bias.h"
 #include "gfx/shader_linkage.h"
 #include "render_objects.h"
@@ -814,6 +815,14 @@ bool decompile(Shader& shader, const uint32_t* regs, bool vertex, LatteFetchShad
         static const int jewelDebug = getenv("WWHD_GREAT_SEA_JEWEL_DEBUG") ? atoi(getenv("WWHD_GREAT_SEA_JEWEL_DEBUG")) : 0;
         std::string jewel = shader.glsl;
         if (great_sea::add_jewel_glsl(jewel, jewelDebug)) shader.greatSeaJewel = std::move(jewel);
+        // the sun shadow mask, stable and crisp, and the Gaussian re-stepping it (great_sea_shadows.h)
+        std::string mask = shader.glsl;
+        if (shader.kind == gfx::ProgramKind::SunShadowMask) {
+            if (great_sea::add_shadow_filter(mask, false)) shader.greatSeaShadow = std::move(mask);
+            else fprintf(stderr, "[greatsea] shadow mask %08X: tap pattern not found, left as it is\n", address);
+        } else if (great_sea::add_shadow_restep(mask, false)) {
+            shader.greatSeaShadow = std::move(mask);
+        }
         // debug: WWHD_VK_DUMP_GLSL=1 writes each pixel shader's final GLSL to glsl/ps_<address>_<key>.glsl (cwd)
         if (getenv("WWHD_VK_DUMP_GLSL")) {
             std::error_code ec;

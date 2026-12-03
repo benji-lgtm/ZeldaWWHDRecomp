@@ -1280,8 +1280,8 @@ void tab_graphics() {
                               "Metal renderer only for now. 0% = as the game draws them.");
             changed |= slider("Shadows & contact", &c.shadows, great_sea::kShadowsMax,
                               "Painted shade bands in the corners of the world: where walls, posts and beams meet the ground "
-                              "or a wall, tinted by the sky. Never on or around characters (the game draws their shadows). "
-                              "Metal renderer only for now. 0% = off.");
+                              "or a wall, tinted by the sky (Metal only for now), and a clean, steady cel edge on the sun's "
+                              "shadows (Metal and Vulkan). 0% = off, the game's soft shadows.");
             if (changed) post_changed([c] { great_sea::set_controls(c); });
             char d[128];
             great_sea::describe(d, sizeof d);

@@ -4,6 +4,7 @@
 #include "gfx/great_sea.h"
 #include "gfx/great_sea_lighting.h"
 #include "gfx/great_sea_jewel.h"
+#include "gfx/great_sea_shadows.h"
 #include "gfx/great_sea_soft.h"
 
 #include <cassert>
@@ -362,6 +363,48 @@ static void character_lighting() {
     }
     std::string otherReg = head + "R8f.x = (tex5.sample(samplr5, float2(R7f.x,R7f.y), bias(supportBuffer.tex5LodBias)).x);\n" + tail;
     assert(!add_character_lighting(otherReg));  // a sample not at the ramp coordinate is not the ramp
+}
+
+// shadows (great_sea_shadows.h) on made-up programs: a mask with two compare taps at c + o and c + 1.5 o weighted
+// 0.8 / 0.2 (radius uniform 19), and a 3-tap blur with the Gaussian's weights
+static void shadows() {
+    const std::string tap1 = "R3i.x = as_type<int>(float4(tex1.sample_compare(samplr1, float2(as_type<float>(R3i.x), as_type<float>(R3i.y)), "
+                             "uint(rint(as_type<float>(R3i.z))), as_type<float>(R3i.w))).x);\n";
+    std::string tap2 = tap1;
+    for (size_t p; (p = tap2.find("R3i")) != std::string::npos;) tap2.replace(p, 3, "R0i");
+    const std::string mask =
+        "struct SupportBuffer {\nint4 remapped[20];\n};\n"
+        "fragment FragmentOut main0(FragmentIn in [[stage_in]], constant SupportBuffer& supportBuffer [[buffer(0)]], "
+        "depth2d_array<float> tex1 [[texture(1)]], sampler samplr1 [[sampler(1)]]) {\nFragmentOut out;\n"
+        "PV0iz = as_type<int>(as_type<float>(PV1iw) * as_type<float>(supportBuffer.remapped[19].x));\n" + tap1 + tap2 +
+        "PV0iz = as_type<int>(as_type<float>(R3i.x) * as_type<float>(0x3f4ccccd));\n"
+        "R4i.y = as_type<int>(as_type<float>(R0i.x) * as_type<float>(0x3e4ccccd) + as_type<float>(PV0iz));\nreturn out;\n}\n";
+    std::string src = mask;
+    assert(add_shadow_filter(src, true));
+    assert(count(src, "sample_compare(") == 3 && count(src, "gsC + gsP[gsI] * gsR") == 1 && count(src, "float gs_shadow_step(") == 1);
+    assert(count(src, "constant float4& gsShadow [[buffer(30)]]") == 1 && count(src, "R3i.x = as_type<int>(gsS);") == 1);
+    assert(src.find("float gs_shadow_step(") < src.find("fragment FragmentOut"));
+    std::string oneTap = mask;
+    oneTap.erase(oneTap.find(tap2), tap2.size());
+    std::string noWeights = mask;
+    noWeights.replace(noWeights.find("0x3e4ccccd"), 10, "0x3e800000");
+    for (std::string other : {oneTap, noWeights}) {
+        const std::string before = other;
+        assert(!add_shadow_filter(other, true) && other == before);
+    }
+    const std::string blur =
+        "struct SupportBuffer {\nfloat tex0LodBias;\n};\n"
+        "fragment FragmentOut main0(FragmentIn in [[stage_in]], constant SupportBuffer& supportBuffer [[buffer(0)]], "
+        "texture2d<float> tex0 [[texture(0)]], sampler samplr0 [[sampler(0)]]) {\nFragmentOut out;\n"
+        "PV0fx = R1f.w * as_type<float>(0x3e969697);\nR0f.x = R0f.x * as_type<float>(0x3eb4b4b5) + PV0fx;\n"
+        "out.passPixelColor0 = as_type<float4>(wwhd_finite(float4(R0f.x, R0f.y, R0f.z, R0f.w)));\nreturn out;\n}\n";
+    std::string b = blur;
+    assert(add_shadow_restep(b, true) && count(b, "out.passPixelColor0.y = gs_shadow_restep(out.passPixelColor0.y, gsShadow.x);") == 1);
+    assert(b.find("gs_shadow_restep(out") > b.find("out.passPixelColor0 = ") && b.find("gs_shadow_restep(out") < b.find("return out;"));
+    std::string twoTex = blur;
+    twoTex.insert(twoTex.find(") {\nFragmentOut"), ", texture2d<float> tex1 [[texture(1)]]");
+    const std::string kept = twoTex;
+    assert(!add_shadow_restep(twoTex, true) && twoTex == kept);
 }
 
 // the rupee jewel (great_sea_jewel.h) on a made-up program of the rupee program's shape: two textures (the ramp at
@@ -753,6 +796,7 @@ int main() {
     materials();
     character_lighting();
     jewel();
+    shadows();
     colour_conversions();
     shoulder_curve();
     grade_guarantees();

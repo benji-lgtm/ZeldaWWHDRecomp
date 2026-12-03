@@ -1,5 +1,6 @@
 #include "../great_sea.h"
 #include "../great_sea_lighting.h"
+#include "../great_sea_shadows.h"
 #include "gamepad_backdrop.h"
 #include "gamepad_backdrop_blend.h"
 #include "gamepad_backdrop_replay.h"
@@ -1102,30 +1103,40 @@ const std::vector<uint32_t>* great_sea_tag_words(const vk::Shader* ps, uint32_t 
 // characters' light rewrites compiling in the background: one per pixel shader at a time (never waited for)
 struct LitCompile { uint32_t tag = 0; std::future<std::vector<uint32_t>> words; };
 std::unordered_map<uint64_t, LitCompile> litCompiles;
-// Great Sea jewel (great_sea_jewel.h): the rupee program's variant, tag kJewelTag | strength in tenths << 4. It
-// writes no material tag (rupees blend: their alpha stays), so it is also asked for by blended draws.
-constexpr uint32_t kJewelTag = 1u << 15;
-uint32_t great_sea_jewel_tag(const vk::Shader* ps) {
-  if (!ps || ps->greatSeaJewel.empty()) return 0;
-  const float k = std::clamp(great_sea::controls().characters, 0.0f, great_sea::kCharactersMax);
-  const uint32_t step = uint32_t(std::lround(k * 10.0f));
+// Great Sea rewrites that write no material tag (their alpha stays), each its own variant: tag <kind bit> |
+// strength in tenths << 4, compiled in the background from `text` with `set` putting the strength in.
+// The jewel (great_sea_jewel.h, the rupee program; rupees blend, so blended draws ask for it too) and the sun
+// shadow mask (great_sea_shadows.h).
+constexpr uint32_t kJewelTag = 1u << 15, kShadowTag = 1u << 14;
+uint32_t great_sea_text_tag(const vk::Shader* ps, const std::string& source, uint32_t kind, float k, float maxK,
+                            bool (*set)(std::string&, float), const char* what) {
+  if (!ps || source.empty()) return 0;
+  const uint32_t step = uint32_t(std::lround(std::clamp(k, 0.0f, maxK) * 10.0f));
   if (!step) return 0;
-  const uint32_t tag = kJewelTag | step << 4;
+  const uint32_t tag = kind | step << 4;
   if (auto it = tagVariants.find(tag_variant_key(ps, tag)); it != tagVariants.end()) return it->second.empty() ? 0 : tag;
   auto& job = litCompiles[ps->key];
   if (job.words.valid()) {
     if (job.words.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return 0;
     std::vector<uint32_t> words = job.words.get();
     static int logged = 0;
-    if (logged++ < 4) LOG("[greatsea] pixel shader %016llx: rupee jewel variant %s", (unsigned long long)ps->key, words.empty() ? "failed" : "ready");
+    if (logged++ < 8) LOG("[greatsea] pixel shader %016llx: %s variant %s", (unsigned long long)ps->key, what, words.empty() ? "failed" : "ready");
     tagVariants[tag_variant_key(ps, job.tag)] = std::move(words);
     if (job.tag == tag) return great_sea_tag_words(ps, tag) ? tag : 0;
   }
-  std::string text = ps->greatSeaJewel;
-  if (!great_sea::set_character_strength(text, float(step) / 10.0f)) return 0;
+  std::string text = source;
+  if (!set(text, float(step) / 10.0f)) return 0;
   job.tag = tag;
   job.words = std::async(std::launch::async, [text = std::move(text)] { return vk::compile_glsl(text, false); });
   return 0;
+}
+uint32_t great_sea_jewel_tag(const vk::Shader* ps) {
+  return ps ? great_sea_text_tag(ps, ps->greatSeaJewel, kJewelTag, great_sea::controls().characters, great_sea::kCharactersMax,
+                                 great_sea::set_character_strength, "rupee jewel") : 0;
+}
+uint32_t great_sea_shadow_tag(const vk::Shader* ps) {
+  return ps ? great_sea_text_tag(ps, ps->greatSeaShadow, kShadowTag, great_sea::controls().shadows, great_sea::kShadowsMax,
+                                 great_sea::set_shadow_strength, "stable cel shadow") : 0;
 }
 // The tag a draw with this pixel shader asks for (0: none): a character's lit variant at the current
 // strength once compiled, until then (and at strength 0) its plain tagged variant.
@@ -1607,7 +1618,7 @@ Pipeline &pipeline(const uint32_t *r, vk::Shader *vs, vk::Shader *ps,
             : b.colorBlendOp;
   }
   if (covSlot && covSlot < ncolor) cb[covSlot] = coverage_blend(cb[0]);  // (60 fps (generated): hud_coverage.h)
-  if (tag && !(tag & kJewelTag) && ncolor) cb[0].colorWriteMask |= VK_COLOR_COMPONENT_A_BIT;  // (Great Sea: the tag is the alpha; the jewel writes none)
+  if (tag && !(tag & (kJewelTag | kShadowTag)) && ncolor) cb[0].colorWriteMask |= VK_COLOR_COMPONENT_A_BIT;  // (Great Sea: the tag is the alpha; the jewel and shadow write none)
   VkPipelineColorBlendStateCreateInfo bs{
       VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
   bs.attachmentCount = ncolor;
@@ -4949,9 +4960,21 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
   Pipeline* pp = nullptr;
   // Great Sea: an unblended draw into the scene target writes its material tag (great_sea_tags.h) once its
   // tagged pipeline is ready (made in the background lane, never waited for: until then the draw is untagged)
-  const uint32_t gsTag = !covSlot && !replay && !backdropReplay && !aoPrivateReplay && great_sea::tags_active() && colors[0] &&
-      colors[0]->addr == great_sea::scene_target() ? (!((r[REGADDR::CB_COLOR_CONTROL] >> 8) & 1) ? great_sea_tag(ps) : 0) |
-      great_sea_jewel_tag(ps) : 0;
+  // (and the sun shadow mask, into the light buffer, its stable cel variant, and the blur's pass back into that
+  // buffer, re-stepping it: great_sea_shadows.h)
+  // (only the first draw into it after the mask: the bloom chain reuses that buffer later with the same blur)
+  DRAW_THREAD_STATIC(gsLightBuffer, uint32_t);
+  DRAW_THREAD_STATIC(gsRestepArmed, bool);
+  bool gsRestep = false;
+  if (ps && colors[0] && !replay && !backdropReplay) {
+    if (ps->kind == gfx::ProgramKind::SunShadowMask) gsLightBuffer = colors[0]->addr, gsRestepArmed = true;
+    else if (gsRestepArmed && colors[0]->addr == gsLightBuffer) gsRestep = true, gsRestepArmed = false;
+  }
+  const uint32_t gsTag = !covSlot && !replay && !backdropReplay && !aoPrivateReplay && great_sea::tags_active() && colors[0]
+      ? (colors[0]->addr == great_sea::scene_target()
+             ? (!((r[REGADDR::CB_COLOR_CONTROL] >> 8) & 1) ? great_sea_tag(ps) : 0) | great_sea_jewel_tag(ps)
+             : ps->kind == gfx::ProgramKind::SunShadowMask || gsRestep ? great_sea_shadow_tag(ps) : 0)
+      : 0;
   auto background_ready = [&](PipelineVariant v) -> Pipeline* {
     Pipeline& got = pipeline(r, vs, ps, fs, topology, colors, depth, v);
     if (&got != &declined_pipeline_storage() && !got.pipeline && got.pendingCompile && !got.compileError)
@@ -6092,6 +6115,7 @@ NativeShaders* native_shaders(const PacketCapture& cap, const native_draw::Packe
     n->translatedGlsl.clear();
     n->greatSeaLit.clear();  // (its text is the batch rewrite's, not the translation's)
     n->greatSeaJewel.clear();
+    n->greatSeaShadow.clear();
     n->retainedSource = std::make_shared<const std::string>(text);
     return n;
   };

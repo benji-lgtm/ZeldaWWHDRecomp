@@ -177,6 +177,33 @@ what each adds and its `WWHD_GREAT_SEA_<THEME>` switch.
   Link's model, so it most likely shares his (Character) programs. A metal or glass look for them needs a
   per-object way to tell them apart (the model's vertex buffer, as the shadow skip does, or a game-side hook).
 
+## Shadows (sixth session)
+
+- **What made them soft and blocky**: the sun shadow mask (`ProgramKind::SunShadowMask`) takes two depth-compare
+  taps pushed off by a per-pixel random offset (a hash of the screen position), weighted 0.8 / 0.2, into G of the
+  960x540 light buffer; the game's 3-tap Gaussian (PS 44B3AB00 / 44B39A00, also the bloom chain's) then blurs it.
+  The random taps are noise that the blur turns into a soft, blocky edge, and the noise is tied to the screen, so
+  it crawls when the camera moves. The map size barely matters (1x and 3x maps look the same).
+- **Stable filter + cel step** (`great_sea_shadows.h`, Metal and Vulkan): the two taps become one fixed 12-tap
+  Poisson filter of the same radius around the same point (the taps are c + o and c + 1.5 o, so c = 3 t1 - 2 t2),
+  the same in every pixel and frame, then a smoothstep around 0.5. The normal-offset bias, the far fade and the
+  softness channel are the game's. Recognised by the two compare taps' exact shape, the 0.8 / 0.2 weights and
+  the radius uniform; anything else is left as it is (logged).
+- **The blur**: the Gaussian's pass back into the light buffer re-steps G (a steeper smoothstep, so the far fade
+  stays a gradient; R, the occlusion, and the other channels untouched). Only the first draw into that buffer
+  after the mask: the bloom chain reuses the same buffer later in the frame with the same programs (re-stepping
+  every pass into it changed 31% of the sky; armed once per mask draw: the sky is bit-identical to before).
+- **Strength**: the Shadows control (0 = the game's taps and blur; 1 the default; 2 crisper). Vulkan: tag bit 14,
+  the strength in tenths, compiled in the background like the jewel; alpha not forced on.
+- **Captures** (`~/code/gs-captures/shadows`): slot 3 (Link on the grass by the house), Metal and Vulkan before
+  and after; the edge is visibly crisper, Metal and Vulkan match, the sky and walls are unchanged.
+- **Not done**: cascade texel snapping. The game's cascade setup (job 027C93A8 and its callees) has no
+  float-to-int rounding, so the cascades are not snapped and can crawl by sub-texel amounts as the camera moves.
+  The fixed wide filter turns that into a slowly moving contour instead of flickering stairs, but it is not
+  gone. Snapping means rewriting the cascade matrices in guest memory after the job (they also feed culling, so
+  it must stay deterministic for the interpolated passes); the cascade struct layout is not mapped yet.
+  **Not seen in motion yet**: only stills were captured. More shadow casters (game-side) are a later milestone.
+
 ## Remaining issues
 
 **Renderer bugs**: none known.
