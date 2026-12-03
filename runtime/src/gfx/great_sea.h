@@ -24,6 +24,7 @@
 #include "great_sea_sky.h"
 #include "great_sea_sea.h"
 
+struct Cpu;
 namespace great_sea {
 
 // ---------------------------------------------------------------- modes, presets, controls
@@ -897,6 +898,9 @@ uint32_t scene_target();
 void apply_enhanced_defaults();
 // game thread, once per drawn frame while active: the current stage's internal name (8 characters at most)
 void set_stage(const char* name);
+// game thread, once per drawn frame while active: the event's actors the cinematic camera keeps in focus (Cpu: for
+// the actor lookup; great_sea_cinema.h)
+void cinema_subjects_frame(Cpu* c);
 // render thread: the camera of the frame (OP_FRAMEGEN_CAMERA payload, framegen.h) and the sky snapshot
 // the game is drawing (OP_CLOUDS_BEGIN)
 void on_camera(const uint32_t* words, uint32_t n);

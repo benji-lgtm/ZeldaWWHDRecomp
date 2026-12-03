@@ -393,7 +393,8 @@ static void cinema() {
     build_cinema(row, CinemaState{1.0f, 0.0f}, 800.0f, 2.0f);
     assert(row[0] == 1.0f && row[2] == 2.0f * kCinemaBlur);
     assert(cinema_coc(800.0f, 800.0f) == 0.0f && cinema_coc(1e6f, 800.0f) == kCinemaBlur);
-    assert(cinema_coc(400.0f, 800.0f) > 0.0f && cinema_coc(400.0f, 800.0f) < cinema_coc(1600.0f, 800.0f));
+    assert(cinema_coc(400.0f, 800.0f) == 0.0f && cinema_coc(1600.0f, 800.0f) > 0.0f);  // the foreground stays sharp
+    assert(std::strstr(cinema_shader(), "t > 0.0 ? gs_ss(0.08, 0.6, t) : 0.0;"));        // (the shader's curve)
     assert(cinema_strength(nullptr) == 1.0f && cinema_strength("0") == 0.0f && cinema_strength("9") == 2.0f);
     assert(!letterbox_wanted(nullptr) && !letterbox_wanted("0") && letterbox_wanted("1"));
     SeaInputs in;
@@ -401,6 +402,20 @@ static void cinema() {
     SeaUniforms u;
     build_sea(in, u);
     assert(u.s[11][1] == 600.0f && u.s[11][0] == std::min(cinema_strength(std::getenv("WWHD_GREAT_SEA_CINEMA")), 1.0f));
+    // a conversation at sea: the camera centred near Link (600), the partner in the water further off (1500, to the
+    // side): the focus moves behind the partner, so neither is soft; one behind the camera changes nothing
+    in.subjects = 2;
+    in.subject[0][0] = 700.0f, in.subject[0][2] = 1500.0f;
+    in.subject[1][2] = -300.0f;
+    build_sea(in, u);
+    assert(std::fabs(u.s[11][1] - 1500.0f * kCinemaSubjectMargin) < 0.01f && cinema_coc(1500.0f, u.s[11][1]) == 0.0f);
+    assert(cinema_coc(1e5f, u.s[11][1]) == kCinemaBlur);  // the far sea and sky still soften
+    in.subject[0][2] = 200.0f;                           // a nearer partner: the camera's centre stays the focus
+    build_sea(in, u);
+    assert(u.s[11][1] == 600.0f);
+    in.cinemaHold = true;  // a conversation whose partner was not found: no blur
+    build_sea(in, u);
+    assert(u.s[11][0] == 0.0f);
     assert(std::strstr(sea_shader(), "vec4 s11;") && std::strstr(cinema_shader(), "vec3 gs_cinema_dof(") &&
            std::strstr(cinema_shader(), "vec3 gs_cinema_bars("));
     std::printf("cinema: easing, row, blur radius, shader text\n");

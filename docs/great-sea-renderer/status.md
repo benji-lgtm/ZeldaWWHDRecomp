@@ -268,6 +268,15 @@ what each adds and its `WWHD_GREAT_SEA_<THEME>` switch.
 - **Captures** (slot 4, cliff path, `WWHD_GREAT_SEA_CINEMA_FORCE=1`): Link and the HUD stay sharp, the fence, the
   house and the cliffs soften; Metal and Vulkan match up close (mean difference 3.4 levels, the scene's own
   animation included); the letterbox bars sit under the HUD.
+- **Fix: the speaker was blurred** (play test: a Fishman talking from the water at night, Link sharp in the boat,
+  the Fishman soft). The focus was the camera's centre, which talk cameras often put near Link. Now the game
+  thread (`camera_draw` hook, `cinema_subjects_frame`) resolves the event's actors (`dEvt_control_c` mPtT, mPt1,
+  mPt2 at play + 0x529C / 0x5294 / 0x5298, `fopAcM_SearchByID` only when an id changes) and the focus moves
+  behind the farthest one's eyes (×1.15). The near-side blur is gone (it would soften Link in front of a far
+  partner), the far blur is subtler (5 → 3.5 px), and a conversation (mode 1) without a partner gets none.
+  Not verified in a real conversation: no portable state stands next to someone to talk to; the before / after
+  captures are the forced switch (`~/code/gs-captures/cinema-talk`), the conversation case is covered by
+  `great_sea_test`. Mode 1 = conversation follows the GameCube decompilation and is not checked on HD.
 - **Not done**: gentler camera cuts (a short dissolve at a cut needs the previous frame kept; the interpolation
   already detects cuts in `interp_camera.h`); no capture of a real conversation (only the forced switch).
 

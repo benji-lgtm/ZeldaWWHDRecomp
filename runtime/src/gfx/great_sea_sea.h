@@ -51,6 +51,9 @@ struct SeaInputs {
     bool shipValid = false;  // the boat (great_sea_sea_wake.h): position (world), heading (radians), speed (units/s)
     float ship[3] = {0, 0, 0}, shipYaw = 0, shipSpeed = 0;
     float cinema = 0, bars = 0;  // the cinematic camera's eased amounts (great_sea_cinema.h CinemaState)
+    float subject[3][3] = {};    // the event's actors to keep sharp (their eyes, world; great_sea_cinema.h cinema_focus)
+    int subjects = 0;
+    bool cinemaHold = false;     // a conversation whose partner was not found: no blur
 };
 
 inline float sea_wrap(float v, float period) {
@@ -113,7 +116,8 @@ inline void build_sea(const SeaInputs& in, SeaUniforms& u) {
     static const float materials = material_strength(std::getenv("WWHD_GREAT_SEA_MATERIALS"));
     build_material(u.s[10], materials);
     static const float cinema = cinema_strength(std::getenv("WWHD_GREAT_SEA_CINEMA"));
-    build_cinema(u.s[11], CinemaState{in.cinema, in.bars}, in.camValid ? fl : 0.0f, cinema);
+    const float focus = in.cinemaHold || !basis ? 0.0f : cinema_focus(fl, in.eye, f, in.subject, std::clamp(in.subjects, 0, kCinemaSubjects));
+    build_cinema(u.s[11], CinemaState{in.cinema, in.bars}, focus, cinema);
     for (auto& r : u.s)  // (each theme's row: never NaN into the shader)
         for (float& v : r) if (!std::isfinite(v)) v = 0.0f;
 }
