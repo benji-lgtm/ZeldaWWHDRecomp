@@ -235,6 +235,29 @@ what each adds and its `WWHD_GREAT_SEA_<THEME>` switch.
 - **Weather in the air** (rain streaks, drops on the screen, a lightning flash; row 10 of the sea block) was
   built and captured on Metal and Vulkan, then shelved: kept as a patch outside the repository.
 
+## Materials: world surfaces (eighth session)
+
+- **What the game gives**: a dump of one village frame (`WWHD_DUMP_DRAWS` + the shader map, kept outside the
+  repository) shows the stage drawn by one program per stage material (consecutive addresses, one draw each),
+  most of them from the packaged shader library, with nothing that names the surface; the world light is a
+  flat mix with no ramp. A per-program or per-texture material id would need new pipeline variants per class on
+  both renderers, so this first version works in the Great Sea pass instead.
+- **Great Sea** (`great_sea_material.h`, row 10 of the sea block, so both renderers share it): world pixels
+  (material tags) are classed by their painted colour (grass, wood, sand/thatch, stone = the rest) and get a
+  facing from the depth (two-pixel taps, the nearer neighbour on each axis); then a cool cel shade on faces
+  turned from the sun, warmth on faces square to it, a warm bounce in wood's shade, light through grass with
+  the sun ahead and a sky sheen at grazing angles. Debug view 8 (Materials) shows the classes.
+- **Captures** (slots 3 village, 4 cliff path, 2 beach; Metal, `--env WWHD_GREAT_SEA_MATERIALS=0` vs default):
+  the class view matches what the eye sees (beams and posts wood, thatch and the path sand, the lawn grass, the
+  cliffs and walls stone); the cliff path with the sun ahead gets the glowing grass (mean change 7.7 levels),
+  the village with the sun behind a warmer path and thatch (3.1); the beach almost nothing (0.1: sand faces the
+  sun, no grass). Metal and Vulkan agree (0.9 mean on the cliff path, the scene's own run-to-run noise).
+- **Known limits**: green-painted wood (a plank wall in the village) is classed as grass; metal, glass and cloth
+  are not recognised (no colour tells them apart); a pixel in the game's cast shadow still gets the facing
+  shade and the grass light (both multiply what is there, so a shadow stays a shadow). Night, interiors and
+  dungeons not captured (the tuning session is doing those scenes). The parked weather patch also used row 10:
+  it would move to row 11 if brought back.
+
 ## Remaining issues
 
 **Renderer bugs**: none known.

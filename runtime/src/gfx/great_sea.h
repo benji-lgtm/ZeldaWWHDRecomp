@@ -111,11 +111,12 @@ enum class Debug : int {
     Highlights,  // where the highlight shoulder compresses (orange), the bloom-relevant range
     Exposure,    // crushed blacks (blue) and clipped channels (vermillion) over grey luminance
     GradeOnly,   // the grade without the atmosphere and sea response
+    Materials,   // world materials: grass green, wood brown, sand yellow, stone grey (great_sea_material.h)
     Count
 };
 inline const char* debug_name(Debug d) {
     static const char* const n[] = {"Off", "Before / after split", "Distance", "Atmosphere amount", "Classification",
-                                    "Highlight shoulder", "Exposure check", "Grade only"};
+                                    "Highlight shoulder", "Exposure check", "Grade only", "Materials"};
     return n[std::clamp(int(d), 0, int(Debug::Count) - 1)];
 }
 
@@ -570,7 +571,7 @@ int gs_flags(GS p) { return int(p.v7.z + 0.5); }
 bool gs_has_depth(GS p) { return (gs_flags(p) & 1) != 0; }
 int gs_tag(float a) { return int(clamp(a * 3.0 + 0.5, 0.0, 3.0)); }  // 0 other, 1 world, 2 water, 3 character
 float gs_viewz(float d, GS p) { return p.v0.z * p.v0.w / (p.v0.w - min(d, 0.99999) * (p.v0.w - p.v0.z)); }
-)common" + sea_shader() + R"common(
+)common" + sea_shader() + material_shader() + R"common(
 // enc: the scene's colour; depth and alpha (the material tag) at this pixel; nTag / nDepth: the tags and depths
 // one rim width to the left, right, above and below; contact: the shadows-and-contact multiplier
 // (great_sea_contact.h gs_contact, 1 = none); s: sky and air (great_sea_sky.h; zeros: off), s.s2.w the
@@ -613,6 +614,8 @@ vec3 gs_shade(vec3 enc, float depth, vec2 uv, vec2 pixel, GS p, float alpha, vec
         dist = z * sqrt(1.0 + rx * rx + ry * ry);        // distance along the ray
         float dy = p.v1.x + rx * p.v1.y + ry * p.v1.z;   // world height change per unit of view depth
         height = p.v1.w + z * dy;
+        // world materials: each surface's own response to the sun (great_sea_material.h)
+        if (tags && mat == 1 && dbg != 7) c = gs_material(c, p, seaIn, uv, pixel, dist, GS_TEXA);
         // atmosphere: distance haze, thinner with height above the sea, capped
         float amount = 1.0 - exp(-max(dist - p.v3.y, 0.0) * p.v3.x);
         amount = amount * exp(-max(height, 0.0) * p.v3.z);
@@ -665,6 +668,7 @@ vec3 gs_shade(vec3 enc, float depth, vec2 uv, vec2 pixel, GS p, float alpha, vec
         float l = gs_luma(outLin);
         outLin = m >= 0.999 ? gs_lin(vec3(0.835, 0.369, 0.0)) : l <= 0.002 ? gs_lin(vec3(0.0, 0.447, 0.698)) : vec3(l);
     }
+    if (dbg == 8) outLin = tags && mat == 1 ? mix(gs_material_debug(orig), orig, 0.3) : vec3(gs_luma(orig) * 0.5);
     vec3 o = gs_enc(outLin);
     // dither: triangular noise of one 8-bit display step, so the treated gradients (haze, sky-near tones) do not band
     float t = gs_hash(pixel + vec2(p.v7.w * 0.618, p.v7.w * 0.382)) + gs_hash(pixel.yx + vec2(17.0, 31.0) + vec2(p.v7.w, 0.0)) - 1.0;
@@ -683,7 +687,7 @@ inline const char* shader_glsl_prefix() {
            "layout(set=0,binding=0) uniform sampler2D sceneImg;\n"
            "layout(set=0,binding=1) uniform sampler2D depthImg;\n"
            "layout(set=0,binding=2) uniform GX { vec4 k0; vec4 k1; vec4 k2; vec4 e0; vec4 e1; vec4 e2; vec4 e3; vec4 e4; vec4 e5;"
-           " vec4 e6; vec4 e7; vec4 e8; vec4 e9; } gx;\n"
+           " vec4 e6; vec4 e7; vec4 e8; vec4 e9; vec4 e10; } gx;\n"
            "layout(location=0) out vec4 result;\n"
            "layout(push_constant) uniform PC { vec4 v0; vec4 v1; vec4 v2; vec4 v3; vec4 v4; vec4 v5; vec4 v6; vec4 v7; } pc;\n"
            // the scene and depth from shared code (great_sea_sea.h): globals here, so the parameter is a placeholder
@@ -751,7 +755,7 @@ void main() {
         }
         s.s2.w = gss_shafts(sum, uv, s, aspect);
     }
-    GSSea sea = GSSea(gx.e0, gx.e1, gx.e2, gx.e3, gx.e4, gx.e5, gx.e6, gx.e7, gx.e8, gx.e9);  // the sea block (great_sea_sea.h)
+    GSSea sea = GSSea(gx.e0, gx.e1, gx.e2, gx.e3, gx.e4, gx.e5, gx.e6, gx.e7, gx.e8, gx.e9, gx.e10);  // the sea block (great_sea_sea.h)
     vec4 fTag = vec4(0.0);
     vec4 fDepth = vec4(1.0);
     if (tags && p.v3.w > 0.0 && gs_tag(c.a) == 2) {  // foam: four diagonal neighbours of open water

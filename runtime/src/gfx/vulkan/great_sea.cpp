@@ -29,7 +29,7 @@ struct Extras {
     great_sea::SkyUniforms sky;
     great_sea::SeaUniforms sea;
 };
-static_assert(sizeof(Extras) == 208, "std140: thirteen vec4");
+static_assert(sizeof(Extras) == 224, "std140: fourteen vec4");
 
 const char* kVertex = R"glsl(#version 450
 void main() {

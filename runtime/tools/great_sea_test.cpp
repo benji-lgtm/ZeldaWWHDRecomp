@@ -368,6 +368,37 @@ static void character_lighting() {
 
 // wind (great_sea_wind.h): plants fall in bands along the wind, a gust's peak moves downwind, the yaw is the
 // game's atan2(x, z), strength 0 keeps the game's tilt
+// world materials (great_sea_material.h): the colour classes, the row's clamps, the shader wiring
+static void world_materials() {
+    using namespace great_sea;
+    auto top = [](MaterialWeights w) {
+        const float v[4] = {w.grass, w.wood, w.sand, w.stone};
+        return int(std::max_element(v, v + 4) - v);
+    };
+    assert(top(material_classes(0.20f, 0.55f, 0.05f)) == 0);  // grass green
+    assert(top(material_classes(0.12f, 0.05f, 0.02f)) == 1);  // dark wood brown
+    assert(top(material_classes(0.70f, 0.55f, 0.20f)) == 2);  // sand, thatch
+    assert(top(material_classes(0.30f, 0.31f, 0.33f)) == 3);  // grey stone
+    assert(top(material_classes(0.05f, 0.08f, 0.30f)) == 3);  // blue-painted rock: no other class
+    const MaterialWeights g = material_classes(0.4f, 0.4f, 0.4f);
+    assert(g.grass == 0.0f && g.wood == 0.0f && g.sand == 0.0f && g.stone == 1.0f);
+    float row[4];
+    build_material(row, 1.0f);
+    assert(row[0] == 1.0f && row[1] == 0.0f);
+    build_material(row, NAN);
+    assert(row[0] == 0.0f);
+    build_material(row, 9.0f);
+    assert(row[0] == 2.0f);
+    assert(material_strength(nullptr) == 1.0f && material_strength("0") == 0.0f && material_strength("5") == 2.0f);
+    SeaInputs in;
+    SeaUniforms u;
+    build_sea(in, u);
+    assert(u.s[10][0] == material_strength(std::getenv("WWHD_GREAT_SEA_MATERIALS")));
+    assert(std::strstr(sea_shader(), "vec4 s10;") && std::strstr(material_shader(), "vec3 gs_material("));
+    assert(std::strstr(shader_glsl_prefix(), "vec4 e10;") && std::strstr(shader_glsl_main(), "gx.e10"));
+    assert(std::string(debug_name(Debug::Materials)) == "Materials");
+}
+
 static void wind() {
     namespace w = great_sea_wind;
     assert(w::slot_of(0.0f, 0.0f, 1.0f, 0.0f) == 0 && w::slot_of(w::kBand * 1.5f, 999.0f, 1.0f, 0.0f) == 1);
@@ -816,6 +847,7 @@ int main() {
     jewel();
     shadows();
     wind();
+    world_materials();
     colour_conversions();
     shoulder_curve();
     grade_guarantees();

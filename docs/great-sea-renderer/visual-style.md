@@ -111,6 +111,18 @@ sets), more in a strong wind, and gusts roll across a field as waves, bending ea
 they pass. The game's flutter stays on top. Flags, sails and palms already follow the game's wind. Game side
 (the plants' animation slots), so both renderers show it; `WWHD_GREAT_SEA_WIND=0..2` (0 = the game's sway).
 
+## World materials (`runtime/src/gfx/great_sea_material.h`)
+- The game's world light is one flat mix for every surface; Great Sea gives each kind its own response to the
+  sun, judged from the surface's painted colour (world pixels only, never characters, water or effects):
+  grass and leaves, wood, sand and thatch, and stone (everything else: rock, plaster, painted walls).
+- Form: faces turned from the sun take a cool, sky-hued cel shade (strongest on stone, light on grass); faces
+  square to the sun warm in the sun's colour (stone, sand, wood).
+- Grass and leaves: light through the blades when the sun is ahead of the camera (a warm yellow-green lift, less
+  with the sun overhead) and a pale sky sheen at grazing angles.
+- Wood: a warm bounce in its shade instead of grey.
+- Fades out by 9000 units (depth facings get coarse) and at night. `WWHD_GREAT_SEA_MATERIALS=0..2`; the debug
+  view Materials shows the classes (grass green, wood brown, sand yellow, stone grey).
+
 ## Debug palette
 
 The classification view uses the Okabe–Ito colours (readable with the common colour-vision deficiencies):
