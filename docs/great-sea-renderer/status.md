@@ -138,6 +138,13 @@ what each adds and its `WWHD_GREAT_SEA_<THEME>` switch.
   water breaks into cel wave facets with a glittering path and star sparkles; the storm preview is darker with
   whitecaps; with the sun high behind the camera the change is gentle. Village (slot 3) unchanged.
 - **Cost**: Metal 720p pass 0.57–0.87 ms with the themes off, 0.81–1.04 ms on (about +0.35 ms on sea frames).
+- **First play test** (pier and stepping stones): sparkles read as ice (a carpet of stars) → sparkles only in the
+  sun's path (no scatter, 0.6× larger, half as many in the path); four ghost Links around him in the water → the
+  shore taps counted characters as land and painted his silhouette one tap away in each direction: land only now
+  (limiting the reflection first was wrong: it removed the reflections and kept the ghosts); foam slabs clipped to rectangles under the boardwalk, growing and
+  shrinking in jumps, and a thin outline along the raised deck → foam and the wash only where land meets the
+  water (its height under 60 units), the wash smaller (70 units), weighted by how many taps hit, pulse 0.2. A dark
+  patch behind a rupee on a rock: not the sea code (its sun shadow; see the materials section).
 - **Unverified on screen**: the wake (no sailing state: the log reads the ship actor, "boat none" on the
   beach), moonlight (no night state), rain rings, the world reflection of tall objects (only the far island
   and the pier tower in view), soft particles on Vulkan (not wired; see below).

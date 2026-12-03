@@ -79,10 +79,10 @@ One file per theme, each on open water only (the water tag), each with a strengt
 
 | Theme (switch) | What it adds |
 |---|---|
-| Shore (`SHORE`) | deeper blue looking down into open water, turquoise over sand, caustic light in the shallows, broken white foam where water meets land |
+| Shore (`SHORE`) | deeper blue looking down into open water, turquoise over sand, caustic light in the shallows, broken white foam where something meets the water (within 60 units of sea level: a deck above the water gets none) |
 | Reflect (`REFLECT`) | the sky's time-of-day colour in the water, the world (islands, the ship, characters at half) mirrored at grazing views with a wave wobble, a thin horizon glow (strongest at golden hour towards the sun) |
 | Waves (`WAVES`) | two-step cel shading of wave faces towards / away from the sun (the mesh's slope plus a drifting world wave pattern: the game's sea is nearly flat), pale crest lines near the camera, a finer calmer octave far away |
-| Glint (`GLINT`) | a brighter sun path, larger four-point star sparkles with a cross flare (gold at golden hour), a sparse scatter of sparkles outside the path, turquoise glow through backlit wave tops, the moon's silver path at night |
+| Glint (`GLINT`) | a brighter sun path with four-point star sparkles in it only (gold at golden hour; none elsewhere: a carpet of them read as ice), turquoise glow through backlit wave tops, the moon's silver path at night |
 | Wake (`WAKE`) | a foam trail and bow foam behind the boat when sailing (from the ship actor's position and heading) |
 | Weather (`WEATHER`) | at storm: darker greener water, drifting cloud shadows, whitecaps; rain rings near the camera in heavy storms |
 | Soft particles (`SOFT_PARTICLES`, Metal) | splashes and other blended effects fade where they touch the scene instead of cutting off at a hard line |

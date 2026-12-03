@@ -38,11 +38,11 @@ inline void build_sea_glint(const SeaInputs& in, float row[4]) {
 inline const char* sea_shader_glint() {
     return R"sea(
 // row 5 strengths (each x the row's master strength s5.w; at 0 the plain sun path and sparkles)
-#define GSG_BIG 1.1          // sparkles larger (more so at golden hour)
+#define GSG_BIG 0.6          // sparkles larger (more so at golden hour)
 #define GSG_FLARE 1.6        // a longer cross flare (x the sparkle size)
 #define GSG_STAR 1.0         // the core from a round dash to a four-point star
 #define GSG_GOLD 0.8         // sparkles brighter at golden hour (s3.w)
-#define GSG_SCATTER 0.12     // share of cells with a sparkle outside the sun path (wave faces turned to the sun)
+#define GSG_SCATTER 0.0      // share of cells with a sparkle outside the sun path (wave faces turned to the sun)
 #define GSG_MOON_PATH 0.14   // the moon's silver path on the water
 #define GSG_MOON_SPARK 0.55  // sparkles in the moon's path
 #define GSG_CREST 0.2        // turquoise glow through thin wave tops, backlit by a low-to-mid sun
@@ -103,7 +103,7 @@ vec3 gs_sea_glint(vec3 c, GS p, GSSea s, GSSeaPx q, GS_TEXP) {
         float gold = s.s3.w;
         // a sparse scatter outside the path while the sun is up, fewer at noon (no glitter carpet)
         float scatter = g * GSG_SCATTER * gs_ss(0.05, 0.2, L.y) * (0.35 + 0.65 * gold);
-        c = gsg_sparkle(c, p, q, path, path * 0.95 + 0.03, scatter, ld, glint, q.sunCol * 1.5, g, gold);
+        c = gsg_sparkle(c, p, q, path, path * mix(0.95, 0.5, min(g, 1.0)) + 0.03 * (1.0 - min(g, 1.0)), scatter, ld, glint, q.sunCol * 1.5, g, gold);
         if (g > 0.0) {
             // wave-crest glow: thin wave tops lit from behind, a world-anchored wave pattern, one soft cel step
             float elev = gs_ss(0.03, 0.12, L.y) * (1.0 - gs_ss(0.35, 0.6, L.y));

@@ -34,10 +34,10 @@ inline const char* sea_shader_shore() {
 #define GSSH_CAUSTIC 0.45      // caustics: brightness of the lines on sand under shallow water
 #define GSSH_CAUSTIC_SIZE 64.0 // caustics: world size of a cell (8192 / it must be whole: the pattern tiles)
 #define GSSH_CAUSTIC_FAR 3500.0 // caustics: gone by this distance (thin lines would shimmer)
-#define GSSH_PULSE 0.35        // foam: how much the edge band swells and shrinks with the waves
+#define GSSH_PULSE 0.2         // foam: how much the edge band swells and shrinks with the waves
 #define GSSH_PERIOD 4.0        // foam: seconds per wave (1024 / it must be whole: the clock wraps)
-#define GSSH_WASH 0.5          // foam: opacity of the broken wash band behind the edge
-#define GSSH_WASH_R 110.0      // foam: world reach of the wash at its furthest (it retreats to 30%)
+#define GSSH_WASH 0.35         // foam: opacity of the broken wash band behind the edge
+#define GSSH_WASH_R 70.0       // foam: world reach of the wash at its furthest (it retreats to 30%)
 #define GSSH_WASH_FAR 4000.0   // foam: wash gone by this distance (no taps past it)
 // is there land or a boat (tag 1 or 3) rising at about this water pixel's depth, `wr` world units away in
 // any of four screen directions? 4 samples = 4 GS_SCENE + 4 GS_DEPTH taps; the vertical reach is foreshortened
@@ -50,12 +50,14 @@ float gssh_near(GS p, GSSeaPx q, float wr, GS_TEXP) {
         vec2 dir = vec2(i == 0 ? -1.0 : (i == 1 ? 1.0 : 0.0), i == 2 ? -1.0 : (i == 3 ? 1.0 : 0.0));
         vec2 u = clamp(q.uv + dir * o, vec2(0.0), vec2(1.0));
         int t = gs_tag(GS_SCENE(u).a);
-        if (t == 1 || t == 3) {
+        if (t == 1) {  // land only: a character here painted its silhouette one tap away in each direction
             float zt = gs_viewz(GS_DEPTH(u), p);
-            if (abs(zt - q.z) < q.z * 0.08 + wr * 1.5) hit = 1.0;
+            vec2 nd = vec2(u.x * 2.0 - 1.0, 1.0 - u.y * 2.0);
+            float ht = p.v1.w + zt * (p.v1.x + nd.x * p.v0.x * p.v1.y + nd.y * p.v0.y * p.v1.z);  // its world height
+            if (abs(zt - q.z) < q.z * 0.08 + wr * 1.5 && ht < 60.0) hit += 0.5;  // meets the water (not a deck above it)
         }
     }
-    return hit;
+    return min(hit, 1.0);
 }
 // cel caustics: thin bright lines where two drifting world noises cross (loops that slide and reform)
 float gssh_caustic(vec2 P, float t) {
@@ -106,8 +108,9 @@ vec3 gs_sea_foam(vec3 c, GS p, GSSea s, GSSeaPx q, GS_TEXP) {
             int nb = gs_tag(q.fTag[i]);
             float za = gs_viewz(q.nDepth[i], p);
             float zb = gs_viewz(q.fDepth[i], p);
-            if ((na == 1 || na == 3) && abs(za - q.z) < q.z * 0.03 + 12.0 && p.v1.w + za * q.dy > 4.0) cov = 1.0;
-            if ((nb == 1 || nb == 3) && abs(zb - q.z) < q.z * 0.03 + 12.0 && p.v1.w + zb * q.dy > 4.0) cov = max(cov, 0.65);
+            float ha = p.v1.w + za * q.dy, hb = p.v1.w + zb * q.dy;
+            if ((na == 1 || na == 3) && abs(za - q.z) < q.z * 0.03 + 12.0 && ha > 4.0 && ha < 60.0) cov = 1.0;
+            if ((nb == 1 || nb == 3) && abs(zb - q.z) < q.z * 0.03 + 12.0 && hb > 4.0 && hb < 60.0) cov = max(cov, 0.65);
         }
         float S = s.s7.w;
         float pulse = S > 0.0 ? gssh_pulse(q) : 0.5;
@@ -119,7 +122,7 @@ vec3 gs_sea_foam(vec3 c, GS p, GSSea s, GSSeaPx q, GS_TEXP) {
             if (wash > 0.0) {
                 float m = gss_noise(q.P / 16.0 + vec2(-q.t * 0.5, 0.0), 512.0);
                 float w = gs_ss(-0.04, 0.04, 0.5 + 0.25 * pulse - m) * (1.0 - gs_ss(GSSH_WASH_FAR * 0.5, GSSH_WASH_FAR, q.dist));
-                c = mix(c, fc, w * GSSH_WASH * min(S, 1.0) * min(q.k, 1.0));
+                c = mix(c, fc, w * wash * GSSH_WASH * min(S, 1.0) * min(q.k, 1.0));
             }
         }
         // the edge: crisp bright band right at the contact, swelling and shrinking with the waves
