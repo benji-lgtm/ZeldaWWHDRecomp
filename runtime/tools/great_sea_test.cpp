@@ -832,7 +832,47 @@ static void soft_particles() {
     assert(!add_soft_fade(noOut));
 }
 
+static void cinema() {
+    // the subject and everything in front of it stay sharp; the background softens to fully soft
+    assert(cinema_coc(100.0f, 400.0f) == 0.0f && cinema_coc(400.0f, 400.0f) == 0.0f && cinema_coc(500.0f, 400.0f) == 0.0f);
+    assert(cinema_coc(400.0f * (kCinemaSharpBehind + kCinemaSpan), 400.0f) == 1.0f && cinema_coc(1e6f, 400.0f) == 1.0f);
+    float prev = 0;
+    for (float z = 0; z < 3000.0f; z += 10.0f) assert(cinema_coc(z, 400.0f) >= prev), prev = cinema_coc(z, 400.0f);
+    assert(cinema_coc(1000.0f, 0.0f) == 0.0f && cinema_coc(1000.0f, NAN) == 0.0f);
+    // the shader's curve is the host's
+    assert(kCinemaSharpBehind == 1.25f && kCinemaSpan == 2.0f && std::strstr(cinema_shader(), "(z - focus * 1.25) / (focus * 2.0)"));
+    assert(std::strstr(shader_common(), "vec3 gs_cinema(") && std::strstr(shader_glsl_main(), "gs_cinema(") &&
+           std::strstr(shader_msl_main(), "gs_cinema("));
+    for (const char* bad : {"inout ", "texture(", "gl_", "uniform "}) assert(!std::strstr(cinema_shader(), bad));
+    // easing: the first pass takes the focus as it is; the blur eases in with the bars and out after them
+    CinemaState s;
+    cinema_step(s, true, 400.0f, 1.0f / 30.0f);
+    assert(s.focus == 400.0f && s.amount > 0.05f && s.amount < 0.2f);
+    for (int i = 0; i < 90; i++) cinema_step(s, true, 400.0f, 1.0f / 30.0f);
+    assert(s.amount > 0.99f);
+    // a cut to a subject twice as far: the focus is pulled, not snapped, and settles within a second
+    cinema_step(s, true, 800.0f, 1.0f / 30.0f);
+    assert(s.focus > 400.0f && s.focus < 800.0f);
+    for (int i = 0; i < 30; i++) cinema_step(s, true, 800.0f, 1.0f / 30.0f);
+    assert(near(s.focus, 800.0f, 4.0f));
+    for (int i = 0; i < 90; i++) cinema_step(s, false, 800.0f, 1.0f / 30.0f);
+    assert(s.amount == 0.0f);
+    // off and vistas: no blur; a bad camera keeps the last focus
+    CinemaState v;
+    cinema_step(v, true, kCinemaVistaEnd + 1.0f, 1e9f);
+    assert(v.amount == 0.0f);
+    cinema_step(v, true, 1000.0f, 1e9f);
+    assert(v.amount == 1.0f && v.focus == 1000.0f);
+    cinema_step(v, true, NAN, 1.0f / 30.0f);
+    assert(v.focus == 1000.0f && v.amount < 1.0f);
+    // the block: level 0 sends no blur, levels scale the radius
+    assert(build_cinema(v, 0).v[1] == 0.0f && build_cinema(v, 1).v[1] > 0.0f);
+    assert(build_cinema(v, 1).v[2] < build_cinema(v, 2).v[2] && build_cinema(v, 9).v[2] == kCinemaRadius720[2]);
+    assert(build_cinema(CinemaState{}, 2).v[1] == 0.0f);
+}
+
 int main() {
+    cinema();
     soft_particles();
     sea_wake();
     sea_weather_row();

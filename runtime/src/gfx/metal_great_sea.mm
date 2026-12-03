@@ -114,6 +114,7 @@ void great_sea_scene(const uint32_t* regs) {
     [e setFragmentBytes:&u length:sizeof u atIndex:0];
     [e setFragmentBytes:&great_sea::sky_uniforms() length:sizeof(great_sea::SkyUniforms) atIndex:1];  // sky and air
     [e setFragmentBytes:&sea length:sizeof sea atIndex:2];  // the sea
+    [e setFragmentBytes:&great_sea::cinema_uniforms() length:sizeof(great_sea::CinemaUniforms) atIndex:3];  // the cinematic camera
     [e setFragmentTexture:G.copy atIndex:0];
     [e setFragmentTexture:depth ? depth->tex : nil atIndex:1];
     [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];

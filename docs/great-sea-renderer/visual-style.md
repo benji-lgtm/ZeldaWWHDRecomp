@@ -123,6 +123,24 @@ they pass. The game's flutter stays on top. Flags, sails and palms already follo
 - Fades out by 9000 units (depth facings get coarse) and at night. `WWHD_GREAT_SEA_MATERIALS=0..2`; the debug
   view Materials shows the classes (grass green, wood brown, sand yellow, stone grey).
 
+## Cinematic camera (`runtime/src/gfx/great_sea_cinema.h`)
+- When: while the game's own letterbox bars are up (its cutscenes and conversations: `dCamera_c` mTrimHeight,
+  read after each `camera_draw`). Gameplay, sailing and menus are never touched.
+- Depth of field focused on the camera's look-at point, which event cameras put on the speaker or Link. What lies
+  behind the subject softens: sharp up to 1.25 × the focus distance, fully soft 2 focus distances further. The
+  subject and the foreground stay sharp, and the subject never smears into the background around it (each tap is
+  weighted by its own blur).
+- Cel-friendly: a small, even blur (3 pixels at 720 lines for Subtle, 5.5 for Strong) that averages the painted
+  colours as displayed; no highlight boost, so no bokeh discs. A vista (look-at point beyond 3000–6000 units) is
+  left sharp.
+- Feel: the blur eases in and out with the bars (0.35 s), and after a camera cut the focus is pulled to the new
+  subject (0.15 s) instead of jumping.
+- `WWHD_GREAT_SEA_CINEMATIC=0` off, `1` Subtle (default), `2` Strong; Settings > Great Sea Renderer > Cinematic
+  camera changes it for the session (not saved). The before / after split debug view leaves the left half
+  unblurred. `WWHD_GREAT_SEA_CINEMATIC_FORCE=1` acts as if the bars were up (previews and captures).
+- Not done: boat sway (it would mean moving the gameplay camera while sailing) and a letterbox of our own (the
+  game already draws its bars in cutscenes and conversations).
+
 ## Debug palette
 
 The classification view uses the Okabe–Ito colours (readable with the common colour-vision deficiencies):

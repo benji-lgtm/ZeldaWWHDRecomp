@@ -559,6 +559,7 @@ extern "C" void hook_024FFC40(Cpu* c) {
         for (char& ch : stage)
             if (ch && (ch < 0x20 || ch > 0x7E)) { stage[0] = 0; break; }
         great_sea::set_stage(stage);
+        great_sea::set_trim((float)ldf32(cam + interp::kCamBody + interp::kTrimHeight));  // the letterbox: a cutscene or conversation (great_sea_cinema.h)
     }
     if (framegen::requested() || great_sea::scene_pass_active())
         framegen::camera_drawn(cam, (interp::interp_on() ? framegen::kInterp : 0u) |

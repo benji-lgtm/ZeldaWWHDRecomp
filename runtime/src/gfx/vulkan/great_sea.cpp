@@ -28,8 +28,9 @@ constexpr VkShaderStageFlags kStages = VK_SHADER_STAGE_FRAGMENT_BIT;
 struct Extras {
     great_sea::SkyUniforms sky;
     great_sea::SeaUniforms sea;
+    great_sea::CinemaUniforms cinema;  // GLSL gx.c0
 };
-static_assert(sizeof(Extras) == 224, "std140: fourteen vec4");
+static_assert(sizeof(Extras) == 240, "std140: fifteen vec4");
 
 const char* kVertex = R"glsl(#version 450
 void main() {
@@ -234,6 +235,7 @@ void great_sea_scene(const uint32_t* regs) {
         Extras x;
         x.sky = great_sea::sky_uniforms();
         great_sea::frame_sea(x.sea);
+        x.cinema = great_sea::cinema_uniforms();
         std::memcpy(extras.mapped, &x, sizeof x);
     }
     VkCommandBuffer cmd = command_buffer();

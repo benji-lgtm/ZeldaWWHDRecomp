@@ -1283,6 +1283,15 @@ void tab_graphics() {
                               "or a wall, tinted by the sky (Metal only for now), and a clean, steady cel edge on the sun's "
                               "shadows (Metal and Vulkan). 0% = off, the game's soft shadows.");
             if (changed) post_changed([c] { great_sea::set_controls(c); });
+            {
+                int lvl = great_sea::cinema_level();
+                std::string names;
+                for (int i = 0; i < great_sea::kCinemaLevels; i++) names += std::string(great_sea::cinema_level_name(i)) + '\0';
+                if (combo("Cinematic camera", &lvl, names.c_str())) great_sea::set_cinema_level(lvl);
+                help("In cutscenes and conversations (while the game's letterbox bars are up) the background behind the "
+                     "speaker softens, focused where the camera looks. The gameplay camera is never changed. Not saved: "
+                     "WWHD_GREAT_SEA_CINEMATIC=0..2 sets it at start.");
+            }
             char d[128];
             great_sea::describe(d, sizeof d);
             note("Scene profile: %s", *d ? d : "(waiting for a 3D scene)");

@@ -63,6 +63,8 @@ struct RenderState {
     bool sunValid = false;
     SkyUniforms sky{};
     SeaInputs sea;  // the frame's sea block inputs (great_sea_sea.h)
+    CinemaState cinema;
+    CinemaUniforms cinemaU;
     Weights smoothed;
     bool haveSmoothed = false;
     std::chrono::steady_clock::time_point last{};
@@ -71,6 +73,8 @@ struct RenderState {
 } R;
 
 std::atomic<uint64_t> g_time_ns{0}, g_time_n{0};
+std::atomic<int> g_cinema{cinema_env_level()};
+std::atomic<float> g_trim{0.0f};  // game thread -> render thread: the letterbox height
 std::atomic<float> g_cam_near{0.0f}, g_cam_far{0.0f};  // soft particles (great_sea_soft.h): read by draw threads
 
 }  // namespace
@@ -130,6 +134,11 @@ void apply_enhanced_defaults() {
     render::set_full_light(true);
     LOG("[greatsea] existing enhancements set to their recommended values (16x AF, AO centre + noise fix, full-size torchlight)");
 }
+
+int cinema_level() { return g_cinema.load(std::memory_order_relaxed); }
+void set_cinema_level(int level) { g_cinema.store(std::clamp(level, 0, kCinemaLevels - 1)); }
+void set_trim(float height) { g_trim.store(std::isfinite(height) ? height : 0.0f, std::memory_order_relaxed); }
+const CinemaUniforms& cinema_uniforms() { return R.cinemaU; }
 
 void set_stage(const char* name) { g_scene_class.store(int(classify_stage(name)), std::memory_order_relaxed); }
 
@@ -288,6 +297,17 @@ bool frame_uniforms(uint64_t frame, uint32_t guestW, uint32_t guestH, uint32_t p
                 sea.shipYaw, sea.shipSpeed);
     }
 
+    {  // the cinematic camera: the subject at the look-at point while the game's bars are up
+        const float* e = R.cam.eye;
+        const float* c = R.cam.center;
+        const float focus = std::sqrt((c[0] - e[0]) * (c[0] - e[0]) + (c[1] - e[1]) * (c[1] - e[1]) + (c[2] - e[2]) * (c[2] - e[2]));
+        const int level = cinema_level();
+        // developer switch WWHD_GREAT_SEA_CINEMATIC_FORCE=1: as if the bars were up (previews and captures)
+        static const bool forceBars = env_int("WWHD_GREAT_SEA_CINEMATIC_FORCE", 0) != 0;
+        const bool on = level > 0 && depthValid && (forceBars || g_trim.load(std::memory_order_relaxed) > kCinemaTrimOn);
+        cinema_step(R.cinema, on, focus, dt);
+        R.cinemaU = build_cinema(R.cinema, level);
+    }
     g_bloom_scale.store(p.bloom * in.controls.bloom, std::memory_order_relaxed);
     float sum = 0;
     for (float w : R.smoothed.w) sum += std::max(w, 0.0f);
@@ -299,9 +319,9 @@ bool frame_uniforms(uint64_t frame, uint32_t guestW, uint32_t guestH, uint32_t p
         char d[128];
         describe(d, sizeof d);
         LOG("[greatsea] pass %llu: %ux%u (guest %ux%u), %s, depth %s, camera near %.1f far %.0f tanY %.3f, cloud strength %.3f, "
-            "daylight %.2f warmth %.2f, stage class %d, profile %s, %s input, sun %s dir %.2f %.2f %.2f uv %.2f %.2f shafts %.3f, view %.2f %.2f %.2f",
+            "daylight %.2f warmth %.2f, stage class %d, cinema %.2f trim %.1f focus %.0f, profile %s, %s input, sun %s dir %.2f %.2f %.2f uv %.2f %.2f shafts %.3f, view %.2f %.2f %.2f",
             (unsigned long long)R.passes, pixelW, pixelH, guestW, guestH, outdoors ? "outdoors" : "no sky", depthValid ? "yes" : "no",
-            R.cam.znear, R.cam.zfar, R.cam.tanY, R.cloudStrength, R.daylight, R.warmth, int(sc), d, linearInput ? "linear" : "display-encoded",
+            R.cam.znear, R.cam.zfar, R.cam.tanY, R.cloudStrength, R.daylight, R.warmth, int(sc), R.cinemaU.v[1], g_trim.load(), R.cinema.focus, d, linearInput ? "linear" : "display-encoded",
             si.sunValid ? (sunForced ? "forced" : "game") : "none", si.sun[0], si.sun[1], si.sun[2], R.sky.v[0][0], R.sky.v[0][1], R.sky.v[0][2],
             R.cam.center[0] - R.cam.eye[0], R.cam.center[1] - R.cam.eye[1], R.cam.center[2] - R.cam.eye[2]);
     }

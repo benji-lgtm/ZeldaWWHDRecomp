@@ -20,6 +20,7 @@
 #include <cstring>
 #include <string>
 
+#include "great_sea_cinema.h"
 #include "great_sea_contact.h"
 #include "great_sea_sky.h"
 #include "great_sea_sea.h"
@@ -571,7 +572,7 @@ int gs_flags(GS p) { return int(p.v7.z + 0.5); }
 bool gs_has_depth(GS p) { return (gs_flags(p) & 1) != 0; }
 int gs_tag(float a) { return int(clamp(a * 3.0 + 0.5, 0.0, 3.0)); }  // 0 other, 1 world, 2 water, 3 character
 float gs_viewz(float d, GS p) { return p.v0.z * p.v0.w / (p.v0.w - min(d, 0.99999) * (p.v0.w - p.v0.z)); }
-)common" + sea_shader() + material_shader() + R"common(
+)common" + sea_shader() + material_shader() + cinema_shader() + R"common(
 // enc: the scene's colour; depth and alpha (the material tag) at this pixel; nTag / nDepth: the tags and depths
 // one rim width to the left, right, above and below; contact: the shadows-and-contact multiplier
 // (great_sea_contact.h gs_contact, 1 = none); s: sky and air (great_sea_sky.h; zeros: off), s.s2.w the
@@ -687,7 +688,7 @@ inline const char* shader_glsl_prefix() {
            "layout(set=0,binding=0) uniform sampler2D sceneImg;\n"
            "layout(set=0,binding=1) uniform sampler2D depthImg;\n"
            "layout(set=0,binding=2) uniform GX { vec4 k0; vec4 k1; vec4 k2; vec4 e0; vec4 e1; vec4 e2; vec4 e3; vec4 e4; vec4 e5;"
-           " vec4 e6; vec4 e7; vec4 e8; vec4 e9; vec4 e10; } gx;\n"
+           " vec4 e6; vec4 e7; vec4 e8; vec4 e9; vec4 e10; vec4 c0; } gx;\n"
            "layout(location=0) out vec4 result;\n"
            "layout(push_constant) uniform PC { vec4 v0; vec4 v1; vec4 v2; vec4 v3; vec4 v4; vec4 v5; vec4 v6; vec4 v7; } pc;\n"
            // the scene and depth from shared code (great_sea_sea.h): globals here, so the parameter is a placeholder
@@ -768,6 +769,7 @@ void main() {
             fDepth[i] = textureLod(depthImg, (vec2(q) + 0.5) / size, 0.0).r;
         }
     }
+    c.rgb = gs_cinema(c.rgb, d, uv, size, p, gx.c0, GS_TEXA);  // the cinematic camera (great_sea_cinema.h)
     result = vec4(gs_shade(c.rgb, d, uv, gl_FragCoord.xy, p, c.a, nTag, nDepth, contact, s, sea, fTag, fDepth, GS_TEXA), tags ? 0.0 : c.a);
 }
 )glsl";
@@ -790,7 +792,7 @@ vertex GsVOut gs_vs(uint vid [[vertex_id]]) {
     return o;
 }
 fragment float4 gs_fs(GsVOut in [[stage_in]], constant GS& p [[buffer(0)]], constant GSSky& sky [[buffer(1)]],
-                      constant GSSea& sea [[buffer(2)]],
+                      constant GSSea& sea [[buffer(2)]], constant float4& cine [[buffer(3)]],
                       texture2d<float> scene [[texture(0)]], depth2d<float> depth [[texture(1)]]) {
     uint2 px = uint2(in.pos.xy);
     float2 size = float2(scene.get_width(), scene.get_height());
@@ -863,6 +865,7 @@ fragment float4 gs_fs(GsVOut in [[stage_in]], constant GS& p [[buffer(0)]], cons
             fDepth[i] = depth.read(min(uint2((float2(q) + 0.5) / size * dsize), uint2(dsize) - 1));
         }
     }
+    c.rgb = gs_cinema(c.rgb, d, uv, size, p, cine, scene, depth);  // the cinematic camera (great_sea_cinema.h)
     return float4(gs_shade(c.rgb, d, uv, in.pos.xy, p, c.a, nTag, nDepth, contact, s, sea, fTag, fDepth, scene, depth), tags ? 0.0 : c.a);
 }
 )msl";
@@ -904,6 +907,12 @@ bool frame_uniforms(uint64_t frame, uint32_t guestW, uint32_t guestH, uint32_t p
                     bool linearInput, bool tagsWritten, Uniforms& out);
 // the sky and air values of the frame frame_uniforms last accepted (great_sea_sky.h; Metal buffer 1)
 const SkyUniforms& sky_uniforms();
+// the cinematic camera (great_sea_cinema.h): the level (0..2; WWHD_GREAT_SEA_CINEMATIC, never saved), the
+// game thread's letterbox height after each camera_draw, and the block of the pass frame_uniforms last accepted
+int cinema_level();
+void set_cinema_level(int level);
+void set_trim(float height);
+const CinemaUniforms& cinema_uniforms();
 // the bloom intensity factor of the current profile and controls (1 while the pass is off)
 float bloom_scale();
 // the blended profile for the Settings window ("Day 72%, Sunset 28%"); "" while off

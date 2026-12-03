@@ -258,6 +258,29 @@ what each adds and its `WWHD_GREAT_SEA_<THEME>` switch.
   dungeons not captured (the tuning session is doing those scenes). The parked weather patch also used row 10:
   it would move to row 11 if brought back.
 
+## Cinematic camera (ninth session)
+
+- **What the game gives**: its event and conversation cameras raise letterbox bars, eased by the camera itself
+  (`dCamera_c` mTrimHeight, +0x248 +0x5FC on the camera process, already blended by interp.cpp). That height,
+  read after each `camera_draw`, is the cutscene signal (0 in gameplay; > 0.5 = bars up). The camera's look-at
+  point is the subject: event cameras put it on the speaker or Link.
+- **Great Sea** (`great_sea_cinema.h`): a background-only depth of field in the existing pass (no new pass or
+  copy): twelve taps on a golden-angle spiral, each weighted by its own blur, before the treatment, so haze and
+  grade apply to the softened picture. Host side eases the amount with the bars and pulls the focus after cuts
+  (tested in great_sea_test). Uniforms: Metal fragment buffer 3, Vulkan the end of binding 2 (Extras 240 bytes).
+  Settings: a "Cinematic camera" choice (Off / Subtle / Strong, not saved); `WWHD_GREAT_SEA_CINEMATIC=0..2`.
+- **Captures** (`~/code/gs-captures/cinematic`, slot 1 Quest Log 3, Link with his back to the camera before the
+  cliff; Metal and Vulkan; `WWHD_GREAT_SEA_CINEMATIC_FORCE=1` because no state is in a conversation): Link
+  and the grass at his feet stay sharp with a clean outline, the cliff, village, sea and sky soften; Strong is
+  clearly stronger, Subtle reads as a lens rather than a blur. Metal and Vulkan agree (the sky differs between
+  runs by the clouds' own motion). The log line of each pass shows `cinema <amount> trim <height> focus <dist>`;
+  in gameplay trim reads 0.
+- **Not verified**: a real cutscene or conversation (no save state in one: the bars were forced); the focus on a
+  conversation's two-shot (if an event camera looks between the speakers, both are about the same distance and
+  stay sharp). Sea sparkles and foam are drawn after the blur, so far water keeps sharp glints.
+- **Skipped**: boat sway (would move the gameplay camera while sailing; the brief rules that out) and our own
+  letterbox (the game already draws bars in exactly these scenes).
+
 ## Remaining issues
 
 **Renderer bugs**: none known.
