@@ -42,6 +42,8 @@
 #include <unordered_map>
 #include <vector>
 
+#include "gfx/great_sea.h"
+#include "great_sea_wind.h"
 #include "guest_addr.h"
 #include "interp_chain.h"
 #include "interp_pacing.h"
@@ -422,10 +424,83 @@ struct SwayRec {
     std::vector<int32_t> owner;
 } g_sway[3];
 
+// Developer switch WWHD_GREAT_SEA_STORM=1: the game's own storm (as the environment sweep sets one, dsweep.cpp:
+// the storm palette, dKyw_rain_set 250, thunder mode 1), set again every 60 steps (a state load resets it), to test weather without a save
+// in a storm. Runs from the grass calc (a logic step of a stage with a grass packet).
+void great_sea_force_storm(Cpu* c) {
+    static const bool on = getenv("WWHD_GREAT_SEA_STORM") && atoi(getenv("WWHD_GREAT_SEA_STORM")) > 0;
+    static uint32_t steps = 0;
+    if (!on || (steps++ % 60) != 0) return;
+    Cpu k1 = *c, k2 = *c;  // (copies: the hook's caller keeps its registers)
+    guest_call(&k1, GC(0x0255FD48), {1u});    // dKy_change_colpat
+    guest_call(&k2, GC(0x0257E7C0), {250u});  // dKyw_rain_set
+    const uint32_t env = GD(0x10475A68);
+    st32(env + 0xAB4, 1u);  // mThunderEff.mMode
+    if (steps == 1) LOG("[gs weather] developer storm: rain 250, thunder on");
+}
+// Great Sea wind (great_sea_wind.h): gusts rolling downwind through grass, flowers and small trees
+void great_sea_wind_step(int k, uint32_t pk) {
+    static const float strength = [] {
+        const char* e = getenv("WWHD_GREAT_SEA_WIND");
+        return e ? std::clamp((float)atof(e), 0.0f, 2.0f) : 1.0f;
+    }();
+    if (strength <= 0.0f || great_sea::mode() != great_sea::Mode::GreatSea || !pk) return;
+    namespace w = great_sea_wind;
+    const SwayKind& sk = kSway[k];
+    const uint32_t env = GD(0x10475A68);  // g_env_light: the wind's direction (+0x9FC) and power (+0xA18)
+    float dx = ldf32(env + 0x9FC), dz = ldf32(env + 0xA04);
+    const float len = std::sqrt(dx * dx + dz * dz);
+    if (!(len > 1e-4f) || !std::isfinite(len)) dx = 1.0f, dz = 0.0f;
+    else dx /= len, dz /= len;
+    float p = ldf32(env + 0xA18);
+    p = std::isfinite(p) ? std::clamp(p, 0.0f, 1.0f) : 0.5f;
+    const uint32_t t = ld32(kCounterTimer);
+    // plants on a shared slot: the slot of their place along the wind
+    for (int d = 0; d < sk.data_count; d++) {
+        const uint32_t e = pk + sk.data + sk.data_stride * d;
+        if (!ld8(e)) continue;
+        const int8_t slot = (int8_t)ld8(e + sk.data_slot);
+        if (slot < 0 || slot >= w::kSlots) continue;
+        const float x = ldf32(e + 4), z = ldf32(e + 0xC);
+        if (!std::isfinite(x) || !std::isfinite(z)) continue;
+        st8(e + sk.data_slot, (uint8_t)w::slot_of(x, z, dx, dz));
+    }
+    const int16_t yaw = w::yaw(dx, dz);
+    // each angle from the game's value: a field the calc didn't rewrite this step still holds what was written
+    // here last, and its game value is the one kept then (else the change would compound step after step)
+    static uint32_t lastPk[3] = {};
+    static int16_t game[3][w::kSlots][2], wrote[3][w::kSlots][2];
+    if (lastPk[k] != pk) lastPk[k] = pk, memset(game[k], 0, sizeof game[k]), memset(wrote[k], 0, sizeof wrote[k]);
+    auto set = [&](int j, int f, uint32_t a, auto&& fn) {
+        const int16_t cur = (int16_t)ld16(a);
+        if (cur != wrote[k][j][f]) game[k][j][f] = cur;
+        wrote[k][j][f] = fn(game[k][j][f]);
+        st16(a, (uint16_t)wrote[k][j][f]);
+    };
+    for (int j = 0; j < w::kSlots; j++) {
+        const uint32_t slot = pk + sk.base + sk.stride * j;
+        const float g = w::gust(j, t);
+        if (k == 1) {  // trees: the top's tilt (+4) and its direction (+6: the game points slot j at j eighths of a
+                       // turn, with a small wobble): downwind, the wobble kept, tilting further in a gust
+            set(j, 0, slot + 4, [&](int16_t v) { return w::rustle(v, p, g, strength); });
+            set(j, 1, slot + 6, [&](int16_t v) { return int16_t(yaw + int16_t(v - int16_t(j * 8192))); });
+        } else {  // grass (tilt) and flowers (bend): downwind
+            st16(slot + 2, (uint16_t)yaw);
+            set(j, 0, slot + 4, [&](int16_t v) { return w::lean(v, p, g, strength, k == 0 ? 1.0f : 0.7f); });
+        }
+    }
+    static bool logged[3] = {};
+    if (!logged[k]) {
+        logged[k] = true;
+        LOG("[gs wind] %s: wind (%.2f, %.2f) power %.2f, strength %.1f", k == 0 ? "grass" : k == 1 ? "trees" : "flowers", dx, dz, p, strength);
+    }
+}
 void sway_calc(Cpu* c, int k, void (*orig)(Cpu*)) {
     const SwayKind& sk = kSway[k];
     uint32_t pk = c->r[3];
     orig(c);
+    if (k == 0) great_sea_force_storm(c);
+    great_sea_wind_step(k, pk);  // (before the interpolation records the slots)
     if (!on(16) || !halfway()) return;
     SwayRec& r = g_sway[k];
     const bool valid = r.pkt == pk && r.step + 1 == interp::hold_pass_count();

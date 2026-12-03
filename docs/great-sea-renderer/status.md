@@ -204,6 +204,37 @@ what each adds and its `WWHD_GREAT_SEA_<THEME>` switch.
   it must stay deterministic for the interpolated passes); the cascade struct layout is not mapped yet.
   **Not seen in motion yet**: only stills were captured. More shadow casters (game-side) are a later milestone.
 
+## Wind (seventh session)
+
+- **What the game does**: grass, flowers and small trees (dGrass / dFlower / dTree packets) each keep 8 shared
+  sway slots, written by the packet's calc every logic step as a sine of g_Counter.mTimer; every plant is given
+  one at random. Grass and flowers: +2 yaw (always 0, so they tilt one fixed way), +4 tilt (0..3200, a flutter).
+  Trees: +4 tilt (0..200), +6 its direction (slot j at j eighths of a turn plus a wobble). The game's wind
+  (g_env_light +0x9FC direction, +0xA18 power; dKyw_get_wind_vec / _pow) only scales the grass on some stages.
+  Flags and sails (cloth) and palms already follow the wind.
+- **Great Sea** (`great_sea_wind.h`, applied in `interp_fx.cpp` right after the game's calc and before the
+  interpolation records the slots, so 60 fps frames blend it): every plant on a shared slot gets the slot of its
+  place along the wind (bands of 160 units); slot j carries a gust peak that moves one band downwind every
+  ~9 steps under a slow swell; grass and flowers get the wind's yaw and a tilt of 0.6x the game's flutter plus
+  power x (500 + 3000 x gust); trees point downwind (the game's wobble kept) and tilt up to ~4x further in a gust.
+  Each angle is computed from the game's value: a field the calc doesn't rewrite (a tree's direction) would
+  otherwise compound (seen: it ran to the clamp). Deterministic (game state only, logic steps only).
+- **Captures** (slot 4, the cliff path, 6 frames apart by 10): the fence-line grass leans downwind and changes
+  between frames; Metal and Vulkan show it the same. The palms in that scene differ from run to run with wind
+  off too (3.8% of the frame), so they are not a measure. **Not seen in motion at speed**, nor in a storm (no
+  state), nor a field with long grass.
+
+## Storm testing and a storm crash (seventh session)
+
+- **Developer switch** `WWHD_GREAT_SEA_STORM=1` (`interp_fx.cpp`): sets the game's own storm (dKy_change_colpat
+  1, dKyw_rain_set 250, thunder mode 1) every 60 logic steps on a stage with grass, so storms can be tested
+  without a stormy save. The game's thunder: g_env_light mThunderEff, +0xAB1 its state (11 when a strike
+  starts, then 12, then waiting), +0xAB8 a 0..1 envelope (~23 steps up, ~70 down), +0xABC a 0.6..0.95 flicker.
+- **Crash found and fixed** (all modes, Vanilla too, Metal): storms drop a too-small depth target in
+  `metal_draw.mm` after `writesDepth` was computed; two later uses read it as null (signal 11). Both now check it.
+- **Weather in the air** (rain streaks, drops on the screen, a lightning flash; row 10 of the sea block) was
+  built and captured on Metal and Vulkan, then shelved: kept as a patch outside the repository.
+
 ## Remaining issues
 
 **Renderer bugs**: none known.

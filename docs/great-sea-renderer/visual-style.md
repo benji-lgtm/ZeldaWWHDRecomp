@@ -104,6 +104,13 @@ Cel shadows: one clean edge, the same every frame. The game's noisy two-tap look
 and a step, and the shadow buffer's blur is steepened again; distant shadows still fade out gently. The Shadows
 control sets the edge (0 = the game's soft shadow, 1 crisp, 2 crisper).
 
+## Wind (`runtime/src/great_sea_wind.h`)
+
+The game's own wind moves the grass: blades, flowers and small trees lean downwind (the direction the Wind Waker
+sets), more in a strong wind, and gusts roll across a field as waves, bending each band of grass further as
+they pass. The game's flutter stays on top. Flags, sails and palms already follow the game's wind. Game side
+(the plants' animation slots), so both renderers show it; `WWHD_GREAT_SEA_WIND=0..2` (0 = the game's sway).
+
 ## Debug palette
 
 The classification view uses the Okabe–Ito colours (readable with the common colour-vision deficiencies):

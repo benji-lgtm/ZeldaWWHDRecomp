@@ -5,6 +5,7 @@
 #include "gfx/great_sea_lighting.h"
 #include "gfx/great_sea_jewel.h"
 #include "gfx/great_sea_shadows.h"
+#include "great_sea_wind.h"
 #include "gfx/great_sea_soft.h"
 
 #include <cassert>
@@ -363,6 +364,23 @@ static void character_lighting() {
     }
     std::string otherReg = head + "R8f.x = (tex5.sample(samplr5, float2(R7f.x,R7f.y), bias(supportBuffer.tex5LodBias)).x);\n" + tail;
     assert(!add_character_lighting(otherReg));  // a sample not at the ramp coordinate is not the ramp
+}
+
+// wind (great_sea_wind.h): plants fall in bands along the wind, a gust's peak moves downwind, the yaw is the
+// game's atan2(x, z), strength 0 keeps the game's tilt
+static void wind() {
+    namespace w = great_sea_wind;
+    assert(w::slot_of(0.0f, 0.0f, 1.0f, 0.0f) == 0 && w::slot_of(w::kBand * 1.5f, 999.0f, 1.0f, 0.0f) == 1);
+    assert(w::slot_of(-w::kBand * 0.5f, 0.0f, 1.0f, 0.0f) == 7 && w::slot_of(w::kBand * 8.5f, 0.0f, 1.0f, 0.0f) == 0);
+    auto peak = [&](uint32_t t) { int best = 0; for (int j = 1; j < w::kSlots; j++) if (w::gust(j, t) > w::gust(best, t)) best = j; return best; };
+    const int p0 = peak(1000), p1 = peak(1000 + uint32_t(w::kGustSteps / w::kSlots) + 1);
+    assert((p1 - p0 + w::kSlots) % w::kSlots == 1);  // one band downwind after an eighth of a wave
+    for (uint32_t t = 0; t < 2000; t += 37)
+        for (int j = 0; j < w::kSlots; j++) assert(w::gust(j, t) >= 0.0f && w::gust(j, t) <= 1.0f);
+    assert(w::yaw(1.0f, 0.0f) == 16384 && w::yaw(0.0f, 1.0f) == 0 && w::yaw(0.0f, -1.0f) == -32768);
+    assert(w::lean(3000, 0.6f, 0.5f, 0.0f, 1.0f) == 3000 && w::lean(32000, 1.0f, 1.0f, 2.0f, 1.0f) == 7500);
+    assert(w::lean(0, 1.0f, 1.0f, 1.0f, 1.0f) > w::lean(0, 1.0f, 0.0f, 1.0f, 1.0f));
+    assert(w::rustle(200, 0.6f, 0.0f, 1.0f) == 200 && w::rustle(200, 0.6f, 1.0f, 1.0f) > 200 && w::rustle(30000, 1.0f, 1.0f, 2.0f) == 3000);
 }
 
 // shadows (great_sea_shadows.h) on made-up programs: a mask with two compare taps at c + o and c + 1.5 o weighted
@@ -797,6 +815,7 @@ int main() {
     character_lighting();
     jewel();
     shadows();
+    wind();
     colour_conversions();
     shoulder_curve();
     grade_guarantees();
