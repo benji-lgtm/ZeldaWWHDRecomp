@@ -3,6 +3,7 @@
 #include "mods.h"
 #include "climb.h"
 #include "game_progress_host.h"
+#include "heat_tunic.h"
 #include "achievements_host.h"
 #include "../overlay/hostui.h"
 #include <cstdlib>
@@ -89,6 +90,12 @@ const Entry catalogue[] = {
      "How far your save file is: a percent and a checklist of what you have collected and what is still missing, and a "
      "map of where each thing is found. On the item menu's settings page (Game tab); optionally the percent on screen.",
      "WWHD_MOD_GAME_PROGRESS", game_progress::enabled, game_progress::set_enabled},
+    {"heat-tunic", "Heat tunic", "Gameplay",
+     "As in Ocarina of Time: Dragon Roost Cavern, Gohma's room and the inside of Fire Mountain are too hot. Without "
+     "the red Heat Tunic, Link catches fire after 3 seconds and loses a quarter heart each second. A Rito on Dragon "
+     "Roost Island (the Aerie or the cavern's path) gives the tunic after a talk; Link wears it red in the hot places. "
+     "Kept with the save file when you save.",
+     "WWHD_MOD_HEAT_TUNIC", heat_tunic::enabled, heat_tunic::set_enabled, true},
     {"achievements", "Achievements", "Game",
      "99 goals, from the story to the Savage Labyrinth, read from your save data and earned for good, for all save games "
      "and for each one, with a pop-up of Link holding each one up. Cheats pause them unless Earn with cheats is on.",

@@ -19,7 +19,14 @@ std::array<bool, 3> g_fresh_seen{};  // a new game seen in that file (its saved 
 std::atomic<int> g_file{-1};         // the save file played
 bool g_preview_on = false;           // the colour page is open: its look is shown
 Look g_preview;
+std::atomic<uint32_t> g_tunic{0};    // set_tunic_override
+Look over(Look l) {
+    if (const uint32_t t = g_tunic.load(std::memory_order_relaxed)) l.put(Slot::kTunic, t);
+    return l;
+}
 }  // namespace
+
+void set_tunic_override(uint32_t rgb) { g_tunic.store(rgb & 0xFFFFFF, std::memory_order_relaxed); }
 
 void loaded(const uint8_t* payload) {
     std::lock_guard<std::mutex> lk(g_mu);
@@ -65,7 +72,7 @@ Look shown() {
     std::lock_guard<std::mutex> lk(g_mu);
     if (g_preview_on) return g_preview;
     const int f = g_file.load();
-    return f >= 0 ? g_live[size_t(f)] : Look{};
+    return over(f >= 0 ? g_live[size_t(f)] : Look{});
 }
 
 bool set_current(const Look& l, std::string& why) {
@@ -93,7 +100,7 @@ Look frame(int file, bool fresh_game) {
             g_fresh_seen[f] = false;
         }
     }
-    return g_preview_on ? g_preview : file >= 0 ? g_live[size_t(file)] : Look{};
+    return g_preview_on ? g_preview : over(file >= 0 ? g_live[size_t(file)] : Look{});
 }
 
 void preview(bool on, const Look& l) {

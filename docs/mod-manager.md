@@ -132,6 +132,22 @@ their own instead, and switching mods does not open a popup.
 
 **Letterbox while targeting** in **Mods > Built-in > Camera** offers **On** (the default), **Off with enemies** (remove bars only while locked on to a selected enemy), and **Always off** (also remove bars during free targeting without an enemy). Cutscenes and scripted cameras keep their original bars. Existing saved On/Off choices retain their behavior.
 
+### Heat tunic
+
+**Heat tunic** (Gameplay, off by default) works like Ocarina of Time's Goron Tunic. Dragon Roost
+Cavern (`M_NewD2`), Gohma's room (`M_DragB`) and the inside of Fire Mountain (`MiniKaz`) are too hot
+for Link's green tunic. Coming in without the red tunic, a notice says it is scorching; after 3
+seconds in play Link catches fire, with the game's own flame on him as a fire hit gives it, and he
+loses a quarter heart each second until he leaves or falls. Events, menus and fades pause the count.
+
+A Rito on Dragon Roost Island gives the tunic: the first talk with one in the Rito Aerie (`Atorizk`)
+or on the path to the cavern (`Adanmae`) ends with "You got the Heat Tunic!". From then on Link never
+burns, and in the hot places he wears it: his tunic and hat turn red, by the **Link's appearance**
+colours (only shown, not saved as his look). The tunic is kept in the save's story record, saved when
+the game saves, so a tunic received and not saved is gone after a reload. Switching it on takes
+effect after a restart (the story record is made at startup). `WWHD_MOD_HEAT_TUNIC=1` switches it on
+at startup; the log has `[heat]` lines.
+
 ### Camera-directed items (prototype)
 
 **Camera-directed items (prototype)** is off by default. Enable it in

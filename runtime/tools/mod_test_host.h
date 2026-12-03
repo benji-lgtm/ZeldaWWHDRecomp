@@ -100,6 +100,11 @@ static Settings ach_settings;
 bool enabled() { return ach_on; } void set_enabled(bool b) { ach_on = b; }
 Settings settings() { return ach_settings; } void set_settings(const Settings& s) { ach_settings = s; }
 }
+// the built-in Heat tunic (mods/heat_tunic.cpp)
+namespace heat_tunic {
+static bool ht_on = false;
+bool enabled() { return ht_on; } void set_enabled(bool b) { ht_on = b; }
+}
 // the built-in Game progress (mods/game_progress.cpp)
 namespace game_progress {
 static bool gp_on = false, gp_screen = false;

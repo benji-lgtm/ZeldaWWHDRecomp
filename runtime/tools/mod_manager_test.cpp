@@ -94,6 +94,11 @@ static Settings ach_settings;
 bool enabled() { return ach_on; } void set_enabled(bool b) { ach_on = b; }
 Settings settings() { return ach_settings; } void set_settings(const Settings& s) { ach_settings = s; }
 }
+// the built-in Heat tunic (mods/heat_tunic.cpp)
+namespace heat_tunic {
+static bool ht_on = false;
+bool enabled() { return ht_on; } void set_enabled(bool b) { ht_on = b; }
+}
 // the built-in Game progress (mods/game_progress.cpp)
 namespace game_progress {
 static bool gp_on = false, gp_screen = false;
@@ -125,7 +130,7 @@ int main() {
     for(const auto& entry:entries()) env(entry.startup_env,nullptr);
     env("WWHD_MOD_CAMERA_SPEED",nullptr);env("WWHD_MOD_MOUSE_SENS",nullptr);
     env("WWHD_MOD_MOVE_FACTOR",nullptr);env("WWHD_MOD_MOVE_SWIM",nullptr);env("WWHD_MOD_MOVE_STAMINA",nullptr);
-    assert(entries().size()==27);  // with camera-directed-items (#203), quick-use (#196), leaf-rise, instant-text, no-text-pauses, game-progress, achievements, classic-wind-waker and fix-game-bugs
+    assert(entries().size()==28);  // with heat-tunic, camera-directed-items (#203), quick-use (#196), leaf-rise, instant-text, no-text-pauses, game-progress, achievements, classic-wind-waker and fix-game-bugs
     assert(mods::jump_anywhere() && mods::no_auto_jump());  // on by default (OoT remake controls)
     // Fix original game bugs (#336): on by default, saved like the others, the start-up switch wins
     assert(find("fix-game-bugs") && std::string(find("fix-game-bugs")->category)=="Game" && find("fix-game-bugs")->default_enabled);
@@ -164,6 +169,8 @@ int main() {
     // Game progress: off by default, its switch and its on-screen option saved like the others'
     env("WWHD_MOD_PROGRESS_ON_SCREEN",nullptr);
     assert(find("game-progress") && std::string(find("game-progress")->category)=="Game" && !find("game-progress")->default_enabled);
+    assert(find("heat-tunic") && std::string(find("heat-tunic")->category)=="Gameplay" && !find("heat-tunic")->default_enabled && find("heat-tunic")->restart_required);
+    assert(std::string(find("heat-tunic")->startup_env)=="WWHD_MOD_HEAT_TUNIC");
     assert(!game_progress::enabled() && !game_progress::on_screen());
     preferences["mod.game-progress.on-screen"]="1"; preferences["mod.game-progress.enabled"]="1";
     load_saved(); assert(game_progress::on_screen() && game_progress::enabled());

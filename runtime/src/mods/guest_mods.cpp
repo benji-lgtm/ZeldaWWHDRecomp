@@ -94,6 +94,7 @@
 #include "story_bag.h"
 #include "story_manifest.h"
 #include "story_store.h"
+#include "heat_tunic.h"
 #include "story_takeover.h"
 #include "story_treasure_chest.h"
 #include "mod_json.h"
@@ -1639,7 +1640,7 @@ void init() {
     // with the game's saves in the story block of cking.sav. Without a story mod the file's block is
     // still kept as it is.
     // (mod stages keep where a Quest Log was saved in one there too: mod_stages.h)
-    const bool story=story_mail::imported()||story_chart::imported()||story_notebook::imported()||story_items::imported()||mod_stages::declared();
+    const bool story=story_mail::imported()||story_chart::imported()||story_notebook::imported()||story_items::imported()||mod_stages::declared()||heat_tunic::enabled();  // (built-in Heat tunic: its record)
     if(story){uint32_t areas=mem::runtime_alloc(story_store::kMemoryBytes,16);memset(mem::ptr(areas),0,story_store::kMemoryBytes);story_store::set_memory(areas);}
     // developer override of the notebook's model archive (the Story Notebook package's setup step builds it)
     if(const char* model=getenv("WWHD_NOTEBOOK_MODEL");model&&*model)story_mail::set_notebook_model(model);
