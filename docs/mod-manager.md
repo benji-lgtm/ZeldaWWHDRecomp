@@ -166,7 +166,18 @@ Choose **Quick-use animation speed**: **1x (vanilla)**, **1.25x** or **1.5x**.
 It speeds up supported equip animations and boomerang wind-up, not projectile
 flight or grapple countdowns. Choosing a speed alone does not enable quick use.
 
-Run/swim speed offers three animation choices. **Native** keeps the game's cycle with the boosted
+**Out of the box: Ocarina of Time remake controls.** Run/swim speed and Jump anywhere are on by
+default. Roll while running and keep A held: Link comes out of the roll sprinting at 1.3x, for as
+long as you hold A, with no stamina limit and so no bar, on the game's own run cycle played 1.3x
+faster (**Native**), so the legs keep up with the ground. Jump anywhere jumps on its own input (L1
+and Q by default), in place from standing still too, and Link no longer jumps off ledges by himself:
+he drops off, and the jump input just after the edge still jumps. Every part is a setting on the
+two mods' pages (speed, boost time, button, animation, automatic ledge jumps), and either mod can be
+switched off. Mod profiles that already store these settings keep them; a new profile, or one
+without the keys, gets the defaults. `WWHD_MOD_MOVE_SPEED=0` and `WWHD_MOD_JUMP=0` switch the mods
+off at startup.
+
+Run/swim speed offers three animation choices. **Native** (the default) keeps the game's cycle with the boosted
 cadence. **Dash instead of walk** replaces the low-speed walk portion; the normal full-speed run
 already uses dash. **Sprint pose** adds a forward torso lean, compensating head tilt and stronger
 arm drive to the current run cycle, blended with the boost. It applies during ordinary forward
@@ -199,7 +210,7 @@ stamina wheel of "Climb any wall" both fade out while the pause menu, an item or
 screen, the map, a cutscene or a conversation is on screen, and come back when you return
 to play.
 
-The boost button can be L3, R3, L, R, ZL or ZR, or **Roll, then hold A**. With that choice,
+The boost button can be L3, R3, L, R, ZL or ZR, or **Roll, then hold A** (the default). With that choice,
 press A while running: Link rolls exactly as usual. Keep A held as he comes out of the roll and
 the boost starts; it lasts as long as you hold A and ends when you let go or stop running.
 Boost time, cooldown and the boost bar work as with the other buttons. Only a roll you start
@@ -237,10 +248,10 @@ default; any controller button, key or, on a touch screen, a Jump button: see
 [controller-input.md](controller-input.md#jump-anywhere-and-the-moon-jump-on-inputs-of-their-own)),
 using the game's own jump off a ledge, a little higher. It never presses the game's L. Options on
 its mod page: **Double jump** allows one more jump in the air, and **No automatic jumps off
-ledges** makes Link drop off an edge instead of jumping by himself; press the button just after
+ledges** (on by default) makes Link drop off an edge instead of jumping by himself; press the button just after
 leaving the edge to jump. It does not work in cutscenes or dialogue or while swimming, climbing or
-on a ladder; with the moon jump cheat on the same input, the moon jump wins. `WWHD_MOD_JUMP=1`
-switches it on at startup (`WWHD_MOD_JUMP_DOUBLE`, `WWHD_MOD_JUMP_NO_AUTO`; `WWHD_MOD_JUMP_BUTTON`
+on a ladder; with the moon jump cheat on the same input, the moon jump wins. It is on by default;
+`WWHD_MOD_JUMP=0` or `1` switches it at startup (`WWHD_MOD_JUMP_DOUBLE`, `WWHD_MOD_JUMP_NO_AUTO`; `WWHD_MOD_JUMP_BUTTON`
 only for a controls file from before the Jump input).
 
 **More > Install from a file or folder** accepts a local folder or `.wwhdmod` ZIP

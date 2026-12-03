@@ -126,6 +126,7 @@ int main() {
     env("WWHD_MOD_CAMERA_SPEED",nullptr);env("WWHD_MOD_MOUSE_SENS",nullptr);
     env("WWHD_MOD_MOVE_FACTOR",nullptr);env("WWHD_MOD_MOVE_SWIM",nullptr);env("WWHD_MOD_MOVE_STAMINA",nullptr);
     assert(entries().size()==27);  // with camera-directed-items (#203), quick-use (#196), leaf-rise, instant-text, no-text-pauses, game-progress, achievements, classic-wind-waker and fix-game-bugs
+    assert(mods::jump_anywhere() && mods::no_auto_jump());  // on by default (OoT remake controls)
     // Fix original game bugs (#336): on by default, saved like the others, the start-up switch wins
     assert(find("fix-game-bugs") && std::string(find("fix-game-bugs")->category)=="Game" && find("fix-game-bugs")->default_enabled);
     assert(mods::fix_game_bugs());
@@ -335,8 +336,11 @@ int main() {
     env("WWHD_MOD_LADDER_FACTOR","1");preferences["mod.ladder-speed.factor"]="3";
     load_saved(); assert(mods::ladder_speed_factor()==2.5f);  // the environment owns startup values
     env("WWHD_MOD_LADDER_FACTOR",nullptr);
-    // Jump anywhere: off by default; its options round-trip; invalid buttons are ignored.
-    assert(!mods::jump_anywhere() && !mods::double_jump() && !mods::no_auto_jump() && mods::jump_button()==0x20);
+    // Jump anywhere: on by default without automatic ledge jumps (OoT remake controls); its options
+    // round-trip; invalid buttons are ignored. Run/swim speed (sprint after a roll) is on by default too.
+    // (disable_all above switched the mod itself off; the option keeps its default)
+    assert(find("jump-anywhere")->default_enabled && find("move-speed")->default_enabled);
+    assert(!mods::jump_anywhere() && !mods::double_jump() && mods::no_auto_jump() && mods::jump_button()==0x20);
     assert(set_enabled("jump-anywhere",true) && mods::jump_anywhere() && preferences["mod.jump-anywhere.enabled"]=="1");
     preferences["mod.jump-anywhere.double"]="1";preferences["mod.jump-anywhere.no-auto"]="1";
     preferences["mod.jump-anywhere.button"]="64";

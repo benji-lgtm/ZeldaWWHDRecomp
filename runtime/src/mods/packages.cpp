@@ -556,13 +556,13 @@ void load_traversal_options(const Value& options) {
         const auto& v = options.get(option.profile_key);
         option.apply(v.type == Value::Number && v.number >= 1.0 && v.number <= 3.0 ? float(v.number) : traversal::kDefaultFactor);
     }
-    auto flag = [&](const char* key, const char* env, void (*apply)(bool)) {
+    auto flag = [&](const char* key, const char* env, void (*apply)(bool), bool fallback = false) {
         if (std::getenv(env)) return;
         const auto& v = options.get(key);
-        apply(v.type == Value::Bool ? v.boolean : v.type == Value::Number && v.number != 0);
+        apply(v.type == Value::Bool ? v.boolean : v.type == Value::Number ? v.number != 0 : fallback);
     };
     flag("jump-anywhere.double", "WWHD_MOD_JUMP_DOUBLE", set_double_jump);
-    flag("jump-anywhere.no-auto", "WWHD_MOD_JUMP_NO_AUTO", set_no_auto_jump);
+    flag("jump-anywhere.no-auto", "WWHD_MOD_JUMP_NO_AUTO", set_no_auto_jump, true);
     flag("quick-doors.by-a", "WWHD_MOD_WALK_DOORS_A", set_walk_doors_by_a);
     if (!std::getenv("WWHD_MOD_DOOR_MODE")) {
         const auto& m = options.get("quick-doors.mode");

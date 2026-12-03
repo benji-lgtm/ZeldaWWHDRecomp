@@ -52,7 +52,11 @@ std::atomic<int> g_door_mode{[] {
     return e && std::string(e) == "walk" ? int(kDoorWalk) : int(kDoorFaster);
 }()};
 std::atomic<bool> g_doors_by_a{env_on("WWHD_MOD_WALK_DOORS_A")};
-std::atomic<bool> g_move{env_on("WWHD_MOD_MOVE_SPEED")};
+// on by default (sprint after a roll); WWHD_MOD_MOVE_SPEED=0 turns it off
+std::atomic<bool> g_move{[]{
+    const char* e = getenv("WWHD_MOD_MOVE_SPEED");
+    return !e || atoi(e) != 0;
+}()};
 std::atomic<int> g_move_mode{(int)MoveMode::kHold};
 // WWHD_MOD_MOVE_ANIM=native|dash|sprint is the animation test aid.
 std::atomic<int> g_move_anim{[]{
@@ -74,7 +78,7 @@ std::atomic<bool> g_move_bar{[]{
 std::atomic<uint32_t> g_move_button{[]{
     const char* e = getenv("WWHD_MOD_MOVE_BUTTON");
     const uint32_t b = e ? move_button_from_id(e) : 0;
-    return b ? b : uint32_t(input::kStickL);
+    return b ? b : kMoveButtonRollA;  // default: roll, then hold A
 }()};
 RollHoldA g_roll_a;  // "Roll, then hold A" (game thread)
 std::atomic<uint32_t> g_move_buttons{0};  // the live sample, from input::read()

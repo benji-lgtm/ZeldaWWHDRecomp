@@ -48,9 +48,10 @@ const Entry catalogue[] = {
      "with A); locked and boss doors keep their scene, sped up.",
      "WWHD_MOD_QUICK_DOORS", quick_doors, set_quick_doors},
     {"move-speed", "Run/swim speed", "Gameplay",
-     "Boost Link's running and swimming speed, separate multipliers, held or toggled, with a stamina "
-     "bar and a cooldown. Default: hold L3 (rebind it in Controls).",
-     "WWHD_MOD_MOVE_SPEED", move_speed, set_move_speed},
+     "Boost Link's running and swimming speed, separate multipliers, held or toggled, with an optional "
+     "stamina bar and cooldown. Default: sprint after a roll (roll while running, keep A held), 1.3x, no "
+     "stamina limit.",
+     "WWHD_MOD_MOVE_SPEED", move_speed, set_move_speed, false, true},
     {"ladder-speed", "Faster ladders", "Gameplay",
      "Climb ladders faster. The climbing animation plays faster, so hands and feet stay in step.",
      "WWHD_MOD_LADDER_SPEED", ladder_speed, set_ladder_speed},
@@ -71,8 +72,8 @@ const Entry catalogue[] = {
      "WWHD_MOD_AUTO_WIND", auto_wind, set_auto_wind},
     {"jump-anywhere", "Jump anywhere", "Gameplay",
      "Jump from standing or running with a button (default L), optionally once more in the air. "
-     "Can also turn off the automatic jumps off ledges.",
-     "WWHD_MOD_JUMP", jump_anywhere, set_jump_anywhere},
+     "Link no longer jumps off ledges on his own (an option; on by default).",
+     "WWHD_MOD_JUMP", jump_anywhere, set_jump_anywhere, false, true},
     {"leaf-rise", "Deku Leaf: wave to rise", "Gameplay",
      "While Link glides on the Deku Leaf, each wave of the leaf (its button again) lifts him a little. Holding "
      "the button waves on. The height of a wave is a choice; the leaf still uses magic as usual.",

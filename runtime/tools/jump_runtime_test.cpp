@@ -48,6 +48,9 @@ int main() {
     Cpu cpu{}; cpu.r[3] = link;
     st32(link + 0x65F0, 0x04);  // standing
     st32(link + 0x834, 0xFF);
+    // on by default, without the game's automatic ledge jumps (OoT remake controls)
+    assert(mods::jump_anywhere() && mods::no_auto_jump());
+    mods::set_jump_anywhere(false); mods::set_no_auto_jump(false);
     // off: nothing happens
     mods::jump_input(input::kVirtJump);
     mods::jump_step(&cpu, link, true); mods::jump_step(&cpu, link, false);

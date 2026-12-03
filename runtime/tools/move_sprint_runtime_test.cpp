@@ -85,6 +85,11 @@ int main(int argc, char** argv) {
     // WWHD_MOD_MOVE_BUTTON=roll-a picks "Roll, then hold A" at startup
     if(argc==2 && std::string(argv[1])=="--button") { assert(mods::move_speed_button()==mods::kMoveButtonRollA); return 0; }
     if(argc==2) { assert(mods::move_speed_anim()==mods::MoveAnim::kSprint); return 0; }
+    // defaults: on, sprint after a roll ("Roll, then hold A"), the native run cycle, no stamina limit
+    assert(mods::move_speed() && mods::move_speed_button()==mods::kMoveButtonRollA &&
+           mods::move_speed_anim()==mods::MoveAnim::kNative && mods::move_speed_stamina_seconds()==0.f &&
+           mods::move_speed_land_factor()==mods::kDefaultLandFactor);
+    mods::set_move_speed_button(input::kStickL);  // the cases below use a held button
     map(kLink); map(0x10030000); map(0x10470000); map(mem::kFixedStart);
     st32(kLink+0x65F0,mods::kProcMove);
     // Captured during ordinary running: free movement uses DIR_NONE (4), not DIR_FORWARD (0).

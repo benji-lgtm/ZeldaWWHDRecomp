@@ -26,6 +26,10 @@ bool env_on(const char* n) {
     const char* e = getenv(n);
     return e && atoi(e) != 0;
 }
+bool env_off(const char* n) {
+    const char* e = getenv(n);
+    return e && atoi(e) == 0;
+}
 float env_factor(const char* n) {
     const char* e = getenv(n);
     return traversal::clamp_factor(e ? (float)atof(e) : traversal::kDefaultFactor);
@@ -42,9 +46,10 @@ std::atomic<bool> g_sail{env_on("WWHD_MOD_SAIL_SPEED")};
 std::atomic<float> g_sail_normal{env_factor("WWHD_MOD_SAIL_FACTOR")};
 std::atomic<float> g_sail_swift{env_factor("WWHD_MOD_SWIFT_SAIL_FACTOR")};
 std::atomic<bool> g_auto_wind{env_on("WWHD_MOD_AUTO_WIND")};
-std::atomic<bool> g_jump{env_on("WWHD_MOD_JUMP")};
+// Jump anywhere and "no automatic ledge jumps" are on by default (=0 turns them off)
+std::atomic<bool> g_jump{!env_off("WWHD_MOD_JUMP")};
 std::atomic<bool> g_jump_double{env_on("WWHD_MOD_JUMP_DOUBLE")};
-std::atomic<bool> g_jump_no_auto{env_on("WWHD_MOD_JUMP_NO_AUTO")};
+std::atomic<bool> g_jump_no_auto{!env_off("WWHD_MOD_JUMP_NO_AUTO")};
 std::atomic<uint32_t> g_jump_button{[] {
     const char* e = getenv("WWHD_MOD_JUMP_BUTTON");
     const uint32_t b = e ? (uint32_t)strtoul(e, nullptr, 0) : 0x20;

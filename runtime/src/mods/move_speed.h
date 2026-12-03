@@ -32,9 +32,11 @@ constexpr uint32_t kProcSwimMove = 0x37;  // daPy_PROC PROC_SWIM_MOVE
 constexpr uint32_t kProcFrontRoll = 0x1E; // daPy_PROC PROC_FRONT_ROLL
 inline bool is_move_proc(uint32_t proc) { return proc == kProcMove || proc == kProcSwimMove; }
 
-// The defaults a fresh settings file gets when the mod is switched on.
-constexpr float kDefaultLandFactor = 1.50f, kDefaultSwimFactor = 1.25f;
-constexpr float kDefaultStaminaSeconds = 5.f, kDefaultCooldownSeconds = 3.f;
+// The defaults a fresh settings file gets (the mod is on by default: sprint after a roll, as in the
+// Ocarina of Time remake). 1.3x keeps the run cycle believable at the matching playback rate; 0 s of
+// stamina = no limit, so no bar.
+constexpr float kDefaultLandFactor = 1.30f, kDefaultSwimFactor = 1.25f;
+constexpr float kDefaultStaminaSeconds = 0.f, kDefaultCooldownSeconds = 3.f;
 
 // 1 disables the boost in that state; at exactly 1 the 023FD39C site keeps the stock path.
 inline float clamp_factor(float f) { return std::isfinite(f) ? std::clamp(f, 1.f, 4.f) : kDefaultLandFactor; }
