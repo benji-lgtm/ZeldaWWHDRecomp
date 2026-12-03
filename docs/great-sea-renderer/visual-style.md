@@ -85,7 +85,7 @@ One file per theme, each on open water only (the water tag), each with a strengt
 | Glint (`GLINT`) | a brighter sun path with four-point star sparkles in it only (gold at golden hour; none elsewhere: a carpet of them read as ice), turquoise glow through backlit wave tops, the moon's silver path at night |
 | Wake (`WAKE`) | a foam trail and bow foam behind the boat when sailing (from the ship actor's position and heading) |
 | Weather (`WEATHER`) | at storm: darker greener water, drifting cloud shadows, whitecaps; rain rings near the camera in heavy storms |
-| Soft particles (`SOFT_PARTICLES`, Metal) | splashes and other blended effects fade where they touch the scene instead of cutting off at a hard line |
+| Soft particles (`SOFT_PARTICLES`, Metal and Vulkan) | splashes and other blended effects fade where they touch the scene instead of cutting off at a hard line |
 
 Everything stays cel: hard-edged steps and flecks, no normal-mapped glossy water. The strongest themes need the
 sun in front of the camera (sun path, sparkles, crest glow, wave steps facing it); with the sun high behind,

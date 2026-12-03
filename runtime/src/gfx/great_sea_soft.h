@@ -141,11 +141,11 @@ inline bool add_soft_fade(std::string& src) {
     return true;
 }
 
-// Vulkan (not wired into the draws yet, see docs/great-sea-renderer/status.md): the same fade on the GLSL the
-// backend compiles. Game draws have no push constants, so this variant needs no near/far: it reads a copy of
-// the scene depth already turned into view depth (R32F, set 1 binding kSoftBindingGlsl) and takes its own view
-// depth from gl_FragCoord.w (1 / clip w). The blend mode is a constant of the variant. The game's main is
-// renamed and called from a new main that fades the output after it. False (unchanged) when the shape differs.
+// Vulkan (vulkan/draw.cpp, vulkan/great_sea.cpp): the same fade on the GLSL the backend compiles. Game draws have
+// no push constants, so this variant needs no near/far: it reads a copy of the scene depth already turned into view
+// depth (R32F, set 1 binding kSoftBindingGlsl) and takes its own view depth from gl_FragCoord.w (1 / clip w). The
+// blend mode (and the debug view) is a constant of the variant. The game's main is renamed and called from a new
+// main that fades the output after it. False (unchanged) when the shape differs.
 constexpr int kSoftBindingGlsl = 30;
 inline bool add_soft_fade_glsl(std::string& src, int mode) {
     const std::string fn = "void main()";
@@ -155,7 +155,7 @@ inline bool add_soft_fade_glsl(std::string& src, int mode) {
     if ((mode != 1 && mode != 2) || at == std::string::npos || src.find(fn, at + 1) != std::string::npos ||
         src.find(out0) == std::string::npos || src.find(binding) != std::string::npos || src.find("gs_game_main") != std::string::npos)
         return false;
-    char tail[1200];
+    char tail[1600];
     std::snprintf(tail, sizeof tail,
                   "\nvoid main() {\n"
                   "  gs_game_main();\n"
@@ -167,9 +167,11 @@ inline bool add_soft_fade_glsl(std::string& src, int mode) {
                   "  float gsK = clamp((gsZs.x - gsZp) * %.6f, 0.0, 1.0);\n"
                   "  float gsR = length(vec2(gsZs.y - gsZs.x, gsZs.z - gsZs.x) - vec2(dFdx(gsZp), dFdy(gsZp))) / max(gsZp, 1e-3) * float(gsM.y + 1) / 720.0;\n"
                   "  gsK = mix(1.0, gsK, smoothstep(%.6f, %.6f, gsR));\n"
-                  "  passPixelColor0 *= vec4(vec3(%s), gsK);\n"
+                  "  %s\n"
                   "}\n",
-                  1.0f / kSoftFadeDistance, kSoftFlatBelow, kSoftFlatAbove, mode == 2 ? "gsK" : "1.0");
+                  1.0f / kSoftFadeDistance, kSoftFlatBelow, kSoftFlatAbove,
+                  soft_debug() ? "passPixelColor0 = vec4(1.0 - gsK, gsK, 0.0, 1.0);"
+                  : mode == 2 ? "passPixelColor0 *= vec4(vec3(gsK), gsK);" : "passPixelColor0 *= vec4(vec3(1.0), gsK);");
     src.replace(at, fn.size(), "layout(set = 1, " + binding + " uniform sampler2D gsSoftDepth;\nvoid gs_game_main()");
     src += tail;
     return true;

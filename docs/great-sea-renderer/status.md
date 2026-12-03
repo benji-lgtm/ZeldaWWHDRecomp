@@ -123,7 +123,7 @@ slot 3) and checked with interpolant views (`WWHD_GREAT_SEA_LIGHT_DEBUG=1..6`):
 
 Seventeen sea effects in six theme files (`great_sea_sea_{shore,reflect,waves,glint,wake,weather}.h`, one
 uniform row each, `SeaUniforms` now 10 rows / 160 B; Vulkan's uniform block 208 B) plus soft particles
-(`great_sea_soft.h`, Metal). See [visual-style.md](visual-style.md#the-ocean-runtimesrcgfxgreat_sea_seah) for
+(`great_sea_soft.h`, Metal and Vulkan). See [visual-style.md](visual-style.md#the-ocean-runtimesrcgfxgreat_sea_seah) for
 what each adds and its `WWHD_GREAT_SEA_<THEME>` switch.
 
 - **First captures: too timid.** At default strength every theme but the shore sat under the run-to-run noise
@@ -147,7 +147,7 @@ what each adds and its `WWHD_GREAT_SEA_<THEME>` switch.
   patch behind a rupee on a rock: not the sea code (its sun shadow; see the materials section).
 - **Unverified on screen**: the wake (no sailing state: the log reads the ship actor, "boat none" on the
   beach), moonlight (no night state), rain rings, the world reflection of tall objects (only the far island
-  and the pier tower in view), soft particles on Vulkan (not wired; see below).
+  and the pier tower in view).
 
 ## Materials: rupees (fifth session)
 
@@ -288,18 +288,17 @@ hand-authored ramps per character.
 **Shadows & contact**: one tap radius (40 units), so a crease band can show a faint second edge on thin posts;
 no temporal filtering (none needed: the kernel is fixed, no noise).
 
-**Soft particles** (`gfx/great_sea_soft.h`, Metal): blended effect draws into the scene with the depth test on
-and depth writes off (splashes, spray, bubbles; programs of no 3D material, reading uniform blocks) fade out over
-`kSoftFadeDistance` in front of the scene depth, from a copy of the depth taken before the first such draw of a
+**Soft particles** (`gfx/great_sea_soft.h`, Metal and Vulkan): blended effect draws into the scene with the depth
+test on and depth writes off (splashes, spray, bubbles; programs of no 3D material, reading uniform blocks) fade out
+over `kSoftFadeDistance` in front of the scene depth, from a copy of the depth taken before the first such draw of a
 frame (again after more depth was drawn, `kSoftCopiesPerFrame` at most). Effects lying on the surface behind them
 (the swimming wake, footprints) keep their look (`kSoftFlatBelow` / `kSoftFlatAbove`). The game's dust puffs are
 opaque cel shapes and are not touched. `WWHD_GREAT_SEA_SOFT_PARTICLES=0` turns it off,
 `WWHD_GREAT_SEA_SOFT_DEBUG=1` paints faded draws red (faded) to green (kept), `WWHD_GREAT_SEA_SOFT_LOG=1` lists
-the candidate programs. **Vulkan: not wired yet**: the GLSL rewrite (`add_soft_fade_glsl`, compiled by
-great_sea_shader_test) is ready; missing are a linear view-depth copy (R32F, a full-screen pass like the cloud
-shadows' after `end_encoder`), the extra fragment binding in `pipeline()`'s set layout and in the stage's
-descriptor writes for the soft variant, its background compile (as the character light variants), and keeping it
-out of continued / batched / replayed draws.
+the candidate programs. Vulkan: the copy is the depth turned into view depth (R32F, a full-screen pass,
+`vulkan/great_sea.cpp` `great_sea_soft_depth`); the variant (`add_soft_fade_glsl`, one per blend mode) is a
+background-compiled Great Sea tag (`draw.cpp` `kSoftTag`) whose pipeline layout has the extra fragment binding, used
+only once ready and never in continued, partial, batched, replayed, stereo or draw-thread draws.
 
-**Future enhancements**: material recognition → toon ramps and rim light; soft particles on Vulkan;
+**Future enhancements**: material recognition → toon ramps and rim light;
 an item-menu Settings-page entry for the mode; LUT import for artists.

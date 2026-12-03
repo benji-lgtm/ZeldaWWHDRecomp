@@ -1,6 +1,7 @@
 #include "../great_sea.h"
 #include "../great_sea_lighting.h"
 #include "../great_sea_shadows.h"
+#include "../great_sea_soft.h"
 #include "gamepad_backdrop.h"
 #include "gamepad_backdrop_blend.h"
 #include "gamepad_backdrop_replay.h"
@@ -1138,6 +1139,16 @@ uint32_t great_sea_shadow_tag(const vk::Shader* ps) {
   return ps ? great_sea_text_tag(ps, ps->greatSeaShadow, kShadowTag, great_sea::controls().shadows, great_sea::kShadowsMax,
                                  great_sea::set_shadow_strength, "stable cel shadow") : 0;
 }
+// Great Sea soft particles (great_sea_soft.h): an effect program's variant fading near the scene depth, for the
+// draw's blend mode (1 or 2; the "strength" in tenths carries it), once compiled (0 until then)
+constexpr uint32_t kSoftTag = 1u << 13;
+uint32_t great_sea_soft_tag(const vk::Shader* ps, int mode) {
+  return ps ? great_sea_text_tag(ps, ps->greatSeaSoft, kSoftTag, float(mode) / 10.0f, 0.2f,
+                                 [](std::string& text, float m) { return great_sea::add_soft_fade_glsl(text, int(std::lround(m * 10.0f))); },
+                                 "soft particle") : 0;
+}
+// the fading variant's scene view depth (great_sea.cpp), bound by bind_stage for the draw's pixel stage while set
+VkDescriptorImageInfo g_softImage{};
 // The tag a draw with this pixel shader asks for (0: none): a character's lit variant at the current
 // strength once compiled, until then (and at strength 0) its plain tagged variant.
 uint32_t great_sea_tag(const vk::Shader* ps) {
@@ -1332,6 +1343,9 @@ Pipeline &pipeline(const uint32_t *r, vk::Shader *vs, vk::Shader *ps,
     if (m.tfStorageBindingPoint >= 0)
       exception_report::raise("Vulkan transform feedback unsupported");
   }
+  if (tag & kSoftTag)  // Great Sea soft particles: the scene's view depth (great_sea_soft.h)
+    descriptorBindings[1].push_back({uint32_t(great_sea::kSoftBindingGlsl), VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,
+                                     VK_SHADER_STAGE_FRAGMENT_BIT, nullptr});
   auto portableKey = key;
   portableKey.vs = vs->pipelineId; portableKey.ps = ps->pipelineId;
   const auto* keyBytes = reinterpret_cast<const uint8_t*>(&portableKey);
@@ -3838,6 +3852,15 @@ StageResources bind_stage(const uint32_t *r, vk::Shader *sh,
         cap->imageWrites[st][cap->imageWriteCount[st]++] = {writes[i].dstBinding, *writes[i].pImageInfo};
   }
 #endif
+  if (!sh->vertex && g_softImage.imageView) {  // Great Sea soft particles: the fading variant's scene view depth
+    if (writeCount >= writes.size()) exception_report::raise("stage descriptor write capacity exceeded");
+    auto& w = writes[writeCount++];  // (after every ranked slot: not appendWrite's rank plan)
+    w = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+    w.descriptorCount = 1;
+    w.dstBinding = uint32_t(great_sea::kSoftBindingGlsl);
+    w.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    w.pImageInfo = &g_softImage;
+  }
   out.set = stage_descriptor_set(sh->vertex, layout, writes.data(), writeCount);
   return out;
 }
@@ -4171,6 +4194,8 @@ void draw_stereo(const uint32_t *r,uint32_t prim,uint32_t count,uint32_t indexTy
   } catch(...) { stereoShadersOut=nullptr;stereoShadersIn=nullptr;stereo_select_eye(0);throw; }
 }
 void clouds_before_draw(const uint32_t* r, const vk::Shader* ps, Surface* color0, uint32_t slice0, Surface* depth);
+VkImageView great_sea_soft_depth(Surface* depth, uint32_t slice, float znear, float zfar, VkSampler& sampler);  // great_sea.cpp
+void great_sea_soft_depth_drawn();
 bool clouds_skip_card();
 // the tall grass vertex programs (Graphics > Grass draw distance), by vk::vertex_program_hash
 // (the three of the islands' tall grass, 832, 1120 and 1648 bytes)
@@ -5003,6 +5028,41 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
   // (a continued draw keeps the pipeline its run started with)
   if (gsTag && !batch && !fast && !partialPipeline && pp->pipeline && !pp->pendingCompile)
     if (Pipeline* t = background_ready(PipelineVariant{.tag = gsTag, .background = true})) pp = t, ownTag = gsTag;
+  // Great Sea soft particles (great_sea_soft.h, as metal_draw.mm): a blended effect draw over the scene, depth test
+  // on and depth writes off, fades near the scene depth once its variant and pipeline are ready (never waited for).
+  // Not in continued, partial, batched, replayed, stereo, captured or draw-thread draws (their bindings are reused).
+  VkDescriptorImageInfo softImage{};
+  {
+    const uint32_t depthControl = r[REGADDR::DB_DEPTH_CONTROL];
+    bool plain = !gsTag && !covSlot && !batch && !fast && !partial && !replay && !backdropReplay && !aoPrivateReplay &&
+                 stereo::frame.mode == stereo::Off && !draw_switches::any_thread() && great_sea::soft_allowed() &&
+                 great_sea::tags_active() && colors[0] && depth && depth->addr == R.mainDepthAddr &&
+                 colors[0]->addr == great_sea::scene_target() && ((r[REGADDR::CB_COLOR_CONTROL] >> 8) & 1) &&
+                 (depthControl & 2) && !(depthControl & 4) && !ps->greatSeaSoft.empty() &&
+                 great_sea_material(ps) == great_sea::Material::Other && pp->pipeline && !pp->pendingCompile;
+#ifdef WWHD_NATIVE_DRAW
+    plain = plain && !cap;
+#endif
+    const int mode = plain ? great_sea::soft_mode(r[REGADDR::CB_BLEND0_CONTROL]) : 0;
+    if (plain && great_sea::soft_log()) {
+      static std::unordered_set<uint64_t> seen;
+      if (seen.insert(ps->key).second)
+        LOG("[gs soft] ps %08X key %016llx tex %u regs %zu blend %08X depthctl %08X mode %d", r[mmSQ_PGM_START_PS] << 8,
+            (unsigned long long)ps->key, ps->dec->textureUnitListCount, ps->dec->list_remappedUniformEntries_register.size(),
+            r[REGADDR::CB_BLEND0_CONTROL], depthControl, mode);
+    }
+    float zn, zf;
+    if (const uint32_t softTag = mode && great_sea::camera_depth_range(zn, zf) ? great_sea_soft_tag(ps, mode) : 0)
+      if (Pipeline* t = background_ready(PipelineVariant{.tag = softTag, .background = true}))
+        if (VkImageView v = great_sea_soft_depth(depth, depthSlice, zn, zf, softImage.sampler)) {
+          softImage.imageView = v;
+          softImage.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+          pp = t, ownTag = softTag;
+          static bool logged = false;
+          if (!logged) LOG("[gs soft] first faded effect draw (pixel shader %016llx)", (unsigned long long)ps->key);
+          logged = true;
+        }
+  }
   // the draw's own pipeline, exactly as without the pass subset
   auto &own = *pp;
   // Pass subset (take_pass_subset): colour slots taken over from the open pass, written by nothing. Only
@@ -5082,6 +5142,7 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
 #endif
      ) resolve_pending_pipeline(p);
   if (trackTargets) track_drawn(r, colors, depth, subsetClear);
+  if (depth && depth->addr == R.mainDepthAddr && writes_depth(r, depth)) great_sea_soft_depth_drawn();  // the soft copy is behind
   if (!p.pipeline && !p.pendingCompile) return; // terminal driver failure, not pending
   if(feedback_stats_enabled()) report_feedback_stats();
   if(vertex_window_stats_enabled()) report_vertex_window_stats();
@@ -5129,11 +5190,15 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
   partial_stage(1);
   if (!replayStages || !replay->stages[1].valid ||
       !replay_stage(replay->stages[1], r, ps, sunShadow ? cameraEye : 0, colors, depth, pres))
+  {
+    g_softImage = softImage;  // (bound only for the fading variant: its layout has the binding)
     pres = bind_stage(r, ps, p.sets[1], p.dynamicUniforms, sx, sy, colors, depth, probe,
                       sunShadow ? cameraEye : 0, sunShadow,
                       fast || partialStage[1] ? &continued.stages[1] : nullptr,
                       recordState && !partialStage[1] ? &continued.stages[1] : nullptr,
                       shadersOut ? &shadersOut->stages[1] : nullptr);
+    g_softImage = {};
+  }
   }
   if (shadersOut) {
     shadersOut->targets=targets;
@@ -5153,6 +5218,7 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
     // the resolved state of this draw: continued by the next draws while nothing breaking changes
     auto& c = continued;
     c.valid = fast || (c.stages[0].continuable && c.stages[1].continuable);
+    if (softImage.imageView) c.valid = false;  // (Great Sea soft particles: its depth binding is not recorded)
     c.invalidReason = kNotContinuable;
     if (!fast) {
       c.stateVersion = gx2::g_full_state_version;
@@ -6116,6 +6182,7 @@ NativeShaders* native_shaders(const PacketCapture& cap, const native_draw::Packe
     n->greatSeaLit.clear();  // (its text is the batch rewrite's, not the translation's)
     n->greatSeaJewel.clear();
     n->greatSeaShadow.clear();
+    n->greatSeaSoft.clear();
     n->retainedSource = std::make_shared<const std::string>(text);
     return n;
   };

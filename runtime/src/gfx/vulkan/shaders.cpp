@@ -28,6 +28,7 @@
 #include "gfx/great_sea_lighting.h"
 #include "gfx/great_sea_jewel.h"
 #include "gfx/great_sea_shadows.h"
+#include "gfx/great_sea_soft.h"
 #include "gfx/sampler_lod_bias.h"
 #include "gfx/shader_linkage.h"
 #include "render_objects.h"
@@ -823,6 +824,13 @@ bool decompile(Shader& shader, const uint32_t* regs, bool vertex, LatteFetchShad
         } else if (great_sea::add_shadow_restep(mask, false)) {
             shader.greatSeaShadow = std::move(mask);
         }
+        // an effect program that may draw soft (great_sea_soft.h; draw.cpp makes the variant of the draw's blend)
+        const auto& d = *shader.dec;
+        std::string soft = shader.glsl;
+        if (great_sea::soft_allowed() && shader.kind == gfx::ProgramKind::Other && !d.depthMask && (d.pixelColorOutputMask & 1) &&
+            great_sea::soft_program(int(d.textureUnitListCount), int(d.list_remappedUniformEntries_register.size())) &&
+            great_sea::add_soft_fade_glsl(soft, 1))
+            shader.greatSeaSoft = shader.glsl;
         // debug: WWHD_VK_DUMP_GLSL=1 writes each pixel shader's final GLSL to glsl/ps_<address>_<key>.glsl (cwd)
         if (getenv("WWHD_VK_DUMP_GLSL")) {
             std::error_code ec;
