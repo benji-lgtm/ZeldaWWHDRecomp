@@ -12,6 +12,7 @@
 #include "guest_addr.h"
 #include "runtime.h"
 #include "mods/mods.h"
+#include "mods/combat.h"
 #include "mods/native_actor_profiles.h"
 
 namespace interp {
@@ -136,6 +137,7 @@ bool state_loaded() { return g_state_loaded; }
 void ss_reset() {
     g_link_steps = 0;
     g_state_loaded = true;
+    mods::combat_reset();
     g_link = 0;
     g_follow_called = false;
 }
@@ -150,6 +152,14 @@ void f_027F2BF8_orig(Cpu* c);  // J3DFrameCtrl::checkPass
 void f_025028B8_orig(Cpu* c);  // dCamera_c::followCamera
 void f_025CB6D4_orig(Cpu* c);  // dVibration_c::Pause
 void f_02593B10_orig(Cpu* c);  // d_meter per-step update
+}
+
+// cCcS::Set: the colliders an enemy registers, for the steps the combat mods make it wait (mods/combat.cpp)
+extern "C" void f_0200E240_orig(Cpu* c);
+extern "C" void hook_0200E240(Cpu* c) {
+    const uint32_t disarmed = mods::combat_collider_set(c);  // a parried enemy's attack, kept out of the list
+    f_0200E240_orig(c);
+    if (disarmed) mods::combat_collider_restore(disarmed);
 }
 
 // fpcM_Execute(process): Link's step clock for the test scenarios, traces and test dumps
@@ -173,7 +183,17 @@ extern "C" void hook_025DF940(Cpu* c) {
         g_link = proc;
         if (dump_fn) test_aids::before_execute_link(proc);
     }
+    if (mods::combat_hold(c, proc, is_link)) {  // combat mods: this actor waits a step (mods/combat.cpp)
+        c->r[3] = 1;
+        return;
+    }
+    mods::combat_before(proc, is_link);
     f_025DF940_orig(c);
+    if (mods::combat_after(c, proc, is_link)) {  // flurry rush: Link's attack runs at twice the pace
+        c->r[3] = proc;
+        f_025DF940_orig(c);
+        mods::combat_after(c, proc, is_link);
+    }
     if (is_link && latency_test::on()) latency_test::link_execute(latencyProc, ld32(proc + kCurProc));  // (latency_test.h)
     if (test_aids::digesting()) test_aids::proc_digest(proc);
     if (dump_fn) test_aids::after_execute(proc, dump_fn, is_link);
@@ -283,7 +303,6 @@ PASS(023DC7AC)  // daPy_lk_c::deleteEquipItem
 PASS(025E14A8)  // fpcSCtRq_Request
 PASS(025DFAB8)  // fpcM_FastCreate
 PASS(02821448)  // JPAEmitterManager::createSimpleEmitterID
-PASS(0200E240)  // cCcS::Set
 PASS(0253EC0C) PASS(0253ED80)  // dEvt_control_c::order, orderOld
 PASS(025F0658)  // mDoGph_gInf_c::fadeOut
 PASS(025B8AF4)  // dSv_event_c::setEventReg

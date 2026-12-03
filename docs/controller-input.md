@@ -290,6 +290,10 @@ and KPAD writers, including direction bits, press/release edges, both sticks,
 interpolation repeats and fresh analog samples. Neither test reads game data or a save, or uses a physical controller. These
 checks do not replace testing a particular physical device and its driver.
 
+**Settings → Display → No GamePad (PC mode)** ([gamepad-display.md](gamepad-display.md#no-gamepad-pc-mode))
+keeps the Pro Controller chosen and skips the title's controller question whatever these options say;
+the Controls page then shows a note instead of the GamePad / Pro Controller choice.
+
 Controls → Controller → **Skip controller selection** is on by default. At the title screen it chooses the
 configured Wii U GamePad or Pro Controller through the game's normal selection path; turn it off
 to choose manually. Unavailable options and controller-disconnect prompts remain interactive.

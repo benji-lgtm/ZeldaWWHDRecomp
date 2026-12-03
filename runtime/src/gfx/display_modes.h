@@ -101,6 +101,9 @@ bool drc_mode_offered(int m);  // window: the host has a window or an available 
 // start-up overrides for tests, after the saved options were read (not saved):
 // WWHD_DRC_MODE, WWHD_DRC_PIP=br:0.25[:0.85], WWHD_SCALE_FILTER
 void display_env_overrides();
+// start-up: No GamePad (PC mode) from the saved noGamePad value (nullptr: never chosen; WWHD_NO_GAMEPAD_MODE wins);
+// existing_install: settings were saved before (an older install keeps its Wii U setup)
+void display_load_no_gamepad(const char* saved, bool existing_install);
 // Full screen is remembered: the TV window starts as it was left (the hosts save tvFullScreen when it
 // enters or leaves full screen, display.plist / settings.ini). Whether to switch it to full screen at
 // start: WWHD_FULLSCREEN=0|1 overrides the saved state for this start (a session started with it does

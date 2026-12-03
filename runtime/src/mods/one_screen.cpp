@@ -21,6 +21,7 @@
 //
 // Idea from SwitchWakerHD (thanks @l0nkDev, its #5, MPL-2.0), reimplemented.
 #include "../one_screen.h"
+#include "../no_gamepad.h"
 
 #include <atomic>
 #include <cstdint>
@@ -191,7 +192,7 @@ extern "C" void site_0270ADD0(Cpu* c) {  // the save list's Back
 
 // ---- the pause menu's Options without Controller
 extern "C" void hook_026D7828(Cpu* c) {
-    mods::descriptors_to(mods::one_screen_active());
+    mods::descriptors_to(no_gamepad::hide_options_controller(no_gamepad::on(), mods::one_screen_active()));  // (also PC mode)
     f_026D7828_orig(c);
 }
 extern "C" void site_026D8514(Cpu* c) {  // stw r7 (the item count) to +0x120

@@ -87,6 +87,20 @@ void set_quick_use_speed(float f) { if (f == 1.f || f == 1.25f || f == 1.5f) qui
 void set_camera_speed(float f) { speed=f; }
 void set_mouse_sensitivity(float f) { sensitivity=f; }
 }
+// the combat mods (mods/combat.cpp)
+namespace mods {
+static bool combat_on[7] = {};
+static float hit_strength = 1.f, weapon_factor = 3.f;
+bool flurry_rush() { return combat_on[0]; } void set_flurry_rush(bool b) { combat_on[0] = b; }
+bool hit_stop() { return combat_on[1]; } void set_hit_stop(bool b) { combat_on[1] = b; }
+bool weapon_durability() { return combat_on[2]; } void set_weapon_durability(bool b) { combat_on[2] = b; }
+bool grapple_pull() { return combat_on[3]; } void set_grapple_pull(bool b) { combat_on[3] = b; }
+bool shield_parry() { return combat_on[4]; } void set_shield_parry(bool b) { combat_on[4] = b; }
+bool weapon_breaking() { return combat_on[5]; } void set_weapon_breaking(bool b) { combat_on[5] = b; }
+bool leaf_bombs() { return combat_on[6]; } void set_leaf_bombs(bool b) { combat_on[6] = b; }
+float hit_stop_strength() { return hit_strength; } void set_hit_stop_strength(float f) { hit_strength = f; }
+float weapon_durability_factor() { return weapon_factor; } void set_weapon_durability_factor(float f) { weapon_factor = f; }
+}
 // the built-in Achievements (mods/achievements.cpp)
 namespace achievements {
 static bool ach_on = false;
@@ -95,6 +109,16 @@ bool enabled() { return ach_on; } void set_enabled(bool b) { ach_on = b; }
 Settings settings() { return ach_settings; } void set_settings(const Settings& s) { ach_settings = s; }
 }
 // the built-in Game progress (mods/game_progress.cpp)
+// the built-in Heat tunic (mods/heat_tunic.cpp)
+namespace heat_tunic {
+static bool ht_on = false;
+bool enabled() { return ht_on; } void set_enabled(bool b) { ht_on = b; }
+}
+// the built-in Map pins (mods/map_pins.cpp)
+namespace map_pins {
+static bool mp_on = false;
+bool enabled() { return mp_on; } void set_enabled(bool b) { mp_on = b; }
+}
 namespace game_progress {
 static bool gp_on = false, gp_screen = false;
 bool enabled() { return gp_on; } void set_enabled(bool b) { gp_on = b; }
@@ -125,8 +149,10 @@ int main() {
     for(const auto& entry:entries()) env(entry.startup_env,nullptr);
     env("WWHD_MOD_CAMERA_SPEED",nullptr);env("WWHD_MOD_MOUSE_SENS",nullptr);
     env("WWHD_MOD_MOVE_FACTOR",nullptr);env("WWHD_MOD_MOVE_SWIM",nullptr);env("WWHD_MOD_MOVE_STAMINA",nullptr);
-    assert(entries().size()==27);  // with camera-directed-items (#203), quick-use (#196), leaf-rise, instant-text, no-text-pauses, game-progress, achievements, classic-wind-waker and fix-game-bugs
-    assert(mods::jump_anywhere() && mods::no_auto_jump());  // on by default (OoT remake controls)
+    assert(entries().size()==36);
+    for(const char* id:{"flurry-rush","hit-stop","weapon-durability","grapple-pull","shield-parry","weapon-breaking","leaf-bombs"})
+        assert(find(id) && std::string(find(id)->category)=="Combat" && !find(id)->default_enabled && !find(id)->restart_required);
+    assert(mods::jump_anywhere() && mods::no_auto_jump());  // on by default (OoT remake controls)  // with camera-directed-items (#203), quick-use (#196), leaf-rise, instant-text, no-text-pauses, game-progress, achievements, classic-wind-waker and fix-game-bugs
     // Fix original game bugs (#336): on by default, saved like the others, the start-up switch wins
     assert(find("fix-game-bugs") && std::string(find("fix-game-bugs")->category)=="Game" && find("fix-game-bugs")->default_enabled);
     assert(mods::fix_game_bugs());
@@ -170,6 +196,9 @@ int main() {
     assert(set_enabled("game-progress",false) && !game_progress::enabled() && preferences["mod.game-progress.enabled"]=="0");
     preferences.erase("mod.game-progress.on-screen"); preferences.erase("mod.game-progress.enabled"); game_progress::set_on_screen(false);
     // Achievements: off by default; its options read from the settings (the pop-up's volume within 0..1)
+    assert(find("map-pins") && std::string(find("map-pins")->category)=="Game" && !find("map-pins")->default_enabled && find("map-pins")->restart_required);
+    assert(find("heat-tunic") && std::string(find("heat-tunic")->category)=="Gameplay" && !find("heat-tunic")->default_enabled && find("heat-tunic")->restart_required);
+    assert(std::string(find("heat-tunic")->startup_env)=="WWHD_MOD_HEAT_TUNIC");
     assert(find("achievements") && std::string(find("achievements")->category)=="Game" && !find("achievements")->default_enabled);
     preferences["mod.achievements.volume"]="0.25"; preferences["mod.achievements.with-cheats"]="1"; preferences["mod.achievements.link"]="0";
     load_saved();

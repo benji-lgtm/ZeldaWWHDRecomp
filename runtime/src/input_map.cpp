@@ -1,5 +1,6 @@
 // Controls mapping model, JSON persistence and evaluation (see input_map.h).
 #include "input_map.h"
+#include "no_gamepad.h"
 
 #include "platform/keycodes.h"
 #include "platform/host.h"
@@ -1851,7 +1852,9 @@ void set_current(const Mapping& requested, bool save) {
 
 uint32_t generation() { return g_gen.load(); }
 bool file_select_quit() { return g_file_select_quit.load(std::memory_order_relaxed); }
-bool skip_controller_selection() { return g_skip_controller_selection.load(std::memory_order_relaxed); }
+bool skip_controller_selection() {
+    return no_gamepad::skip_controller_selection(no_gamepad::on(), g_skip_controller_selection.load(std::memory_order_relaxed));
+}
 bool background_controllers() { return g_background_controllers.load(std::memory_order_relaxed); }
 bool invert_camera_y() { return g_invert_camera_y.load(std::memory_order_relaxed); }
 bool settings_pause_page() { return g_settings_pause_page.load(std::memory_order_relaxed); }

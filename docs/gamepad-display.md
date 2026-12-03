@@ -10,6 +10,29 @@ Choose a mode in Display → GamePad screen (or set `WWHD_DRC_MODE` for one laun
 | `off` | GamePad picture hidden; the game continues drawing it. |
 | `gamepad` | GamePad picture fills the main window. Use the game’s Minus button for Off-TV Play. |
 
+## No GamePad (PC mode)
+
+**Settings → Display → No GamePad (PC mode)** plays the game like a PC or GameCube game on one
+screen. Keyboard and controllers act as the Wii U Pro Controller, so the game puts every menu on the
+main screen: items and their X/Y/R buttons, Save, Options, the map and charts, the Tingle Bottles tab and
+the Wind Waker's conducting guide. The title asks no controller question. There is no GamePad window or
+picture-in-picture, Cmd+G / Ctrl+G does nothing, and the GamePad screen, picture-in-picture,
+one-screen and iPhone GamePad options are hidden. The pause menu's Options lose their Controller row;
+Gyroscope stays, because the port's controller gyro uses it. The choice is saved as `noGamePad`.
+`WWHD_NO_GAMEPAD_MODE=0` or `1` overrides it for one start. Your saved GamePad view is kept: turn
+the mode off and that view comes back. It is on by default for a new install on macOS, Windows and Linux
+(no settings saved yet), and off on Android. An existing install keeps its Wii U setup until you turn it on.
+
+Still as on the Wii U in this mode:
+
+- No minimap in the HUD. The game draws the minimap only on the GamePad. The catalogue's HD
+  minimap and GameCube sea minimap code mods add one to the main screen.
+- The Bottles tab is the Tingle Bottles (Miiverse) page. Nothing arrives offline, and its Settings
+  button opens the Miiverse options.
+- Some item texts still name the GamePad (for example, tilting to zoom the Telescope).
+
+Unit test: `no_gamepad`.
+
 Auto follows the game’s item, collection/pause, map/sea-chart, bag and prompt state. Normal gameplay
 and ordinary cutscenes do not open PiP. Menus routed to the TV in Pro Controller mode do not open it
 on the GamePad. The port only reads this state and does not open, close or alter the game’s menus.

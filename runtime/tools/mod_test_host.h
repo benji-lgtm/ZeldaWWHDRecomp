@@ -93,12 +93,36 @@ void set_camera_speed(float f) { speed=f; }
 float mouse_sensitivity() { return sensitivity; }
 void set_mouse_sensitivity(float f) { sensitivity=f; }
 }
+// the combat mods (mods/combat.cpp)
+namespace mods {
+static bool combat_on[7] = {};
+static float hit_strength = 1.f, weapon_factor = 3.f;
+bool flurry_rush() { return combat_on[0]; } void set_flurry_rush(bool b) { combat_on[0] = b; }
+bool hit_stop() { return combat_on[1]; } void set_hit_stop(bool b) { combat_on[1] = b; }
+bool weapon_durability() { return combat_on[2]; } void set_weapon_durability(bool b) { combat_on[2] = b; }
+bool grapple_pull() { return combat_on[3]; } void set_grapple_pull(bool b) { combat_on[3] = b; }
+bool shield_parry() { return combat_on[4]; } void set_shield_parry(bool b) { combat_on[4] = b; }
+bool weapon_breaking() { return combat_on[5]; } void set_weapon_breaking(bool b) { combat_on[5] = b; }
+bool leaf_bombs() { return combat_on[6]; } void set_leaf_bombs(bool b) { combat_on[6] = b; }
+float hit_stop_strength() { return hit_strength; } void set_hit_stop_strength(float f) { hit_strength = f; }
+float weapon_durability_factor() { return weapon_factor; } void set_weapon_durability_factor(float f) { weapon_factor = f; }
+}
 // the built-in Achievements (mods/achievements.cpp)
 namespace achievements {
 static bool ach_on = false;
 static Settings ach_settings;
 bool enabled() { return ach_on; } void set_enabled(bool b) { ach_on = b; }
 Settings settings() { return ach_settings; } void set_settings(const Settings& s) { ach_settings = s; }
+}
+// the built-in Heat tunic (mods/heat_tunic.cpp)
+namespace heat_tunic {
+static bool ht_on = false;
+bool enabled() { return ht_on; } void set_enabled(bool b) { ht_on = b; }
+}
+// the built-in Map pins (mods/map_pins.cpp)
+namespace map_pins {
+static bool mp_on = false;
+bool enabled() { return mp_on; } void set_enabled(bool b) { mp_on = b; }
 }
 // the built-in Game progress (mods/game_progress.cpp)
 namespace game_progress {

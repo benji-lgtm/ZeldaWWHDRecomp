@@ -25,6 +25,8 @@ bool loaded();
 int percent();
 // the count of the save in play and, if asked, its entries' names; false when none (any thread)
 bool result(gp_result& out, std::vector<std::string>* names = nullptr);
+// each place's state in the save in play (gp_place_states, GP_PLACES bytes); false when none (any thread)
+bool place_states(unsigned char* out);
 // once per full logic step (interp.cpp, game thread)
 void service(Cpu* c);
 // `text` with its "%s" as the name of an item (item > 0), a song (item -1000 - melody), a sea square (place > 0) or a

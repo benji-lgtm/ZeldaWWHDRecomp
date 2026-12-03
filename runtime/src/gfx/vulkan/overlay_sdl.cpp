@@ -8,6 +8,7 @@
 #ifdef WWHD_SDL_HOST
 #include "backend.h"
 #include "gfx/display_modes.h"
+#include "no_gamepad.h"
 #include "settings.h"
 #include "stereo.h"
 #include "input.h"
@@ -359,9 +360,16 @@ void load_saved_options() {
     if (v.count("pipY")) g_pip_y = pip_clamp((float)num("pipY"), 0, 1, 0.5f);
     if (v.count("pipSize")) g_pip_size = pip_clamp_size((float)num("pipSize"));
     if (v.count("pipOpacity")) g_pip_opacity = pip_clamp_opacity((float)num("pipOpacity"));
+    display_load_no_gamepad(v.count("noGamePad") ? v["noGamePad"].c_str() : nullptr, !v.empty());
+    if (!v.count("noGamePad") && !env_set({"WWHD_NO_GAMEPAD_MODE"})) {  // the default, kept (a later drcMode won't flip it)
+        std::lock_guard<std::mutex> lk(g_mu);
+        load_locked();
+        g_values["noGamePad"] = no_gamepad::on() ? "1" : "0";
+        save_locked();
+    }
     display_env_overrides();
     if (!drc_mode_offered(g_mode) && g_mode == kDrcWindow) g_mode = kDrcOff;  // no GamePad window (WWHD_NO_GAMEPAD, Android)
-    g_shown = !input::pro_controller();  // Pro Controller: GamePad screen starts hidden (as on macOS)
+    g_shown = !input::pro_controller() && !no_gamepad::on();  // Pro Controller / PC mode: GamePad screen starts hidden (as on macOS)
     apply_drc_window();
     LOG("[display] GamePad screen mode: %s%s", kModeNames[g_mode], g_shown ? "" : " (hidden)");
 #ifndef __ANDROID__  // always full screen there

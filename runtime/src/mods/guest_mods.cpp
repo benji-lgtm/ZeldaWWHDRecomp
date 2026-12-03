@@ -68,6 +68,8 @@
 #include "story_notebook_layout.h"
 #include "story_mail_book.h"
 #include "story_chart.h"
+#include "map_pins.h"
+#include "heat_tunic.h"
 #include "story_treasure.h"
 #include "story_actors.h"
 #include "story_scene_needs.h"
@@ -517,6 +519,13 @@ void load_world(const std::string& mod,const mods::json::Value& manifest,const s
     std::string why;
     if(!story_notebook::parse_actors(manifest,actors,why)||!story_notebook::parse_scenes(manifest,scenes,why))
         exception_report::raise("World manifest "+mod+": "+why);
+    // actors in the package's own stages ("stage:<id>") go by the stage's game name; a stage the player's game
+    // files couldn't make (left out above, with its reason in the log) takes its actors with it
+    actors.erase(std::remove_if(actors.begin(),actors.end(),[&](auto& a){
+        if(!story_notebook::world_manifest::own_stage(a.stage))return false;
+        const std::string name=mod_stages::resolve("stage:"+mod+"/"+a.stage.substr(6));
+        if(name.empty()){LOG("[world] %s: %s is left out (its stage %s is not built)",mod.c_str(),a.id.c_str(),a.stage.c_str());return true;}
+        a.stage=name;return false;}),actors.end());
     // the mod's room paths: declared now, written to their records once the record memory is there
     {std::vector<story_room_path::Path> paths;
      if(!story_notebook::parse_room_paths(manifest,paths,why)||!story_room_paths::declare(mod,paths,why))exception_report::raise("World paths "+mod+": "+why);}
@@ -1593,6 +1602,27 @@ void init() {
     // The item icons (item_icons.h): the notebook (key 0), then the mod items in declaration order (frames
     // 56...), built into the game's 2D pack before the game opens it; the mod items draw from those frames.
     // (test aid WWHD_TEST_ITEM_ICONS=a.png,b.png adds pictures as more items)
+    if(g_story_package)heat_tunic::declare(g_icon_cache);  // built-in Heat tunic: the outfits as items (before their icons)
+    if(g_story_package&&heat_tunic::enabled()) {
+        // ... and the tunic Link holds up when he gets it: the game's own hero's clothes (the player's Vfuku), made
+        // red in the player's model cache (tools/story_mods/tinted_item_model.py); without it the get shows the caption
+        namespace fs=std::filesystem;
+        const std::string identity="ht"+mods::hash::sha256_text(std::string(heat_tunic::kHeldArchive)+":red:1").substr(0,29);
+        const fs::path out=fs::path(g_icon_cache)/heat_tunic::kMod/(identity+".szs");
+        try {
+            const auto bridge=BuildBridge::installed(std::string(),false);
+            const auto tool=fs::path(bridge.builder).parent_path().parent_path()/"story_mods"/"tinted_item_model.py";
+            auto command=bridge.tool_python();
+            command.insert(command.end(),{tool.string(),"--game",config::game_dir,"--archive",heat_tunic::kHeldArchive,"--identity",identity,"--out",out.string()});
+            const auto process=host::run_process(command);
+            if(!process.error.empty()||process.code!=0)throw std::runtime_error(process.error.empty()?process.output.substr(0,200):process.error);
+            std::string why;
+            if(!actor_model_cache::register_external(identity,out.string()))throw std::runtime_error("its archive could not be registered");
+            if(!story_item_models::declare(story_items::item_key(heat_tunic::kMod,heat_tunic::info(heat_tunic::Outfit::kHeat).id),identity,90,why,mods::hash::sha256_file(out.string())))
+                throw std::runtime_error(why);
+            LOG("[heat] the heat tunic's held model is ready: the hero's clothes in red (%s)",identity.c_str());
+        } catch(const std::exception& e) {LOG("[heat] the heat tunic's held model is not ready (the get shows its caption): %s",e.what());}
+    }
     if(g_story_package) {
         std::vector<item_icons::Item> icons;
         if(!g_notebook_icon.empty())icons.push_back({0,g_notebook_icon});
@@ -1639,7 +1669,8 @@ void init() {
     // with the game's saves in the story block of cking.sav. Without a story mod the file's block is
     // still kept as it is.
     // (mod stages keep where a Quest Log was saved in one there too: mod_stages.h)
-    const bool story=story_mail::imported()||story_chart::imported()||story_notebook::imported()||story_items::imported()||mod_stages::declared();
+    if(map_pins::enabled())story_chart::note_import();  // built-in Map pins: the sea chart hooks and the story record
+    const bool story=story_mail::imported()||story_chart::imported()||story_notebook::imported()||story_items::imported()||mod_stages::declared()||heat_tunic::enabled();  // (built-in Heat tunic: its record)
     if(story){uint32_t areas=mem::runtime_alloc(story_store::kMemoryBytes,16);memset(mem::ptr(areas),0,story_store::kMemoryBytes);story_store::set_memory(areas);}
     // developer override of the notebook's model archive (the Story Notebook package's setup step builds it)
     if(const char* model=getenv("WWHD_NOTEBOOK_MODEL");model&&*model)story_mail::set_notebook_model(model);
@@ -1651,6 +1682,14 @@ void init() {
         if(ordinal<0)fatal("[guestmods] letters: %08X is not a game function",addr);
         Chain& ch=g_chains[addr];
         ch.addr=addr;ch.ordinal=uint32_t(ordinal);ch.replace=fn;ch.replace_mod="the port's letter service";
+        set_mod_hook_flag(ordinal);
+    });
+    // built-in Heat tunic: the chieftain's first message and Link's clothes (heat_tunic.h), with the story system
+    heat_tunic::install(call_original,[](uint32_t addr,PpcFunc fn) {
+        int ordinal=ordinal_of(addr);
+        Chain& ch=g_chains[addr];
+        if(ordinal<0||ch.replace){LOG("[heat] %08X is replaced by %s: not installed",addr,ch.replace_mod.c_str());return;}
+        ch.addr=addr;ch.ordinal=uint32_t(ordinal);ch.replace=fn;ch.replace_mod="the port's Heat tunic";
         set_mod_hook_flag(ordinal);
     });
     // Mod charts: host replacements of the sea chart menu's story marks, only when a loaded mod uses

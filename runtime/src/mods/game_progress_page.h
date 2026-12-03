@@ -10,6 +10,8 @@
 //              the right side lists its things and how each is found.
 //   L / R the two views; Y: only what is still missing; X (map): which things (all, hearts, charts, items,
 //   dungeons); B back to the settings.
+//   Map pins (built-in mod, map_pins.h), on the map: A (or a tap on the selected square) pins or unpins the square,
+//   ZL picks which of its missing things the pin is for (or none); a pin shows as a ring on its square.
 //
 // Idea and layout of the counts from the GreenNaugahyde Android fork (MPL-2.0, db65d60: GameProgress.java,
 // ProgressMapView.java), drawn here in the settings page's own look.
@@ -19,12 +21,14 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <functional>
 #include <string>
 #include <vector>
 
 #include "game_progress.h"
 #include "game_progress_places.h"
 #include "game_settings_page.h"
+#include "map_pins.h"
 
 namespace game_progress_page {
 
@@ -54,10 +58,13 @@ struct Snapshot {
     std::vector<std::string> place;                 // gp_places[i]'s name
     std::array<std::string, GP_S_UNKNOWN + 1> way;  // how it is found ("Chest", "Sunken treasure"...)
     bool icons = false, map_art = false;            // the sheets were made
+    bool pins_on = false;                           // Map pins: A / ZL on the map
+    std::vector<map_pins::Pin> pins;
+    std::function<bool(const std::vector<map_pins::Pin>&)> save_pins;  // false: not kept (the page keeps the old pins)
     struct Texts {
         std::string title = "Game progress", checklist = "Checklist", map = "Map", back = "Back", missing = "Only missing",
                     everything = "Everything", kinds = "Show", none = "Nothing here", found = "found", maybe = "found (not sure which)",
-                    all_found = "All found";
+                    all_found = "All found", pin = "Pin", unpin = "Unpin", pin_for = "Pin for", pinned = "Pinned";
         std::array<std::string, 5> groups = {"All", "Hearts", "Charts", "Items", "Dungeons"};
     } texts;
 };
@@ -81,6 +88,7 @@ public:
     int group() const { return group_; }
     bool missing_only() const { return missing_; }
     int entry_page() const { return epage_; }
+    const std::vector<map_pins::Pin>& pins() const { return s_.pins; }
     void set_snapshot(Snapshot s) { s_ = std::move(s); }
 
     static constexpr float kX = gs::kWinX, kY = gs::kWinY, kW = gs::kWinW, kH = gs::kWinH;
@@ -120,6 +128,8 @@ public:
         }
         if (pressed & kPadY) missing_ = !missing_, epage_ = 0, act.sound = Sound::Change, act.id = "missing";
         if ((pressed & kPadX) && view_ == 1) group_ = (group_ + 1) % 5, act.sound = Sound::Change, act.id = "group";
+        if ((pressed & gs::kPadA) && view_ == 1) toggle_pin(act);
+        if ((pressed & gs::kPadZL) && view_ == 1) cycle_pin(act);
         if (view_ == 0) {
             const int pages = entry_pages();
             if (fire & gs::kPadUp) step_part(-1, act);
@@ -236,6 +246,44 @@ private:
     }
     static std::string count(unsigned done, unsigned total) { return std::to_string(done) + " / " + std::to_string(total); }
 
+    // the pin on the square, -1 none
+    int pin_at(int square) const {
+        for (size_t i = 0; i < s_.pins.size(); i++)
+            if (s_.pins[i].square == square) return int(i);
+        return -1;
+    }
+    std::vector<unsigned> missing_here() const {
+        std::vector<unsigned> v;
+        for (unsigned i : square_places(cell_, 0))
+            if (s_.state[i] == GP_MISSING) v.push_back(i);
+        return v;
+    }
+    void keep_pins(std::vector<map_pins::Pin> next, Action& act) {
+        if (s_.save_pins && !s_.save_pins(next)) {
+            act.sound = Sound::Blocked;
+            return;
+        }
+        s_.pins = std::move(next), act.sound = Sound::Change, act.id = "pin";
+    }
+    void toggle_pin(Action& act) {
+        if (!s_.pins_on || !s_.valid) return;
+        std::vector<map_pins::Pin> next = s_.pins;
+        if (const int i = pin_at(cell_); i >= 0) next.erase(next.begin() + i);
+        else if (next.size() < map_pins::kMax) next.push_back({cell_, -1});
+        else return void(act.sound = Sound::Blocked);
+        keep_pins(std::move(next), act);
+    }
+    // the pin's thing: none, then each missing thing of the square in turn
+    void cycle_pin(Action& act) {
+        const int i = pin_at(cell_);
+        const std::vector<unsigned> missing = missing_here();
+        if (!s_.pins_on || i < 0 || missing.empty()) return void(act.sound = s_.pins_on ? Sound::Blocked : Sound::None);
+        std::vector<map_pins::Pin> next = s_.pins;
+        const auto at = std::find(missing.begin(), missing.end(), unsigned(next[size_t(i)].place));
+        next[size_t(i)].place = next[size_t(i)].place < 0 ? int(missing[0]) : at == missing.end() || at + 1 == missing.end() ? -1 : int(*(at + 1));
+        keep_pins(std::move(next), act);
+    }
+
     void step_part(int d, Action& act) {
         const int next = std::clamp(part_ + d, 0, GP_PARTS - 1);
         if (next != part_) part_ = next, epage_ = 0, act.sound = Sound::Cursor;
@@ -267,6 +315,7 @@ private:
                 const int cx = int((x - kGridX) / kCell), cy = int((y - kGridY) / kCell);
                 const int c = 1 + std::clamp(cy, 0, 6) * 7 + std::clamp(cx, 0, 6);
                 if (c != cell_) cell_ = c, act.sound = Sound::Cursor;
+                else toggle_pin(act);  // (a tap on the selected square)
                 return;
             }
         }
@@ -343,6 +392,12 @@ private:
             out.push_back(Page::rect(x + kCell - w - 2, y + kCell - 22, w, 20, all ? 0x2F7A16E0 : 0x1B2A4AC8));
             out.push_back(Page::text(x + kCell - w + 2, y + kCell - 21, 17, 0xFFFFFFFF, gs::bold(c)));
         }
+        // the pins: a white ring, as the Sea Chart shows them
+        for (const map_pins::Pin& p : s_.pins) {
+            const float x = kGridX + kCell * float((p.square - 1) % 7) + 16, y = kGridY + kCell * float((p.square - 1) / 7) + 16;
+            out.push_back(Page::circle(x, y, 10, 0x1B2A4AC8, false, 5));
+            out.push_back(Page::circle(x, y, 10, 0xFFFFFFFF, false, 3));
+        }
         out.push_back(Page::line(kGridX + 7 * kCell, kGridY, kGridX + 7 * kCell, kGridY + 7 * kCell, 0x2F4F2F60, 1));
         out.push_back(Page::line(kGridX, kGridY + 7 * kCell, kGridX + 7 * kCell, kGridY + 7 * kCell, 0x2F4F2F60, 1));
         // the cursor on the square
@@ -356,6 +411,13 @@ private:
         const std::string grp = s_.texts.kinds + ": " + s_.texts.groups[size_t(group_)];
         out.push_back(Page::text(kSideX, sy + 48, 19, gs::kInkSoft, grp));
         float y = sy + 80;
+        if (const int pin = pin_at(cell_); pin >= 0) {
+            const int place = s_.pins[size_t(pin)].place;
+            const std::string what = place >= 0 && size_t(place) < s_.place.size() ? s_.texts.pin_for + ": " + s_.place[size_t(place)] : s_.texts.pinned;
+            out.push_back(Page::circle(kSideX + 10, y + 13, 8, gs::kInk, false, 3));
+            out.push_back(Page::text(kSideX + 26, y + 2, 20, gs::kInk, fit(gs::bold(what), 20, kSideW - 30)));
+            y += 34;
+        }
         unsigned shown = 0;
         for (unsigned i : square_places(cell_, group_)) {
             if (missing_ && s_.state[i] != GP_MISSING) continue;
@@ -389,6 +451,10 @@ private:
         float x = kX + 56;
         x = key(x, "Y", missing_ ? s_.texts.everything : s_.texts.missing);
         if (view_ == 1) x = key(x, "X", s_.texts.kinds);
+        if (view_ == 1 && s_.pins_on && s_.valid) {
+            x = key(x, "A", pin_at(cell_) >= 0 ? s_.texts.unpin : s_.texts.pin);
+            if (pin_at(cell_) >= 0 && !missing_here().empty()) x = key(x, "ZL", s_.texts.pin_for);
+        }
         const float bw = 42 + width(gs::bold(s_.texts.back), 28);
         out.push_back(Page::text(kX + kW - 60 - bw, y, 36, gs::kWhite, font::kGlyphB));
         out.push_back(Page::text(kX + kW - 60 - bw + 42, y + 4, 28, gs::kInk, gs::bold(s_.texts.back)));

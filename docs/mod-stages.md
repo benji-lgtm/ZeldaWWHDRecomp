@@ -150,6 +150,12 @@ A place `to` is:
 - a spawn of the same stage: `{"room": 1, "point": 3}` (no `stage`);
 - a spawn of another of the package's stages: `{"stage": "stage:<id>", "room": 0, "point": 0}`.
 
+SDK v3 actors of the package's top-level `actors` list (enemies, switches and gates, game objects such as
+`game:boulder`, [mod-sdk-v3.md](mod-sdk-v3.md)) go into one of its own stages the same way:
+`"stage": "stage:<id>", "room": 0`. The loader gives them the stage's game name; when the player's game
+files can't make the stage, its v3 actors are left out with it (a line in the log). Like all v3 actors they
+need code mods on and the Story Notebook package.
+
 A kit room used as it is (`"ground": "kit"`) keeps its floors, walls and its surfaces (lava burns, water
 is swimmable); its own ways out of its stage are removed, and the room's `exits` boxes work on its floor as
 on a model's. Its actors are not taken over: place the ones you want with `actors`. A kit room of another
@@ -161,7 +167,10 @@ stage than the template is lit by the template's first room's light.
 {"position": {"x": -1000, "y": 0, "z": 0}, "angle": 90, "rooms": [0, 1], "lock": "small_key"}
 ```
 
-A door stands at `position`, turned by `angle`, between the two `rooms` it joins. Leave an opening in both
+A door stands at `position`, turned by `angle`, between the two `rooms` it joins. `angle` is the direction
+its front faces, and the front is the first room of `rooms`: a door at x -1000 between room 0 (to the west) and
+room 1 faces west, `"angle": 270, "rooms": [0, 1]`. Turned the other way, the door is not drawn and never
+opens (the doorway shows black), though it still blocks the way. Leave an opening in both
 rooms' ground models where the door stands (the door is 3 m wide and 3 m high). The port lists each room's
 door neighbours in the stage's room table, which the door needs to open. `lock`:
 
@@ -184,7 +193,7 @@ A room's `actors` are the game's own actors, created by the game when the room l
 
 | `actor` | |
 |---|---|
-| `chest` | `item`: `small_key` (in a small chest), `map` or `compass` (in a larger one), `boss_key` or `heart_container` (in the big chest). Link opens it from its front (the side `angle` faces). Each chest opens once per save. |
+| `chest` | `item`: `small_key` (in a small chest), `map` or `compass` (in a larger one), `boss_key` or `heart_container` (in the big chest), or `rupee_red`, `rupee_purple` or `rupee_orange` (in a small chest). Link opens it from its front (the side `angle` faces). Each chest opens once per save. |
 | `chuchu` | `variant` `green` (default), `red`, `blue`, `yellow` or `black`. |
 | `bokoblin` | `variant` `stick` (default), `shield` or `machete`. |
 | `keese` | `variant` `normal` (default) or `fire`. |

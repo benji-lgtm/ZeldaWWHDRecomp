@@ -76,6 +76,9 @@ void say_owned(uint32_t number,const std::u16string* text,SayOwner owner);
 bool restore_say_owner(uint32_t number,SayOwner& owner);
 bool resume_say(uint32_t number,const std::u16string* text,SayOwner owner);
 
+// The same, kept before the message's own text: the text fills the first box (up to three lines) and the
+// game's own text follows in the next (the built-in Heat tunic's chieftain).
+void say_before(uint32_t number, const std::u16string* text);
 void unsay();
 bool said();     // the armed line was looked up for display (its text replaced)
 bool can_say();  // the hooks are installed and have text buffers: say() can work

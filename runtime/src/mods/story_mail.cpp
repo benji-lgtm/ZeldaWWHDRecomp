@@ -116,6 +116,7 @@ struct Override {
     const std::u16string* text = nullptr;
     uint32_t msbt = 0, index = 0;
     bool keyed = false;
+    bool before = false;  // say_before: the text in a box of its own, then the message's own text
 };
 constexpr uint32_t kPrefixRoom = 64, kSlotBytes = 2048;  // 64 + 2 * (kMaxUnits + 1) fits
 uint32_t g_buffers = 0;  // four slots: the letter, the notebook's get message, a resident's line (say), a caption
@@ -350,6 +351,10 @@ void say(uint32_t number, const std::u16string* text) {
     g_say_restore_pending=false;clear_say_record();
     g_npc_text = text && g_buffers ? Override{number, g_buffers + 2 * kSlotBytes, text} : Override{};
 }
+void say_before(uint32_t number, const std::u16string* text) {
+    say(number, text);
+    g_npc_text.before = g_npc_text.text != nullptr;
+}
 void unsay() { if(!g_say_restore_pending)clear_say_record();else g_say_owner={};g_npc_text = {}; }
 void set_say_restore_record(uint32_t guest,uint32_t bytes){g_say_restore_record=bytes>=kSayRecordBytes&&!(guest&3)&&snapshot_range(guest,kSayRecordBytes)?guest:0;clear_say_record();}
 void say_owned(uint32_t number,const std::u16string* text,SayOwner owner){if(text&&text->size()>kMaxUnits)text=nullptr;say(number,text);if(g_npc_text.text)g_say_owner=owner;}
@@ -578,9 +583,24 @@ void get_message(Cpu* c) {
         Cpu probe = *c;  // the original text, for its leading codes
         probe.r[3] = o->msbt, probe.r[4] = o->index;
         g_original(&probe, kGetText);
-        const uint32_t prefix = probe.r[3] ? leading_codes(probe.r[3]) : 0;
+        // before: the game's text follows whole, its leading codes too (they may print, e.g. Link's name)
+        const uint32_t prefix = probe.r[3] && !o->before ? leading_codes(probe.r[3]) : 0;
         for (uint32_t i = 0; i < prefix; i++) st8(o->buffer + i, ld8(probe.r[3] + i));
-        const std::u16string& t = *o->text;
+        std::u16string t = *o->text;
+        if (o->before && probe.r[3]) {
+            // fill the box (four lines) so the game's own text starts the next one
+            for (size_t lines = 1 + std::count(t.begin(), t.end(), u'\n'); lines <= 4; lines++) t += u'\n';
+            const size_t room = (kSlotBytes - prefix) / 2 - 1;
+            for (uint32_t at = probe.r[3]; t.size() < room;) {
+                const char16_t u = char16_t(ld16(at));
+                if (!u) break;
+                // a code is copied whole (its parameters may hold zeros), as leading_codes reads it
+                const uint32_t len = u == 0x0E ? 8u + ld16(at + 6) : u == 0x0F ? 6u : 2u;
+                if (t.size() + len / 2 > room) break;
+                for (uint32_t b = 0; b < len; b += 2) t += char16_t(ld16(at + b));
+                at += len;
+            }
+        }
         for (size_t i = 0; i < t.size(); i++) st16(o->buffer + prefix + uint32_t(2 * i), t[i]);
         st16(o->buffer + prefix + uint32_t(2 * t.size()), 0);
         if(o==&g_npc_text)capture_say_record(*o,prefix);

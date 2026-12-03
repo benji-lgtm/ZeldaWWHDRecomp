@@ -38,7 +38,8 @@ mod's page), the *Experimental* tag where it applies and a one-word status (*On*
 *Restart to apply*, *Update available*, *Error*).
 
 - **Built-in** ("Included with the game. Switch on or off any time."): the mods compiled
-  into the game: direct camera, mouse camera, camera-directed items, first-person shortcut, extended enemy lock-on, wall climbing,
+  into the game: direct camera, mouse camera, camera-directed items, first-person shortcut, extended enemy lock-on, wall climbing, the combat mods (flurry rush,
+  hit-stop, longer-burning weapons, grapple pull),
   run/swim speed, faster ladders, faster sidling, faster ivy climbing, faster ledge hanging, sailing speed, automatic wind, jump anywhere, Deku Leaf: wave to rise,
   quick doors, fast forward, fast scene changes, instant text and no pauses in texts; all off by default.
 - **Community** ("Made by players. Downloaded from the mod catalogue."): every installed
@@ -132,6 +133,53 @@ their own instead, and switching mods does not open a popup.
 
 **Letterbox while targeting** in **Mods > Built-in > Camera** offers **On** (the default), **Off with enemies** (remove bars only while locked on to a selected enemy), and **Always off** (also remove bars during free targeting without an enemy). Cutscenes and scripted cameras keep their original bars. Existing saved On/Off choices retain their behavior.
 
+### Map pins
+
+**Map pins** (Game, off by default; needs **Game progress**) lets you pin places like the map pins of
+open-world games. On the Game progress page (item menu > settings > Game tab), go to **Map** (L / R),
+pick a square and press **A** (or tap the selected square) to pin it; **A** again unpins it. **ZL**
+picks which of the square's missing things the pin is for, in turn, then none; a pin for a thing goes
+by itself once the thing is found. Up to 8 pins per save file. They are kept in the save's story
+record and saved when the game saves, so a pin placed and not saved is gone after a reload.
+
+The Sea Chart (MAP screen) shows each pin as the game's white story ring on the centre of its square,
+and the zoomed square shows the red circle there. The game's own story marks come first: the chart
+has eight such rings, so with the notebook's tracked quest and the game's marks, a pin may wait for a
+free ring. Switching it on takes effect after a restart (the sea chart hooks are installed at
+startup). `WWHD_MOD_MAP_PINS=1` switches it on at startup; the log has `[pins]` lines.
+
+### Heat tunic
+
+**Heat tunic** (Gameplay, off by default; needs the **Story system**) works like Ocarina of Time's
+Goron Tunic. Dragon Roost Cavern (`M_NewD2`), Gohma's room (`M_DragB`) and the inside of Fire
+Mountain (`MiniKaz`) are too hot for Link's green clothes. Coming in without wearing the red tunic,
+a notice says it is scorching; after 3 seconds in play Link catches fire, with the game's own flame
+on him as a fire hit gives it, and he loses a quarter heart each second until he leaves, puts the
+tunic on or falls. Events, menus and fades pause the count.
+
+The Rito chieftain gives the tunic. While Link has none, the chieftain's talk in the Rito Aerie
+starts with a box of his own: the cavern is as hot as a forge, take this red tunic, without it
+you'll burn up in there. Then his usual lines follow, and when the talk ends Link gets the **Heat
+Tunic**: he holds it up in the game's item-get pose, the same model the game shows for the hero's
+clothes, in red. It is made at startup from your own game files (`Common/Object/Vfuku.szs`, its green
+turned red by `tools/story_mods/tinted_item_model.py`) into the mod's cache; nothing from the game
+comes with the port. Without the guest build tools the get shows the item's caption instead.
+
+Link's clothes are items on the Delivery Bag's extra pages (R in the bag): **Hero's Clothes**,
+**Heat Tunic** and **Pajamas**, his Outset Island clothes (the first and last come once the game has
+given him the hero's clothes). A on one, then **Use**, puts it on (in No GamePad mode the bag opens
+from the item menu with Y on it). The Heat Tunic is the hero's clothes in red (shown with the
+**Link's appearance** colours, not saved as his look); the Pajamas are the game's own island clothes,
+and once the menu is closed the room is made again where Link stands to change into them or out of
+them. The worn outfit and the items are kept in the save's story record,
+saved when the game saves.
+
+Switching it on takes effect after a restart: the items, the chieftain's message hook
+(`daNpc_Bm1_c::getMsg`) and the clothes hook (`daPy_lk_c::playerInit`, which sees the hero's clothes
+bit cleared only while Link is made) are set up at startup, with the story system (the Story
+Notebook package and a game translated for code mods). `WWHD_MOD_HEAT_TUNIC=1` switches it on at
+startup; the log has `[heat]` lines.
+
 ### Camera-directed items (prototype)
 
 **Camera-directed items (prototype)** is off by default. Enable it in
@@ -153,6 +201,49 @@ interactions stay unchanged. **Cycle enemy targets with R3** is on by default:
 press R3 while locked onto an enemy to select the next eligible enemy. With no
 alternative target, the lock stays unchanged. Switching the mod off restores
 original targeting behavior.
+
+### Combat mods
+
+Seven mods in **Mods > Built-in**, category **Combat**, all off by default and switchable at any
+time (`runtime/src/mods/combat.cpp`; the rules in `combat_policy.h`, tested by `combat_policy_test`).
+They act at the game's process loop: an enemy that waits a step still registers its last colliders,
+so the sword keeps hitting it.
+
+- **Flurry rush** (`WWHD_MOD_FLURRY_RUSH`). While locked on, a sidehop or backflip that starts while
+  the locked enemy's parry window is open (its swing is coming; the same window that makes the game
+  offer a parry) or within 8 steps of it slows the enemies to a third of their speed for 2.5 seconds
+  or six sword hits. Link keeps his speed, and his sword attacks run at twice the pace. A hit lets the
+  enemy react at once. Events, scene changes and menus end it.
+- **Hit-stop and camera shake** (`WWHD_MOD_HIT_STOP`, strength `WWHD_MOD_HIT_STOP_STRENGTH` 0..2,
+  default 1). A sword hit freezes Link and the enemies: 2 steps for the combo, 3 for the extra cuts,
+  5 for spin attacks, jump attacks, parry cuts and finishers, scaled by the strength (at most 8). The
+  heavy ones also start the game's own camera shock (dVibration_c::StartShock, without rumble).
+- **Enemy weapons last longer** (`WWHD_MOD_WEAPON_DURABILITY`, factor `WWHD_MOD_WEAPON_FACTOR` 0..10,
+  default 3). Wind Waker's weapons never break from use; what runs out is the flame of an enemy weapon
+  set alight (daBoko +0x43C, 900 steps, counted only while no enemy holds it). It burns *factor* times as long, or with factor
+  0 until water puts it out.
+- **Grappling Hook pulls enemies** (`WWHD_MOD_GRAPPLE_PULL`). While locked onto a Bokoblin,
+  Miniblin, ChuChu, Keese, rat, Wizzrobe or Poe, the thrown hook that reaches it draws it to Link,
+  where it stands stunned for 40 steps or until Link's next sword hit. Moblins, Darknuts, Stalfos,
+  Armos and bosses stay where they are.
+  A flying enemy (Keese, Kargaroc, Peahat) that arrives gets Link's jump-cut slash at once (its landing
+  swing: Link does not leave the ground). A Keese already dies to the hook itself.
+- **Shield parry** (`WWHD_MOD_SHIELD_PARRY`). Replaces the game's A-button parry, which it switches
+  off. While locked on, raising the guard (ZR) when the locked enemy's blow is at most 0.2 s from
+  landing deflects it: a short freeze and camera shock, and the enemy stands frozen in its swing for
+  1.5 s, its attack harmless until 1 s after. Raising the guard three times within a second without
+  a parry breaks it: no guard for 1.5 s.
+- **Stolen weapons break** (`WWHD_MOD_WEAPON_BREAKING`). An enemy weapon Link picks up wears with
+  each swing that hits: a Boko stick lasts 8 hits, the others 15. It breaks when the swing ends.
+- **Deku Leaf aims bombs** (`WWHD_MOD_LEAF_BOMBS`). A bomb caught by the gust of Link's Deku Leaf
+  swing flies at the nearest living enemy within 60 degrees of the push and 1500 units (never one
+  within 250 units of Link), at least as fast as the gust pushed it, and follows it while the enemy
+  is still ahead. Without such an enemy the push is the game's own.
+
+Test aids: `WWHD_COMBAT_TRACE=1` (with `WWHD_MODS_TRACE`) logs Link's procedure, the prompt, the
+locked enemy's parry window and the flurry, hit-stop, weapon and grapple events;
+`WWHD_COMBAT_DUMP=<process name hex>` logs each step's byte changes of those actors. `WWHD_TEST_WEAPON_HITS=n`
+breaks a stolen weapon after n hits.
 
 ### Quick-use locked items
 

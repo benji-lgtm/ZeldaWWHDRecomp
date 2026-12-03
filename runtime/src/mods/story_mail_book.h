@@ -61,6 +61,11 @@ inline constexpr uint8_t kRecordLongName = 27;
 // Link's appearance for the save file (link_appearance.h): key i the record's byte i (link_appearance::encode), key
 // 0x100 its length
 inline constexpr uint8_t kRecordAppearance = 28;
+// the built-in Map pins (map_pins.h): key the pin's slot 0..7, value its sea square (bits 0..5) and bit 8 of its tied
+// thing + 1 (bit 7); key 0x100 | slot the low byte of the tied thing + 1 (none: no record)
+inline constexpr uint8_t kRecordMapPin = 29;
+// the built-in Heat tunic (heat_tunic.h): key 0, value the outfit Link wears (heat_tunic::Outfit; none: the hero's clothes)
+inline constexpr uint8_t kRecordHeatTunic = 30;
 
 inline constexpr uint16_t kItemNotebook = 1;  // the story notebook
 
