@@ -2,6 +2,7 @@
 // (gfx/great_sea.h) compiles to SPIR-V with the project's own GLSL compiler, as the renderer builds it.
 #include "gfx/great_sea.h"
 #include "gfx/great_sea_lighting.h"
+#include "gfx/great_sea_jewel.h"
 #include "gfx/great_sea_soft.h"
 #include "gfx/vulkan/great_sea_tags.h"
 #include "gfx/vulkan/shader_compiler.h"
@@ -94,6 +95,41 @@ passPixelColor0 = vec4(R0f.x, R0f.y, R0f.z, 1.0);
     const std::string before = other;
     assert(!great_sea::add_character_lighting_glsl(other) && other == before);
     std::printf("character light: GLSL rewrite compiles\n");
+    // the rupee jewel on GLSL (great_sea_jewel.h): a small program of the rupee program's shape
+    const std::string rupee = R"(#version 450
+layout(set = 1, binding = 5, std140) uniform ufBlock { ivec4 uf_remappedPS[4]; float uf_tex2LodBias; float uf_tex3LodBias; };
+layout(set = 1, binding = 2) uniform sampler2D textureUnitPS2;
+layout(set = 1, binding = 3) uniform sampler2D textureUnitPS3;
+layout(location = 0) in vec4 passParameterSem2;
+layout(location = 1) in vec4 passParameterSem6;
+layout(location = 2) in vec4 passParameterSem7;
+layout(location = 0) out vec4 passPixelColor0;
+layout(location = 1) out vec4 passPixelColor1;
+void main()
+{
+vec4 R1f = vec4(0.0);
+vec4 R2f = vec4(0.0);
+float PV0fx = 0.0;
+R1f = passParameterSem6;
+R2f = passParameterSem7;
+R2f.xyz = (texture(textureUnitPS3, vec2(R2f.x,R2f.y),uf_tex3LodBias).xyz);
+R1f.xyz = (texture(textureUnitPS2, vec2(R1f.x,R1f.y),uf_tex2LodBias).xyz);
+PV0fx = R1f.z * intBitsToFloat(0x3da7ef9e) + R1f.y * intBitsToFloat(0x3f1c01a3) + R1f.x * intBitsToFloat(0x3e9e00d2);
+passPixelColor0 = vec4(mix(R2f.xyz, passParameterSem2.xyz, passParameterSem2.w), 0.5);
+passPixelColor1 = vec4(PV0fx);
+}
+)";
+    std::string jewel = rupee;
+    assert(great_sea::add_jewel_glsl(jewel) && jewel.find("passPixelColor0.xyz = gs_jewel(") != std::string::npos);
+    assert(great_sea::set_character_strength(jewel, 0.8f) && jewel.find("const float gsK = 0.800;") != std::string::npos);
+    auto jc = compile_shader(jewel, ShaderStage::Fragment, 1, 1, {}, false);
+    if (jc.words.empty()) std::fprintf(stderr, "%s\n", jc.error.c_str());
+    assert(!jc.words.empty());
+    std::string notRupee = rupee;
+    notRupee.replace(notRupee.find("0x3f1c01a3"), 10, "0x3f000000");
+    const std::string kept = notRupee;
+    assert(!great_sea::add_jewel_glsl(notRupee) && notRupee == kept);
+    std::printf("jewel: GLSL rewrite compiles\n");
     // soft particles (great_sea_soft.h): the GLSL fade compiles for both blend modes, with an early return and a
     // discard in the game's main; other shapes stay untouched
     const std::string effect = R"(#version 450

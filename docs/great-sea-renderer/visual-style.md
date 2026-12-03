@@ -91,6 +91,13 @@ Everything stays cel: hard-edged steps and flecks, no normal-mapped glossy water
 sun in front of the camera (sun path, sparkles, crest glow, wave steps facing it); with the sun high behind,
 the sea changes only gently. `WWHD_GREAT_SEA_SUN_AHEAD=<degrees>` previews a sun straight ahead.
 
+## Rupees (`runtime/src/gfx/great_sea_jewel.h`)
+
+Cut jewels, not plastic: each facet one of three cel tones (deep and saturated, the stone's colour, pale where
+light bends back out) so the cut reads as it turns, crisp white glints on the brightest facets, a more opaque
+body. Drawn at 0.7 of the game's size, and without the sun shadow that smeared into a blocky dark halo behind
+them. The Characters control sets the strength (0 = the game's rupee).
+
 ## Debug palette
 
 The classification view uses the Okabe–Ito colours (readable with the common colour-vision deficiencies):

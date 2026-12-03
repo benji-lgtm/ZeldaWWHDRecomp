@@ -3,6 +3,7 @@
 // and skin), profile blending and smoothing, presets, stage classification, uniform packing.
 #include "gfx/great_sea.h"
 #include "gfx/great_sea_lighting.h"
+#include "gfx/great_sea_jewel.h"
 #include "gfx/great_sea_soft.h"
 
 #include <cassert>
@@ -363,6 +364,42 @@ static void character_lighting() {
     assert(!add_character_lighting(otherReg));  // a sample not at the ramp coordinate is not the ramp
 }
 
+// the rupee jewel (great_sea_jewel.h) on a made-up program of the rupee program's shape: two textures (the ramp at
+// Sem7, the sphere map at Sem6), fog in Sem2, four uniform registers, a glow output with the luma weights
+static void jewel() {
+    const std::string prog =
+        "struct SupportBuffer {\nint4 remapped[4];\nfloat tex2LodBias;\nfloat tex3LodBias;\n};\n"
+        "struct FragmentIn {\nfloat4 position [[position]];\nfloat4 passParameterSem2 [[user(locn0)]];\n"
+        "float4 passParameterSem6 [[user(locn1)]];\nfloat4 passParameterSem7 [[user(locn2)]];\n};\n"
+        "fragment FragmentOut main0(FragmentIn in [[stage_in]], constant SupportBuffer& supportBuffer [[buffer(0)]], "
+        "texture2d<float> tex2 [[texture(0)]], sampler samplr2 [[sampler(0)]], texture2d<float> tex3 [[texture(1)]], "
+        "sampler samplr3 [[sampler(1)]]) {\nFragmentOut out;\nR0f = in.passParameterSem2;\nR1f = in.passParameterSem6;\n"
+        "R2f = in.passParameterSem7;\nR2f.xyz = (tex3.sample(samplr3, float2(R2f.x,R2f.y), bias(supportBuffer.tex3LodBias)).xyz);\n"
+        "R1f.xyz = (tex2.sample(samplr2, float2(R1f.x,R1f.y), bias(supportBuffer.tex2LodBias)).xyz);\n"
+        "PV0fx = R1f.z * as_type<float>(0x3da7ef9e);\nR123f.x = R1f.y * as_type<float>(0x3f1c01a3) + PV0fx;\n"
+        "R127f.y = R1f.x * as_type<float>(0x3e9e00d2) + R123f.x;\nout.passPixelColor0 = R1f;\nout.passPixelColor1 = R2f;\n"
+        "return out;\n}\n";
+    std::string src = prog;
+    assert(add_jewel(src));
+    assert(count(src, "out.passPixelColor0.xyz = gs_jewel(") == 1 && count(src, "float3 gs_jewel(") == 1 && count(src, "vec") == 0);
+    assert(count(src, "constant float4& gsLight [[buffer(30)]]") == 1);
+    assert(src.find("gs_jewel(out") < src.find("return out;") && src.find("float3 gs_jewel(") < src.find("fragment FragmentOut"));
+    assert(count(src, "out.passPixelColor0.w = mix(out.passPixelColor0.w, 1.0, ") == 1);
+    std::string dbg = prog;
+    assert(add_jewel(dbg, 2) && count(dbg, "gsLight.x, 2);") == 1);
+    // other programs: unchanged (no glow weights; a third texture; another fog interpolant)
+    std::string noGlow = prog;
+    noGlow.replace(noGlow.find("0x3f1c01a3"), 10, "0x3f000000");
+    std::string third = prog;
+    third.insert(third.find(") {\nFragmentOut"), ", texture2d<float> tex4 [[texture(2)]]");
+    std::string sem3 = prog;
+    sem3.insert(sem3.find("};\nfragment"), "float4 passParameterSem3 [[user(locn3)]];\n");
+    for (std::string other : {noGlow, third, sem3}) {
+        const std::string before = other;
+        assert(!add_jewel(other) && other == before);
+    }
+}
+
 static void sky_and_air() {
     const float eye[3] = {0, 100, 0}, center[3] = {0, 100, 1000}, up[3] = {0, 1, 0};
     float uv[2], v[3];
@@ -715,6 +752,7 @@ int main() {
     sea_block();
     materials();
     character_lighting();
+    jewel();
     colour_conversions();
     shoulder_curve();
     grade_guarantees();

@@ -2552,6 +2552,36 @@ namespace interp { bool exact_cull_on(); bool keep_drawn_on(); void edge_draw(co
 // the talk camera hides Link on logic frames only, so he flickered at 60/120/240 fps).
 // debug: WWHD_INTERP_NODRAW=0 turns this off; WWHD_INTERP_NODRAW_TRACE=n logs n kept requests
 extern "C" void f_025D4654_orig(Cpu* c);
+// Great Sea: field rupees drawn smaller (the game's are about as big as Link's chest). Only daItem actors (the
+// profile whose draw method is daItem_Draw 0217E604) with a rupee item number (1 green .. 6 orange); only the
+// model's base scale (J3DModel +0xBC) for this draw, put back after it: pick-up, collision and the actor's own
+// scale are untouched. WWHD_GREAT_SEA_RUPEE_SCALE=<0.3..1.5> (default 0.7; 1 = the game's size).
+static float great_sea_rupee_scale(uint32_t actor) {
+    if (great_sea::mode() != great_sea::Mode::GreatSea) return 1.0f;
+    static const float k = [] {
+        const char* e = getenv("WWHD_GREAT_SEA_RUPEE_SCALE");
+        const float v = e && *e ? strtof(e, nullptr) : 0.7f;
+        return std::isfinite(v) ? std::clamp(v, 0.3f, 1.5f) : 0.7f;
+    }();
+    if (k == 1.0f) return 1.0f;
+    auto guest = [](uint32_t a) { return a >= 0x01000000u && a < 0x50000000u; };
+    static std::unordered_map<uint16_t, bool> isItem;  // by profile number (game thread only)
+    const uint16_t profile = ld16(actor + 0xE);
+    auto it = isItem.find(profile);
+    if (it == isItem.end()) {
+        const uint32_t prof = ld32(actor + 0x10);
+        const uint32_t methods = guest(prof) ? ld32(prof + 0x24) : 0;
+        it = isItem.emplace(profile, guest(methods) && ld32(methods + 0x10) == GC(0x0217E604)).first;
+    }
+    if (!it->second) return 1.0f;
+    const uint8_t item = ld8(actor + 0x74E);  // daItemBase_c::m_itemNo
+    static uint32_t logged = 0;  // each item number once
+    if (item < 32 && !(logged >> item & 1)) {
+        logged |= 1u << item;
+        LOG("[gs rupee] item actor (profile %u) item %u: drawn at %.2f", unsigned(profile), unsigned(item), item >= 1 && item <= 6 ? k : 1.0f);
+    }
+    return item >= 1 && item <= 6 ? k : 1.0f;
+}
 static interp::OneShotNoDraw g_nodraw;
 extern "C" void hook_025D4654(Cpu* c) {
     const uint32_t actor = c->r[3];
@@ -2584,7 +2614,14 @@ extern "C" void hook_025D4654(Cpu* c) {
     const uint32_t keep_drawing = interp::g_keep_drawing;
     if (kept) interp::g_keep_drawing = actor;  // (its models' matrices too: model_calc_before)
     const uint32_t status_seen = ld32(actor + interp::OneShotNoDraw::kStatus);
+    // Great Sea: a rupee's model drawn smaller (great_sea_rupee_scale)
+    const float rupee = great_sea_rupee_scale(actor);
+    uint32_t model = rupee != 1.0f ? ld32(actor + 0x3B4) : 0;  // daItemBase_c::mpModel
+    if (model < 0x01000000u || model >= 0x50000000u) model = 0;
+    float base[3] = {};
+    for (int i = 0; model && i < 3; i++) base[i] = float(ldf32(model + 0xBC + 4 * i)), stf32(model + 0xBC + 4 * i, base[i] * rupee);
     if (!dsweep::hide_actor_draw(actor)) f_025D4654_orig(c);
+    for (int i = 0; model && i < 3; i++) stf32(model + 0xBC + 4 * i, base[i]);
     interp::g_keep_drawing = keep_drawing;
     // debug: WWHD_INTERP_LINK_DRAW_TRACE=path logs every draw of Link: pass, logic step, interpolation on,
     // hold pass, phase, the status the draw saw (fopAcStts_NODRAW_e 0x01000000), the condition it left

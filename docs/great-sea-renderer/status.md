@@ -149,6 +149,34 @@ what each adds and its `WWHD_GREAT_SEA_<THEME>` switch.
   beach), moonlight (no night state), rain rings, the world reflection of tall objects (only the far island
   and the pier tower in view), soft particles on Vulkan (not wired; see below).
 
+## Materials: rupees (fifth session)
+
+- **Jewel** (`great_sea_jewel.h`, Metal and Vulkan). One translated program draws every field rupee (two textures:
+  a toon ramp at Sem7 and a sphere map at Sem6; fog in Sem2; four uniform registers: lit, shade and highlight
+  colours; a glow output with luma weights). Found by drawing the rupee model with the model sweep
+  (`WWHD_DSWEEP_FILTER=vlupl`), `WWHD_DUMP_DRAWS` and the shader map. The rewrite keeps the game's colours and
+  light and draws a cut stone: each facet one of three cel tones (deep and saturated, the stone's colour, pale)
+  from the light it catches plus its own variation, white glints only on the sphere map's brightest spots, and a
+  more opaque body (alpha 60% of the way to 1; the game's rupee is half see-through, which read as plastic or glass).
+  Rupees are blended, so the jewel is a variant of its own (no material tag, the game's alpha blend kept; Vulkan:
+  tag bit 15, alpha not forced on). Strength: the Characters control (0 = the game's rupee).
+  `WWHD_GREAT_SEA_JEWEL_DEBUG=1..3` shows the sphere-map coordinate, the ramp, the sphere map.
+- **Size**: field rupees draw at 0.7 of the game's size (`WWHD_GREAT_SEA_RUPEE_SCALE`, 0.3..1.5). In the actor draw
+  hook (`interp.cpp`, fopAc_Draw): daItem actors (the profile whose draw method is daItem_Draw) with item numbers
+  1..6 get their model's base scale (J3DModel +0xBC) multiplied for the draw and restored after it; pick-up and
+  collision are untouched. Checked: the rupee draw's model matrix scales exactly (0.966 → 0.290 at 0.3).
+- **The dark halo**: the user's crop shows a blocky, doubled copy of the rupee's outline on the rock behind it,
+  offset like a shadow: the rupee's sun shadow through the game's 960x540 noisy shadow mask. In Great Sea mode the
+  rupee's shadow-pass draw is left out (recognised by the vertex buffer and first vertex the jewel program's draws
+  use; logged once as "rupee shadow draw left out"); its round ground shadow is drawn apart and stays.
+  `WWHD_GREAT_SEA_RUPEE_SHADOW=1` keeps it. Sharper shadows for everything are the next item.
+- **Captures**: the swept rupee on Metal and Vulkan (identical); the size and shadow changes confirmed from the
+  logs and the draw's uniforms (the test states' rupees are all behind the camera). **Not seen on screen yet**: a
+  real rupee at the new size, and the halo gone; the green, red and other colours.
+- **Not done**: chests, the sword and bottles. Which programs draw them is not checked yet; the sword is part of
+  Link's model, so it most likely shares his (Character) programs. A metal or glass look for them needs a
+  per-object way to tell them apart (the model's vertex buffer, as the shadow skip does, or a game-side hook).
+
 ## Remaining issues
 
 **Renderer bugs**: none known.

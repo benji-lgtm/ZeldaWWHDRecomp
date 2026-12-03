@@ -1,5 +1,6 @@
 #include "great_sea.h"
 #include "great_sea_lighting.h"
+#include "great_sea_jewel.h"
 #include "great_sea_soft.h"
 #include "gamepad_backdrop.h"
 #include "metal_gamepad_backdrop.h"
@@ -402,6 +403,8 @@ struct Shader {
     // Great Sea soft particles (great_sea_soft.h): the program fading its output near the scene depth behind it;
     // made for the programs that are none of the 3D materials, used only for effect draws into the scene
     Shader* soft = nullptr;
+    // Great Sea jewel (great_sea_jewel.h): the rupee program drawing a cut stone; used for its draws into the scene
+    Shader* jewel = nullptr;
 };
 
 // A Metal compile or pipeline build can fail for reasons that have nothing to do with the source:
@@ -979,10 +982,18 @@ static Shader* make_tagged_variant(Shader* s) {
     t.blocks = (int)d.list_remappedUniformEntries_bufferGroups.size();
     t.registers = (int)d.list_remappedUniformEntries_register.size();
     s->material = great_sea::classify(t);
-    if (s->material == great_sea::Material::Other || s->kind != gfx::ProgramKind::Other || d.depthMask ||
-        !(d.pixelColorOutputMask & 1) || !d.strBuf_shaderSource)
-        return nullptr;
+    if (s->kind != gfx::ProgramKind::Other || d.depthMask || !(d.pixelColorOutputMask & 1) || !d.strBuf_shaderSource) return nullptr;
     std::string src = d.strBuf_shaderSource->c_str();
+    // rupees: drawn as cut jewels (great_sea_jewel.h)
+    static const int jewelDebug = getenv("WWHD_GREAT_SEA_JEWEL_DEBUG") ? atoi(getenv("WWHD_GREAT_SEA_JEWEL_DEBUG")) : 0;
+    if (s->material == great_sea::Material::Other && great_sea::add_jewel(src, jewelDebug)) {
+        // (blended: the game's alpha stays, no tag; Actor only so it never gets a soft-particle variant)
+        s->material = great_sea::Material::Actor;
+        LOG("[gs jewel] pixel shader %016llx: rupee jewel variant", (unsigned long long)s->key);
+        s->jewel = make_variant(s, src);
+        return nullptr;
+    }
+    if (s->material == great_sea::Material::Other) return nullptr;
     // characters: the game's own light, rewritten (great_sea_lighting.h); unchanged when the shape differs
     static const int lightDebug = getenv("WWHD_GREAT_SEA_LIGHT_DEBUG") ? atoi(getenv("WWHD_GREAT_SEA_LIGHT_DEBUG")) : 0;
     if (s->material == great_sea::Material::Actor && !great_sea::add_character_lighting(src, lightDebug)) {
@@ -2781,6 +2792,25 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         depth = nullptr;
     }
     if (depth && depth->width == 1280 && depth->height == 720) R.mainDepthAddr = depth->addr;
+    // Great Sea: rupees cast no sun shadow (their shadow through the game's 960x540 shadow mask is a blocky dark
+    // smear on what is behind them; the round shadow under them is drawn apart and stays). The shadow pass draws
+    // the rupee's model with a depth-only program: recognised by the vertex buffer the jewel program's draws use
+    // (and its first vertex, in case the buffer is reused). WWHD_GREAT_SEA_RUPEE_SHADOW=1 keeps it.
+    if (!backdropReplay && great_sea::tags_active()) {
+        static const bool keepShadow = getenv("WWHD_GREAT_SEA_RUPEE_SHADOW") && atoi(getenv("WWHD_GREAT_SEA_RUPEE_SHADOW"));
+        static uint32_t rupeeVb = 0, rupeeV0[3] = {};
+        const uint32_t vb = regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START];
+        if (ps->jewel && colors[0] && vb) {
+            rupeeVb = vb;
+            for (int i = 0; i < 3; i++) rupeeV0[i] = ld32(vb + 4 * i);
+        } else if (!keepShadow && rupeeVb && vb == rupeeVb && !colors[0] && depth && depth->slices > 1 &&
+                   ld32(vb) == rupeeV0[0] && ld32(vb + 4) == rupeeV0[1] && ld32(vb + 8) == rupeeV0[2]) {
+            static bool logged = false;
+            if (!logged) LOG("[gs jewel] rupee shadow draw left out (vertex buffer %08X)", vb);
+            logged = true;
+            return;
+        }
+    }
     // must this draw run even if its compile takes longer than the budget? (see wait_compiled)
     const bool fast = bgshaders::enabled();
     const bool bgOn = fast && !g_hires_redraw;  // the AO pass's hires redraw of a draw always waits
@@ -2932,6 +2962,13 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     const bool blended = (regs[REGADDR::CB_COLOR_CONTROL] >> 8) & 1;
     const bool tag = !backdropReplay && !blended && ps->tagged && colors[0] && great_sea::tags_active() &&
                      colors[0]->addr == great_sea::scene_target();
+    // the rupee as a jewel, never waited for (as the tagged variants)
+    bool jewel = false;
+    if (ps->jewel && !backdropReplay && colors[0] && great_sea::tags_active() && colors[0]->addr == great_sea::scene_target()) {
+        retry_failed_compile(ps->jewel);
+        compile_deferred(ps->jewel);
+        if (ps->jewel->state.load(std::memory_order_acquire) == CS_READY) ps = ps->jewel, jewel = true;
+    }
     bool soft = softDepth != nil;
     id<MTLRenderPipelineState> pipe = soft ? get_pipeline(regs, vs, ps, fs, fsKey, tf, 0, false, &soft) : nil;
     if (!pipe) soft = false, pipe = get_pipeline(regs, vs, ps, fs, fsKey, tf, backdropReplay ? backdropCapture->coverage : 0, tag);
@@ -3026,7 +3063,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         R.binding = true;
         bind_stage(enc, regs, vs, true, colors, captureDraw ? &capturedBindings->bindings : nullptr);
         bind_stage(enc, regs, ps, false, colors, captureDraw ? &capturedBindings->bindings : nullptr);
-        if (tag) {  // the character light's strength (great_sea_lighting.h; only the tagged variants read it)
+        if (tag || jewel) {  // the character light's strength (great_sea_lighting.h, great_sea_jewel.h; only those variants read it)
             const float light[4] = {great_sea::controls().characters, 0.0f, 0.0f, 0.0f};
             [enc setFragmentBytes:light length:sizeof light atIndex:great_sea::kLightBuffer];
         }
