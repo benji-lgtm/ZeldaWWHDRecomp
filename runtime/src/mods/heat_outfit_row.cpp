@@ -2,11 +2,13 @@
 #include "heat_outfit_row.h"
 
 #include <atomic>
+#include <cmath>
 #include <cstdlib>
 #include <fstream>
 #include <optional>
 #include <string>
 
+#include "game_look.h"
 #include "game_settings_entry.h"
 #include "gfx/renderer.h"
 #include "guest_addr.h"
@@ -45,6 +47,7 @@ Row g_row;
 game_settings_page::EntryFocus g_entry;     // Down from an item with nothing below it
 std::atomic<bool> g_show{false};            // the Items page stands with the row (pad() decides, frame() draws)
 std::atomic<bool> g_focused{false};
+std::atomic<bool> g_swallow_stick{false};   // ... and the stick, until it is back in the middle
 std::atomic<uint32_t> g_swallow{0};         // buttons held when the row let go: the game gets them once released
 uint32_t g_prev = 0;
 unsigned g_owned = 0;                       // bit per outfit Link has (game thread)
@@ -56,6 +59,15 @@ bool trace() {
     return on;
 }
 bool object(uint32_t p, uint32_t size) { return (p & 3) == 0 && p >= mem::kMem2Start && p <= mem::kMem2End - size; }
+
+// the focused element's part: the first "L_" pane up its pane's ancestry (L_BtnItemIcon_12, L_MenuSave_00, ...)
+std::string part_name(uint32_t receiver) {
+    for (uint32_t pane = ld32(receiver + 0x18), depth = 0; pane && game_look::guest_pointer(pane) && depth < 24; pane = ld32(pane + 0xC), ++depth) {
+        std::string name = game_look::pane_name(pane);
+        if (name.rfind("L_", 0) == 0) return name;
+    }
+    return std::string();
+}
 
 struct Menu {
     bool items_page = false, still = false;
@@ -86,7 +98,7 @@ Menu read_menu() {
             last = r;
             std::string links;
             for (uint32_t d = 0; d < 8; d++) links += ld32(r + kLinks + 4 * d) ? " 1" : " 0";
-            LOG("[outfits] focus %08X, its links (up, clockwise):%s", r, links.c_str());
+            LOG("[outfits] focus %08X %s, its links (up, clockwise):%s", r, part_name(r).c_str(), links.c_str());
         }
     }
     return m;
@@ -203,8 +215,14 @@ bool configure(const std::filesystem::path& cache_dir) {
 
 void pad(input::PadState& p, Cpu* c) {
     if (!g_configured) return;
-    const uint32_t pressed = p.buttons & ~g_prev;
-    g_prev = p.buttons;
+    // the left stick counts as the D-pad (the game moves its menu cursor with either)
+    uint32_t held = p.buttons;
+    if (p.ly < -0.5f) held |= kDown;
+    if (p.ly > 0.5f) held |= kUp;
+    if (p.lx < -0.5f) held |= kLeft;
+    if (p.lx > 0.5f) held |= kRight;
+    const uint32_t pressed = held & ~g_prev;
+    g_prev = held;
     unsigned owned = 0;
     for (int i = 0; i < kSlots; i++)
         if (heat_tunic::owns(heat_tunic::Outfit(i))) owned |= 1u << i;
@@ -216,10 +234,14 @@ void pad(input::PadState& p, Cpu* c) {
             g_swallow.store(s & p.buttons, std::memory_order_relaxed);
             p.buttons &= ~s;
         }
+        if (g_swallow_stick.load(std::memory_order_relaxed)) {
+            if (std::abs(p.lx) < 0.3f && std::abs(p.ly) < 0.3f) g_swallow_stick = false;
+            else p.lx = p.ly = 0;
+        }
         game_settings_page::EntryPosition at;
         at.menu = m.items, at.receiver = m.receiver, at.selected = m.selected;
         // the Down goes to the game; only when its focus has nothing below and stays put does the row take it
-        if (g_entry.update(g_show && m.still, (p.buttons & kDown) != 0, m.down_neighbour, at, render::frame_count()) && g_row.enter(owned)) {
+        if (g_entry.update(g_show && m.still, (held & kDown) != 0, m.down_neighbour, at, render::frame_count()) && g_row.enter(owned)) {
             g_focused = true;
             sound(c, "SE_MENU_CURSOR");
             LOG("[outfits] the cursor is on the outfit row");
@@ -246,6 +268,7 @@ void pad(input::PadState& p, Cpu* c) {
     case Step::Kind::Leave:
         g_entry.clear(), g_focused = false;
         g_swallow.store(p.buttons, std::memory_order_relaxed);  // the B / Up never reaches the game
+        g_swallow_stick = true;
         sound(c, "SE_MENU_CURSOR");
         LOG("[outfits] the cursor is back on the game's items");
         break;
@@ -260,6 +283,7 @@ void mute(input::PadState& p) {
         return;
     }
     if (const uint32_t s = g_swallow.load(std::memory_order_relaxed)) p.buttons &= ~s;
+    if (g_swallow_stick.load(std::memory_order_relaxed)) p.lx = p.ly = 0;
 }
 
 void state_loaded() {

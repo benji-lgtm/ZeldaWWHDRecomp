@@ -164,6 +164,10 @@ void service(Cpu* c) {
     const std::string stage = stage_now();
     const mods::playctx::PlayContext ctx = mods::play_context();
     if (!save || !ctx.has(mods::playctx::kInGame) || !g_installed || !story_store::ready()) {
+        static int last = -1;  // why the mod waits, once per change (a playtest without outfits says which)
+        const int why = (save ? 0 : 1) | (ctx.has(mods::playctx::kInGame) ? 0 : 2) | (g_installed ? 0 : 4) | (story_store::ready() ? 0 : 8);
+        if (why != last) last = why, LOG("[heat] waiting:%s%s%s%s", why & 1 ? " no save" : "", why & 2 ? " not in game" : "",
+                                         why & 4 ? " hooks not installed" : "", why & 8 ? " no story record" : "");
         g_burn = {}, g_giver = {}, g_unused = 0, g_reload = false;
         link_appearance::set_tunic_override(0);
         return;
@@ -172,8 +176,9 @@ void service(Cpu* c) {
     if (ld8(save + kHeroClothes) & kHeroClothesBit)
         for (Outfit o : {Outfit::kHero, Outfit::kPajamas})
             if (!owns(o)) story_items::give(kMod, info(o).id, 1, "his clothes", false);
-    if (std::getenv("WWHD_TEST_HEAT_TUNIC_GIVE") && !owns(Outfit::kHeat))  // test aid: as if the chieftain had given it
-        story_items::give(kMod, info(Outfit::kHeat).id, 1, "test", false);
+    if (std::getenv("WWHD_TEST_HEAT_TUNIC_GIVE"))  // test aid: all three outfits, as if the chieftain had given the tunic
+        for (Outfit o : {Outfit::kHero, Outfit::kHeat, Outfit::kPajamas})
+            if (!owns(o)) story_items::give(kMod, info(o).id, 1, "test", false);
 
     // the chieftain's talk with our box: the tunic once it ends
     const bool talking = ctx.has(mods::playctx::kEvent);  // the talk is an event (mPtTalk is kept after it)
