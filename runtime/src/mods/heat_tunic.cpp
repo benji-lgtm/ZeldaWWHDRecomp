@@ -81,7 +81,7 @@ void player_init(Cpu* c) {
 }
 
 // a new outfit on; the room is made again where Link stands when the clothes model changes (reload_room, once
-// Link is back in play: the outfit is put on from the bag, while the menu is open)
+// Link is back in play: the outfit is put on from the outfit row, while the menu is open)
 bool g_reload = false;
 int g_reload_wait = 0;  // logic steps before the next try
 void put_on(Outfit o, Outfit before) {
@@ -131,14 +131,15 @@ void declare(const std::string& dir) {
         if (std::filesystem::exists(root / "pictures" / m.icon, ec)) {  // the player's own picture for it
             try {
                 const guestmods::hud::Pixels own = guestmods::hud::load_png(root / "pictures", m.icon);
-                px = fit_icon(own.width, own.height, own.rgba);
+                px = fit_icon(own.width, own.height, own.rgba, kRowIcon);  // the row's size: sharp there
                 LOG("[heat] %s: the picture pictures/%s (%ux%u)", o.name, m.icon.c_str(), own.width, own.height);
             } catch (const std::exception& e) { LOG("[heat] %s: pictures/%s is not used: %s", o.name, m.icon.c_str(), e.what()); }
         }
+        const int size = px.empty() ? kIcon : kRowIcon;
         if (px.empty()) px = icon(Outfit(i));
-        std::vector<uint8_t> png;  // with alpha: the bag draws the picture's own shape
+        std::vector<uint8_t> png;  // with alpha: the row draws the picture's own shape
         std::string why;
-        if (!screenshot::encode_png_rgba(kIcon, kIcon, px.data(), png) || !write_file(root / m.icon, png) ||
+        if (!screenshot::encode_png_rgba(size, size, px.data(), png) || !write_file(root / m.icon, png) ||
             !story_items::define(kMod, root.string(), m, why))
             return LOG("[heat] the outfit items are not available: %s", why.empty() ? "their pictures could not be written" : why.c_str());
     }
@@ -195,9 +196,9 @@ void service(Cpu* c) {
     const story_mail::Book book = story_store::book();
     Outfit o = worn(book);
     if (!owns(o)) o = Outfit::kHero;
-    const uint8_t wanted = g_wear_request.exchange(0, std::memory_order_relaxed);  // the outfit row's A
+    const uint8_t asked = g_wear_request.exchange(0, std::memory_order_relaxed);  // the outfit row's A
     for (uint8_t i = 0; i < uint8_t(Outfit::kCount); i++)
-        if ((story_items::used(kMod, info(Outfit(i)).id) > 0 || wanted == i + 1) && Outfit(i) != o && owns(Outfit(i))) {
+        if ((story_items::used(kMod, info(Outfit(i)).id) > 0 || asked == i + 1) && Outfit(i) != o && owns(Outfit(i))) {
             put_on(Outfit(i), o);
             o = Outfit(i);
         }

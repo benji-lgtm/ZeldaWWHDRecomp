@@ -165,10 +165,14 @@ clothes, in red. It is made at startup from your own game files (`Common/Object/
 turned red by `tools/story_mods/tinted_item_model.py`) into the mod's cache; nothing from the game
 comes with the port. Without the guest build tools the get shows the item's caption instead.
 
-Link's clothes are items on the Delivery Bag's extra pages (R in the bag): **Hero's Clothes**,
-**Heat Tunic** and **Pajamas**, his Outset Island clothes (the first and last come once the game has
-given him the hero's clothes). A on one, then **Use**, puts it on (in No GamePad mode the bag opens
-from the item menu with Y on it). The Heat Tunic is the hero's clothes in red (shown with the
+Link's clothes sit in a row at the bottom left of the item menu's **Items** page, below the bottles:
+**Hero's Clothes**, **Heat Tunic** and **Pajamas**, his Outset Island clothes (the first and last come
+once the game has given him the hero's clothes). Down from an item with nothing below it puts the
+cursor on the row; Left and Right choose, A puts the outfit on (a yellow dot marks the one he wears),
+B or Up gives the cursor back. They are never in the Delivery Bag. Each outfit shows the mod's own
+drawing, or a picture of your own: put `heros-clothes.png`, `heat-tunic.png` or `pajamas.png` (any size,
+with transparency) in the story system's data folder under `heat-tunic/pictures/` (with the Mod
+Manager: `ModManager/Data/story-notebook/heat-tunic/pictures/`) and restart. The Heat Tunic is the hero's clothes in red (shown with the
 **Link's appearance** colours, not saved as his look); the Pajamas are the game's own island clothes,
 and once the menu is closed the room is made again where Link stands to change into them or out of
 them. The worn outfit and the items are kept in the save's story record,
@@ -230,8 +234,9 @@ so the sword keeps hitting it.
   swing: Link does not leave the ground). A Keese already dies to the hook itself.
 - **Shield parry** (`WWHD_MOD_SHIELD_PARRY`). Replaces the game's A-button parry, which it switches
   off. While locked on, raising the guard (ZR) when the locked enemy's blow is at most 0.2 s from
-  landing deflects it: a short freeze and camera shock, and the enemy stands frozen in its swing for
-  1.5 s, its attack harmless until 1 s after. Raising the guard three times within a second without
+  landing deflects it: a camera shock, the blow harmless for 1 s, and, with the sword drawn, Link goes
+  into the game's own parry move for that enemy (the roll, jump or vertical jump, ending in its cut).
+  The roll cut is turned to the enemy, which has usually stepped off the roll's circle. Raising the guard three times within a second without
   a parry breaks it: no guard for 1.5 s.
 - **Stolen weapons break** (`WWHD_MOD_WEAPON_BREAKING`). An enemy weapon Link picks up wears with
   each swing that hits: a Boko stick lasts 8 hits, the others 15. It breaks when the swing ends.

@@ -76,6 +76,7 @@ constexpr uint32_t kBokoFlame = 0x43C;
 // daPy_lk_c's parry moves (this, enemy), as changeSpecialBattle (023E5400) starts them by the enemy's parry kind (+0x3C4)
 const uint32_t kBtJumpInit = GC(0x023E4F04), kBtRollInit = GC(0x023E50E0), kBtVerticalJumpInit = GC(0x023E533C);
 constexpr uint32_t kCurrentYaw = 0x322, kShapeYaw = 0x32A;  // fopAc_ac_c current.angle.y, shape_angle.y
+constexpr uint32_t kProcBtRoll = 0x60, kProcBtRollCut = 0x61;
 constexpr unsigned kMaxColliders = 24;
 
 struct Rec {
@@ -104,6 +105,7 @@ std::vector<Foe> g_foes, g_foes_prev;        // living enemies' positions: this 
 uint64_t g_foes_step = 0, g_gust_step = 0;   // the step g_foes is for; Link's last Deku Leaf swing
 uint64_t g_aerial = 0;                      // a flying enemy the hook pulled arrived: Link's jump cut follows
 uint32_t g_aerial_target = 0;               // ...that enemy
+uint32_t g_parry_target = 0;                // the enemy a shield parry's roll cut turns to
 struct Worn { uint32_t pid = 0, hits = 0; };
 std::unordered_map<uint32_t, Worn> g_worn;  // held weapons' hits, by daBoko address
 
@@ -131,6 +133,14 @@ bool blocked() {
 float dist_xz(uint32_t a, uint32_t b) {
     const float dx = float(ldf32(a + kPos) - ldf32(b + kPos)), dz = float(ldf32(a + kPos + 8) - ldf32(b + kPos + 8));
     return std::sqrt(dx * dx + dz * dz);
+}
+// turn Link (body and heading) to an actor; its distance
+float face(uint32_t link, uint32_t e) {
+    const float dx = float(ldf32(e + kPos) - ldf32(link + kPos)), dz = float(ldf32(e + kPos + 8) - ldf32(link + kPos + 8));
+    const uint16_t yaw = uint16_t(int32_t(std::lround(std::atan2(dx, dz) * (32768.0 / M_PI))));
+    st16(link + kShapeYaw, yaw);
+    st16(link + kCurrentYaw, yaw);
+    return std::hypot(dx, dz);
 }
 Rec* find(uint32_t a) {
     auto it = g_recs.find(a);
@@ -216,6 +226,7 @@ void combat_reset() {
     g_mash = {};
     g_aerial = 0;
     g_aerial_target = 0;
+    g_parry_target = 0;
     g_foes.clear();
     g_foes_prev.clear();
     g_bomb_aim.clear();
@@ -451,7 +462,8 @@ bool combat_after(Cpu* c, uint32_t proc, bool is_link) {
                 guest_call(c, move, {proc, g_threat});  // (Link, the enemy), as changeSpecialBattle calls them
                 *c = saved;
             }
-            r->disarm_until = std::getenv("WWHD_TEST_NO_DISARM") ? 0 : s + kParryDisarm;
+            if (move) g_parry_target = g_threat;
+            r->disarm_until = s + kParryDisarm;
             shock(c, 3);
             g_mash = {};
             trace("shield parry: deflected %08X name %03X, parry move %u", g_threat, ld16(g_threat + kProcName), kind);
@@ -490,15 +502,13 @@ bool combat_after(Cpu* c, uint32_t proc, bool is_link) {
         guest_call(c, kJumpCutInit, {proc, 1});
         *c = saved;
         // on the ground the jump cut goes straight to its landing slash (0x5C): turn it to the enemy
-        const uint32_t e = g_aerial_target;
-        const float dx = float(ldf32(e + kPos) - ldf32(proc + kPos)), dz = float(ldf32(e + kPos + 8) - ldf32(proc + kPos + 8));
-        const uint16_t yaw = uint16_t(int32_t(std::lround(std::atan2(dx, dz) * (32768.0 / M_PI))));
-        st16(proc + kShapeYaw, yaw);
-        st16(proc + kCurrentYaw, yaw);
-        trace("grapple pull: jump cut at the flying enemy (%.0f away)", std::hypot(dx, dz));
+        trace("grapple pull: jump cut at the flying enemy (%.0f away)", face(proc, g_aerial_target));
     } else if (g_aerial && s - g_aerial > 2) {
         g_aerial = 0;
     }
+    // the roll cut leaps where Link faces, and the enemy has stepped off the roll's circle: turn it to the enemy
+    if (g_parry_target && proc_id == kProcBtRollCut && find(g_parry_target)) face(proc, g_parry_target);
+    else if (proc_id != kProcBtRoll && proc_id != kProcBtRollCut && !(guard && !g_prev_guard)) g_parry_target = 0;
     g_prev_guard = guard;
     g_prev_hit = hit;
     g_prev_proc = proc_id;

@@ -193,7 +193,7 @@ A room's `actors` are the game's own actors, created by the game when the room l
 
 | `actor` | |
 |---|---|
-| `chest` | `item`: `small_key` (in a small chest), `map` or `compass` (in a larger one), `boss_key` or `heart_container` (in the big chest), or `rupee_red`, `rupee_purple` or `rupee_orange` (in a small chest). Link opens it from its front (the side `angle` faces). Each chest opens once per save. |
+| `chest` | `item`: `small_key` (in a small chest), `map` or `compass` (in a larger one), `boss_key`, `heart_container` or a Triforce Shard, `triforce_shard_1` to `triforce_shard_8` (in the big chest), or `rupee_red`, `rupee_purple` or `rupee_orange` (in a small chest). Link opens it from its front (the side `angle` faces). Each chest opens once per save. |
 | `chuchu` | `variant` `green` (default), `red`, `blue`, `yellow` or `black`. |
 | `bokoblin` | `variant` `stick` (default), `shield` or `machete`. |
 | `keese` | `variant` `normal` (default) or `fire`. |
@@ -206,6 +206,10 @@ A room's `actors` are the game's own actors, created by the game when the room l
 A heart container from a mod's chest raises Link's maximum hearts in the player's real save file, as the
 game's own do, and turning the mod off does not take it back. Give one deliberately: one per boss room at
 most, and say so in the package's description.
+
+A Triforce Shard from a mod's chest is the game's own item, with its own get scene, and goes into the player's real
+save the same way. The game's own chest that holds the same shard still gives it too; a player who already has the
+shard gets it again, which changes nothing.
 
 `id` names the actor in the manifest (unique in the room), `position` and `angle` (degrees about the vertical
 axis) place it. The chests are numbered in the order they appear in the manifest, per save group, and a save

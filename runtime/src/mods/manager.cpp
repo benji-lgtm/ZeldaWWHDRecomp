@@ -58,7 +58,7 @@ const Entry catalogue[] = {
      "WWHD_MOD_GRAPPLE_PULL", grapple_pull, set_grapple_pull},
     {"shield-parry", "Shield parry", "Combat",
      "The game's A-button parry is gone. Raise the shield just before a blow lands (within 0.2 seconds) to deflect "
-     "it: the enemy reels for 1.5 seconds. Raising it three times in a second without a parry breaks the guard "
+     "it: with the sword drawn, Link goes into the game's own parry roll or jump and cuts back. Raising it three times in a second without a parry breaks the guard "
      "for 1.5 seconds.",
      "WWHD_MOD_SHIELD_PARRY", shield_parry, set_shield_parry},
     {"weapon-breaking", "Stolen weapons break", "Combat",
@@ -127,8 +127,9 @@ const Entry catalogue[] = {
     {"heat-tunic", "Heat tunic", "Gameplay",
      "As in Ocarina of Time: Dragon Roost Cavern, Gohma's room and the inside of Fire Mountain are too hot. Not "
      "wearing the red Heat Tunic, Link catches fire after 3 seconds and loses a quarter heart each second. The Rito "
-     "chieftain gives the tunic in his talk; the Hero's Clothes, the Heat Tunic and the Pajamas are items in the "
-     "Delivery Bag, and using one puts it on. Kept with the save file when you save. Needs the Story system.",
+     "chieftain gives the tunic in his talk; the Hero's Clothes, the Heat Tunic and the Pajamas sit in a row at the "
+     "bottom of the Items page (Down from the bottles), and A on one puts it on. Kept with the save file when you "
+     "save. Needs the Story system.",
      "WWHD_MOD_HEAT_TUNIC", heat_tunic::enabled, heat_tunic::set_enabled, true},
     {"achievements", "Achievements", "Game",
      "99 goals, from the story to the Savage Labyrinth, read from your save data and earned for good, for all save games "

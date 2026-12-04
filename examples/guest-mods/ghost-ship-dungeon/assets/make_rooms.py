@@ -7,7 +7,7 @@ Each room is drawn with the materials floor, wall, ceiling, beam and trim, which
 Ghost Ship hold's own kit materials (PShip room 2), and has a collision mesh "<room>_col" with the surfaces
 col_wood (decks) and col_wall (walls, ceiling).
 
-Rooms so far (milestone 5, Act 1), in the stage's coordinates (the rooms share them and must not overlap):
+Rooms (milestones 5 to 8, Acts 1 to 3 and the end), in the stage's coordinates (the rooms share them and must not overlap):
   gun_deck (R0): x -15..15, z -7..7, floor y 0, 6 m high, crossbeams under the ceiling; the sounding well
   (x 3..7, z -2..2, 4 m deep) with a net; an alcove in the north wall (x -1.5..1.5, z 7..8.5), whose floor is
   the exit back up into the hold; a doorway in the bow wall (the small-key door to R1) and one in the south
@@ -15,10 +15,27 @@ Rooms so far (milestone 5, Act 1), in the stage's coordinates (the rooms share t
   crew_quarters (R1): x 15..31, z -6..6, floor y 0, bunks along both long walls, a well (x 21..25, z -2..2).
   cargo_hold (R2): x -17..15, z -30..-10, floor y -14, ceiling 6; four galleries at y -8 (N, W, S, E), each
   with a kerb 1 m wide at y -8.4 on its water side (the hold's water stands at y -8.3); nets from the N and W
-  kerbs down to the floor; the crane platform (x -17..-9, z -30..-22, top y -2).
+  kerbs down to the floor; the crane platform (x -17..-9, z -30..-22, top y -2); on the floor the dais
+  (x 1.5..5, z -22..-19, top y -11, too high to climb from the floor), the block lane between two 2 m crates
+  and three hatch covers; the S gallery's doorway to R4 behind a walled vestibule (z -30..-28); the lift shaft
+  (x -9..-5, z -28..-23, crate walls, its door at z -27..-25) with a net from the kerb up to the crane top; the
+  E gallery's doorway to R5 (z -21.5..-18.5); the doorway to R6 at the floor in the west wall (z -14..-11).
   pump_room (R3): x -29..-17, z -26..-14, floor y -8, 4 m high; the sump (x -27..-18, z -26..-23, bottom y
   -12) with a ramp down along +x; an alcove (x -29..-27, z -26..-23) at y -8.4 that only the water reaches.
-  hold_water: the hold's water sheet, with the galleries and the crane platform cut out."""
+  bosun_store (R4): x -6..8, z -44..-30, floor y -8, 5 m high, crates; its doorway north into R2's S gallery.
+  bow_tank (R5): x 15..37, z -33..-11, floor y -14, ceiling 0; the landing (x 15..18) at the door from R2 with a
+  kerb and a net down; the island (x 24.5..27.5) and the chain well beside it (bottom y -11.5, its exit east);
+  a U of ledges at y -8 (N, E, S arms) with the three bell plates; the Boss Key's niche east of the E arm
+  (x 37..40.5); the stairwell from the N arm up to y 0 and the doorway into R1's south wall.
+  bilge (R6): x -41..-17, z -16..-8, under R3's deck, ceiling -9; east to west: the landing (-14) by the door from
+  R2, chamber A (floor -17.5), the weir (a kerb at -14.4), chamber B (floor -19.5, 5.5 m across) and the boss
+  door's ledge (-14); nets from A up to the landing and from B up to the weir. Its water stands at -14.3.
+  strongroom (R7): x -59..-41, z -27..-9, floor -19, ceiling -10; the balcony (-14) by the boss door with a net
+  down, the far gallery (-14, no net), the island and walled well in the middle, an alcove at floor level in the
+  south wall, and the treasure nook (x -52.5..-47.5, z -9..-5) behind the grating, with the warp's pad.
+  hold_water: the hold's water sheet, with the galleries and the crane platform cut out.
+  capstan, capstan_bars and capstan_bar: the pumps and the mod item (capstan_bar.png is its icon).
+  bell (frame and iron bell, one model for all three) and grate (the iron cage before the niche, its bars solid)."""
 import json
 import math
 import struct
@@ -190,6 +207,19 @@ def gun_deck():
 
 def ramp(r, x_low, y_low, x_high, y_high, z0, z1, steps):
     """stairs climbing along +x: visible treads and risers, a smooth ramp as collision"""
+    if x_high < x_low:   # climbing along -x: build it climbing +x, mirrored about the middle
+        mid = (x_low + x_high) / 2
+        m = Room()
+        ramp(m, x_high, y_low, x_low, y_high, z0, z1, steps)
+        for target_src, target in ((m.parts, r.parts), (m.col, r.col)):
+            for name, (pos, nrm, uv, idx) in target_src.items():
+                tp, tn, tu, ti = target.setdefault(name, ([], [], [], []))
+                k = len(tp)
+                tp.extend((2 * mid - x, y, z) for x, y, z in pos)
+                tn.extend((-a, b, c) for a, b, c in nrm)
+                tu.extend(uv)
+                ti.extend(k + i for t in range(0, len(idx), 3) for i in (idx[t], idx[t + 2], idx[t + 1]))
+        return
     run, rise = (x_high - x_low) / steps, (y_high - y_low) / steps
     for i in range(steps):
         x, y = x_low + i * run, y_low + i * rise
@@ -211,7 +241,7 @@ def crew_quarters():
     r.ceiling(X0, X1, Z0, Z1, H)
     r.wall((X0, Z0), (X0, Z1), 0.0, H, (1, 0), [(4.5, 7.5, 3.0)])  # the door to R0
     r.wall((X1, Z1), (X1, Z0), 0.0, H, (-1, 0))
-    r.wall((X1, Z0), (X0, Z0), 0.0, H, (0, 1))
+    r.wall((X1, Z0), (X0, Z0), 0.0, H, (0, 1), [(0.0, 3.0, 3.0)])  # the back door to R5's stairs (x 28..31)
     r.wall((X0, Z1), (X1, Z1), 0.0, H, (0, -1))
     # bunks: a base, four posts and an upper bunk, along both long walls
     for x in (17.5, 23.0):
@@ -236,10 +266,13 @@ KERBS = {'N': (-7.0, 1.0, -14.0, -13.0), 'W': (-14.0, -13.0, -21.0, -15.0),
 # the kerb sides left open for the nets (Link climbs over a net's top only with no wall behind it)
 NET_GAPS = {'N': {'-z': [(3.0, 5.0)]}, 'W': {'+x': [(2.0, 4.0)]}}
 CRANE = (-17.0, -9.0, -30.0, -22.0)
-DAIS, DAIS_TOP = (1.5, 5.0, -22.0, -19.0), -11.0   # x0 on the block grid: 4 pushes east from the lane end it touch
+DAIS, DAIS_TOP = (1.5, 5.0, -22.0, -19.0), -11.0   # x0 on the block grid: 2 pushes south, 4 east and the block touches it
 LANE_CRATES, LANE_Z = ((-7.0, -6.0), (-4.5, -3.5)), (-19.0, -15.5)   # the block (1.5 m) starts between them
 VESTIBULE_X, VESTIBULE_Z = (-0.65, 2.65), -28.0
 CRANE_TOP = -2.0
+SHAFT, SHAFT_TOP = (-9.0, -5.0, -28.0, -23.0), -5.0   # the lift (P6), against the crane platform's east face
+SHAFT_DOOR = (-27.0, -25.0)                            # its doorway (z) in the east wall, 2.5 m high
+SHAFT_NET = (-26.5, -24.5)                             # z span of the net up the crane platform's face
 
 
 def cargo_hold():
@@ -251,23 +284,37 @@ def cargo_hold():
     # walls: solid below the galleries, doorways at gallery height (y -8..-5)
     r.wall((X0, Z1), (X1, Z1), Y0, GALLERY, (0, -1))
     r.wall((X0, Z1), (X1, Z1), GALLERY, Y1, (0, -1), [(10.0, 13.0, GALLERY + 3.0)])  # from the stairwell (x -7..-4)
-    r.wall((X0, Z0), (X0, Z1), Y0, GALLERY, (1, 0))
+    r.wall((X0, Z0), (X0, Z1), Y0, GALLERY, (1, 0), [(16.0, 19.0, Y0 + 3.0)])  # to R6, at the floor (z -14..-11)
     r.wall((X0, Z0), (X0, Z1), GALLERY, Y1, (1, 0), [(10.5, 13.5, GALLERY + 3.0)])  # to R3 (z -19.5..-16.5)
     r.wall((X1, Z0), (X0, Z0), Y0, GALLERY, (0, 1))
     r.wall((X1, Z0), (X0, Z0), GALLERY, Y1, (0, 1), [(12.5, 15.5, GALLERY + 3.0)])  # to R4 (x -0.5..2.5)
-    r.wall((X1, Z1), (X1, Z0), Y0, Y1, (-1, 0))
+    r.wall((X1, Z1), (X1, Z0), Y0, GALLERY, (-1, 0))
+    r.wall((X1, Z1), (X1, Z0), GALLERY, Y1, (-1, 0), [(8.5, 11.5, GALLERY + 3.0)])  # to R5 (z -21.5..-18.5)
     for name, (x0, x1, z0, z1) in GALLERIES.items():
         r.pier(x0, x1, z0, z1, Y0, GALLERY)
         kx0, kx1, kz0, kz1 = KERBS[name]
         r.pier(kx0, kx1, kz0, kz1, Y0, KERB, 'beam', NET_GAPS.get(name))
-    r.pier(*CRANE, Y0, CRANE_TOP)
+    r.pier(*CRANE, Y0, CRANE_TOP, gaps={'+x': [(SHAFT_NET[0] - CRANE[2], SHAFT_NET[1] - CRANE[2])]})
+    # P6: the lift shaft against the crane platform's east face: crate walls from the floor to y -5 (above the
+    # flood line), a doorway at the floor in the east wall, a kerb inside at the flood line and a net from it
+    # up the crane platform's face (the platform's hollow inside is the closed space behind the net)
+    SX0, SX1, SZ0, SZ1 = SHAFT
+    T = 0.3
+    r.box(SX0, SX1, Y0, SHAFT_TOP, SZ1 - T, SZ1, 'beam', solid=True)                       # north
+    r.box(SX0, SX1, Y0, SHAFT_TOP, SZ0, SZ0 + T, 'beam', solid=True)                       # south
+    DZ0, DZ1 = SHAFT_DOOR
+    r.box(SX1 - T, SX1, Y0, SHAFT_TOP, SZ0 + T, DZ0, 'beam', solid=True)                    # east, beside the doorway
+    r.box(SX1 - T, SX1, Y0, SHAFT_TOP, DZ1, SZ1 - T, 'beam', solid=True)
+    r.box(SX1 - T, SX1, Y0 + 2.5, SHAFT_TOP, DZ0, DZ1, 'beam', solid=True)                  # over the doorway
+    r.pier(SX0, SX0 + 1.0, SZ0 + T, SZ1 - T, Y0, KERB, 'beam')
+    r.net((SX0, SHAFT_NET[1]), (SX0, SHAFT_NET[0]), KERB, CRANE_TOP)
     # nets from the floor up the water side of the N and W kerbs: the way down at ebb
     r.net((-2.0, -14.0), (-4.0, -14.0), Y0, KERB)
     r.net((-13.0, -17.0), (-13.0, -19.0), Y0, KERB)
     for x in (-3.0, 9.0):
         r.box(x - 0.25, x + 0.25, Y1 - 0.5, Y1, Z0, Z1)
     # crates on the floor, under water at flood
-    for x0, x1, y1, z0, z1 in ((6.0, 9.0, -12.0, -15.0, -12.0), (-8.0, -6.0, -12.5, -29.0, -26.0)):
+    for x0, x1, y1, z0, z1 in ((6.0, 9.0, -12.0, -15.0, -12.0), (-12.0, -10.0, -12.5, -21.5, -19.0)):
         r.box(x0, x1, Y0, y1, z0, z1, 'beam', solid=True)
     # P4: the dais (3 m high) for the floor switch, and the crate lane the stone block starts in (open to the
     # north and south only, so the block leaves it southwards before it can be pushed east to the dais)
@@ -335,6 +382,220 @@ def bosun_store():
     return r
 
 
+BOW = (15.0, 37.0, -33.0, -11.0)             # R5, floor -14, ledges -8, ceiling 0
+LANDING, LANDING_KERB = (15.0, 18.0, -23.0, -17.0), (18.0, 19.0, -23.0, -17.0)
+ISLAND = (24.5, 27.5, -23.5, -20.25)          # at kerb height: Link wades out onto it
+WELL, WELL_TOP, WELL_FLOOR = (24.5, 27.5, -20.25, -16.5), -9.5, -11.5
+LEDGE_ARMS = ((31.0, 37.0, -14.0, -11.0), (34.0, 37.0, -30.0, -14.0), (31.0, 37.0, -33.0, -30.0))   # N, E, S
+LEDGE_KERBS = ((31.0, 34.0, -15.0, -14.0), (33.0, 34.0, -29.0, -15.0), (31.0, 34.0, -30.0, -29.0))
+BOW_WATER = (18.0, 34.0, -30.0, -14.0)        # the bow's water sheet (x0, x1, z0, z1)
+BELL_PLATES = ((32.0, -8.0, -13.4), (25.9, -11.5, -18.4), (33.0, -8.0, -30.6))   # before the N, well and S bells
+
+
+def bow_tank():
+    """R5: a tank (floor -14) with a landing by the door from R2's E gallery, an island with the chain well
+    beside it, a U of ledges (N, E, S) at y -8, and the stairs up to R1 behind the gate in the north wall"""
+    r = Room()
+    X0, X1, Z0, Z1 = BOW
+    Y0, Y1 = HOLD_FLOOR, 0.0
+    r.floor(X0, X1, Z0, Z1, Y0)
+    r.ceiling(X0, X1, Z0, Z1, Y1)
+    r.wall((X0, Z0), (X0, Z1), Y0, GALLERY, (1, 0))
+    r.wall((X0, Z0), (X0, Z1), GALLERY, Y1, (1, 0), [(11.5, 14.5, GALLERY + 3.0)])   # from R2 (z -21.5..-18.5)
+    r.wall((X0, Z1), (X1, Z1), Y0, GALLERY, (0, -1))
+    r.wall((X0, Z1), (X1, Z1), GALLERY, Y1, (0, -1), [(19.0, 22.0, GALLERY + 3.0)])  # the gate to the stairs (x 34..37)
+    r.wall((X1, Z1), (X1, Z0), Y0, GALLERY, (-1, 0))
+    r.wall((X1, Z1), (X1, Z0), GALLERY, Y1, (-1, 0), [(10.1, 12.1, GALLERY + 3.0)])   # the Boss Key's niche
+    r.wall((X1, Z0), (X0, Z0), Y0, Y1, (0, 1))
+    # the niche behind the grating (x 37..40.5, z -23.1..-20.9): a chest a model may not stand over or near
+    NX1, NZ0, NZ1 = 40.5, -23.1, -20.9
+    r.floor(X1, NX1, NZ0, NZ1, GALLERY)
+    r.ceiling(X1, NX1, NZ0, NZ1, GALLERY + 3.0)
+    r.wall((X1, NZ1), (NX1, NZ1), GALLERY, GALLERY + 3.0, (0, -1))
+    r.wall((NX1, NZ0), (X1, NZ0), GALLERY, GALLERY + 3.0, (0, 1))
+    r.wall((NX1, NZ1), (NX1, NZ0), GALLERY, GALLERY + 3.0, (-1, 0))
+    # the landing, its kerb and the net down to the tank floor
+    r.pier(*LANDING, Y0, GALLERY)
+    r.pier(*LANDING_KERB, Y0, KERB, 'beam', {'+x': [(2.0, 4.0)]})
+    r.net((19.0, -19.0), (19.0, -21.0), Y0, KERB)
+    # the island, and the chain well north of it: walls to 1.2 m under the flood line, its floor 2.5 m up,
+    # a gap in its east wall to drop out (never in); the island's edge is the well's south wall
+    r.pier(*ISLAND, Y0, KERB, 'beam')
+    wx0, wx1, wz0, wz1 = WELL
+    T = 0.25
+    r.pier(wx0 + T, wx1 - T, wz0, wz1 - T, Y0, WELL_FLOOR)
+    r.box(wx0, wx0 + T, Y0, WELL_TOP, wz0, wz1, 'beam', solid=True)
+    r.box(wx0 + T, wx1 - T, Y0, WELL_TOP, wz1 - T, wz1, 'beam', solid=True)
+    GZ0, GZ1 = -20.0, -18.5     # the way out: a gap in the east wall above the well's floor
+    r.box(wx1 - T, wx1, Y0, WELL_TOP, wz0, GZ0, 'beam', solid=True)
+    r.box(wx1 - T, wx1, Y0, WELL_TOP, GZ1, wz1, 'beam', solid=True)
+    r.box(wx1 - T, wx1, Y0, WELL_FLOOR, GZ0, GZ1, 'beam', solid=True)
+    for arm in LEDGE_ARMS:
+        r.pier(*arm, Y0, GALLERY)
+    for kerb in LEDGE_KERBS:
+        r.pier(*kerb, Y0, KERB, 'beam')
+    for x in (22.0, 30.0):
+        r.box(x - 0.25, x + 0.25, Y1 - 0.5, Y1, Z0, Z1)
+    # P9: a plate of iron studs before each bell, as on the hatch covers: north two, the well three, south one
+    for (x, y, z), n in zip(BELL_PLATES, (2, 3, 1)):
+        r.box(x - 0.5, x + 0.5, y, y + 0.06, z - 0.3, z + 0.3, 'beam', solid=True)
+        for k in range(n):
+            sx = x + (k - (n - 1) / 2) * 0.3
+            r.box(sx - 0.07, sx + 0.07, y + 0.06, y + 0.16, z - 0.07, z + 0.07, 'trim')
+    # the stairs to R1, outside the tank (z -11..-6): flight 1 (z -11..-9) climbs west from the bottom landing
+    # behind the gate (x 34..37, y -8) to a turn (x 15..18, y -3); flight 2 (z -9..-7) climbs east to the top
+    # landing (x 28..31, y 0) and the back door in R1's south wall (z -6)
+    SC = 3.0
+    r.floor(34.0, 37.0, -11.0, -9.0, GALLERY)
+    ramp(r, 34.0, GALLERY, 18.0, -3.0, -11.0, -9.0, 20)
+    r.floor(15.0, 18.0, -11.0, -7.0, -3.0)
+    ramp(r, 18.0, -3.0, 28.0, 0.0, -9.0, -7.0, 12)
+    r.floor(28.0, 31.0, -9.0, -6.0, 0.0)
+    r.ceiling(15.0, 37.0, -11.0, -7.0, SC)
+    r.ceiling(28.0, 31.0, -7.0, -6.0, SC)
+    r.wall((37.0, -11.0), (15.0, -11.0), GALLERY, SC, (0, 1), [(0.0, 3.0, GALLERY + 3.0)])
+    r.wall((15.0, -11.0), (15.0, -7.0), -3.0, SC, (1, 0))
+    r.wall((15.0, -7.0), (28.0, -7.0), -3.0, SC, (0, -1))
+    r.wall((28.0, -7.0), (28.0, -6.0), 0.0, SC, (1, 0))
+    r.wall((31.0, -6.0), (31.0, -9.0), 0.0, SC, (-1, 0))
+    r.wall((37.0, -9.0), (37.0, -11.0), GALLERY, SC, (-1, 0))
+    r.wall((18.0, -9.0), (37.0, -9.0), GALLERY, SC, (0, -1))   # the divider, flight 1's side
+    r.wall((31.0, -9.0), (18.0, -9.0), -3.0, SC, (0, 1))       # and flight 2's
+    return r
+
+
+def bell():
+    """a watch bell (iron) in a wooden frame, 2.2 m high, its rim at 1.1 m (its studs are plates in the room)"""
+    r = Room()
+    for x in (-0.7, 0.7):
+        r.box(x - 0.07, x + 0.07, 0.0, 2.2, -0.07, 0.07, 'wood')
+    r.box(-0.8, 0.8, 2.1, 2.25, -0.09, 0.09, 'wood')
+    r.box(-0.03, 0.03, 1.8, 2.1, -0.03, 0.03, 'iron')
+    n = 16
+    for y0, y1, r0, r1 in ((1.1, 1.25, 0.42, 0.40), (1.25, 1.7, 0.40, 0.26), (1.7, 1.82, 0.26, 0.0)):
+        for i in range(n):
+            a0, a1 = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
+            p = lambda a, y, rad: (rad * math.sin(a), y, rad * math.cos(a))
+            r.quad('iron', p(a0, y0, r0), p(a1, y0, r0), p(a1, y1, r1), p(a0, y1, r1),
+                   [(i / n, 1), ((i + 1) / n, 1), ((i + 1) / n, 0), (i / n, 0)])
+    return r
+
+
+def grate():
+    """the grating before the Boss Key's niche: a cage of iron bars, 2.4 x 2.4 m and 2.6 m high (wider than the niche's mouth, 30 cm clear of the walls)"""
+    r = Room()
+    h, e = 2.6, 1.2
+    k = 0
+    while k <= 10:
+        t = -e + k * 0.24
+        for x0, z0 in ((t, -e), (t, e), (-e, t), (e, t)):
+            r.box(x0 - 0.04, x0 + 0.04, 0.0, h, z0 - 0.04, z0 + 0.04, 'iron', solid=True)   # its own collision: 16 cm gaps
+        k += 1
+    for y in (0.1, h - 0.1):
+        for a, b, c, d in ((-e, e, -e - 0.06, -e + 0.06), (-e, e, e - 0.06, e + 0.06)):
+            r.box(a, b, y - 0.06, y + 0.06, c, d, 'iron')
+            r.box(c, d, y - 0.06, y + 0.06, a, b, 'iron')
+    return r
+
+
+BILGE = (-41.0, -17.0, -16.0, -8.0)            # R6, under R3's deck; ceiling -9
+BILGE_LEDGE, BILGE_LEDGE_KERB = (-41.0, -39.5), (-39.5, -38.5)   # the boss door's ledge (x) at -14, its kerb
+BILGE_B, BILGE_WEIR, BILGE_A = (-38.5, -33.0), (-33.0, -31.0), (-31.0, -21.0)
+BILGE_LANDING_KERB, BILGE_LANDING = (-21.0, -20.0), (-20.0, -17.0)
+BILGE_A_FLOOR, BILGE_B_FLOOR, BILGE_KERB = -17.5, -19.5, -14.4   # the Bilge's water stands at -14.3
+
+
+def bilge():
+    """R6: the landing by the door from R2's floor (y -14), chamber A (floor -17.5, 3 m down), the weir (a kerb),
+    chamber B (floor -19.5, 5.5 m across, too wide to jump) and the boss door's ledge; nets from A up to the
+    landing and from B up to the weir, so a fall into a dry pit never strands Link"""
+    r = Room()
+    X0, X1, Z0, Z1 = BILGE
+    Y1, TOP = -9.0, HOLD_FLOOR
+    r.ceiling(X0, X1, Z0, Z1, Y1)
+    r.wall((X0, Z1), (X1, Z1), BILGE_B_FLOOR, Y1, (0, -1))
+    r.wall((X1, Z0), (X0, Z0), BILGE_B_FLOOR, Y1, (0, 1))
+    r.wall((X0, Z0), (X0, Z1), TOP, Y1, (1, 0), [(2.0, 5.0, TOP + 3.0)])     # the boss door to R7 (z -14..-11)
+    r.wall((X1, Z1), (X1, Z0), TOP, Y1, (-1, 0), [(3.0, 6.0, TOP + 3.0)])    # from R2 (z -14..-11)
+    r.pier(*BILGE_LEDGE, Z0, Z1, BILGE_B_FLOOR, TOP)
+    r.pier(*BILGE_LEDGE_KERB, Z0, Z1, BILGE_B_FLOOR, BILGE_KERB, 'beam')
+    r.floor(*BILGE_B, Z0, Z1, BILGE_B_FLOOR)
+    r.pier(*BILGE_WEIR, Z0, Z1, BILGE_B_FLOOR, BILGE_KERB, 'beam', {'-x': [(3.0, 5.0)]})
+    r.net((BILGE_WEIR[0], -13.0), (BILGE_WEIR[0], -11.0), BILGE_B_FLOOR, BILGE_KERB)
+    r.floor(*BILGE_A, Z0, Z1, BILGE_A_FLOOR)
+    r.pier(*BILGE_LANDING_KERB, Z0, Z1, BILGE_A_FLOOR, BILGE_KERB, 'beam', {'-x': [(3.0, 5.0)]})
+    r.net((BILGE_LANDING_KERB[0], -13.0), (BILGE_LANDING_KERB[0], -11.0), BILGE_A_FLOOR, BILGE_KERB)
+    r.pier(*BILGE_LANDING, Z0, Z1, BILGE_A_FLOOR, TOP)
+    for x in (-36.0, -26.0):
+        r.box(x - 0.25, x + 0.25, Y1 - 0.5, Y1, Z0, Z1)
+    return r
+
+
+VAULT = (-59.0, -41.0, -27.0, -9.0)            # R7, floor -19, ceiling -10; its water stands at -14.3
+VAULT_FLOOR, VAULT_TOP, VAULT_KERB = -19.0, -14.0, -14.4
+VAULT_BALCONY, VAULT_BALCONY_KERB = (-44.0, -41.0, -15.0, -9.0), (-45.0, -44.0, -15.0, -9.0)
+VAULT_GALLERY, VAULT_GALLERY_KERB = (-59.0, -56.0, -27.0, -9.0), (-56.0, -55.0, -27.0, -9.0)
+VAULT_ISLAND = (-51.0, -48.0, -21.5, -18.5)
+VAULT_WELL, VAULT_WELL_TOP, VAULT_WELL_FLOOR = (-51.0, -48.0, -18.5, -15.0), -15.5, -17.5
+VAULT_ALCOVE = (-50.0, -47.0, -30.0, -27.0)    # mooring 2, at floor level in the south wall
+VAULT_NOOK, VAULT_NOOK_MOUTH = (-52.5, -47.5, -9.0, -5.0), (-51.0, -49.0)   # the treasure nook, behind the grating
+
+
+def strongroom():
+    """R7: the balcony by the boss door (y -14) with a net down to the floor (-19), the far gallery (-14), the
+    island and the walled well in the middle (as in the bow), an alcove at floor level in the south wall, and the
+    treasure nook in the north wall behind the grating"""
+    r = Room()
+    X0, X1, Z0, Z1 = VAULT
+    Y0, Y1 = VAULT_FLOOR, -10.0
+    r.floor(X0, X1, Z0, Z1, Y0)
+    r.ceiling(X0, X1, Z0, Z1, Y1)
+    NX0, NX1, NZ0, NZ1 = VAULT_NOOK
+    MX0, MX1 = VAULT_NOOK_MOUTH
+    AX0, AX1, AZ0, AZ1 = VAULT_ALCOVE
+    r.wall((X0, Z1), (X1, Z1), Y0, Y1, (0, -1), [(MX0 - X0, MX1 - X0, Y0 + 3.0)])
+    r.wall((X1, Z0), (X0, Z0), Y0, Y1, (0, 1), [(X1 - AX1, X1 - AX0, Y0 + 3.0)])
+    r.wall((X0, Z0), (X0, Z1), Y0, Y1, (1, 0))
+    r.wall((X1, Z1), (X1, Z0), VAULT_TOP, Y1, (-1, 0), [(2.0, 5.0, VAULT_TOP + 3.0)])   # the boss door (z -14..-11)
+    r.wall((X1, VAULT_BALCONY[2]), (X1, Z0), Y0, VAULT_TOP, (-1, 0))
+    # the nook: floor, ceiling 3.5 m up, its walls, and a pad of trim where the warp waits
+    NY1 = Y0 + 3.0
+    r.floor(NX0, NX1, NZ1 - 4.0, NZ1, Y0)
+    r.ceiling(NX0, NX1, NZ0, NZ1, NY1)
+    r.wall((NX0, NZ1), (NX1, NZ1), Y0, NY1, (0, -1))
+    r.wall((NX1, NZ1), (NX1, NZ0), Y0, NY1, (-1, 0))
+    r.wall((NX0, NZ0), (NX0, NZ1), Y0, NY1, (1, 0))
+    r.wall((MX0, NZ0), (NX0, NZ0), Y0, NY1, (0, 1))
+    r.wall((NX1, NZ0), (MX1, NZ0), Y0, NY1, (0, 1))
+    r.box(-50.5, -49.5, Y0, Y0 + 0.05, -7.5, -6.5, 'trim', solid=True)
+    # the alcove
+    r.floor(AX0, AX1, AZ0, AZ1, Y0)
+    r.ceiling(AX0, AX1, AZ0, AZ1, Y0 + 3.0)
+    r.wall((AX1, AZ0), (AX0, AZ0), Y0, Y0 + 3.0, (0, 1))
+    r.wall((AX0, AZ0), (AX0, AZ1), Y0, Y0 + 3.0, (1, 0))
+    r.wall((AX1, AZ1), (AX1, AZ0), Y0, Y0 + 3.0, (-1, 0))
+    # the balcony, its kerb and the net down; the far gallery and its kerb (no net: reached only by water)
+    r.pier(*VAULT_BALCONY, Y0, VAULT_TOP)
+    r.pier(*VAULT_BALCONY_KERB, Y0, VAULT_KERB, 'beam', {'-x': [(2.0, 4.0)]})
+    r.net((VAULT_BALCONY_KERB[0], -13.0), (VAULT_BALCONY_KERB[0], -11.0), Y0, VAULT_KERB)
+    r.pier(*VAULT_GALLERY, Y0, VAULT_TOP)
+    r.pier(*VAULT_GALLERY_KERB, Y0, VAULT_KERB, 'beam')
+    # the island and the well north of it, as in the bow: walls 1.2 m under the water, a raised floor, a gap east
+    r.pier(*VAULT_ISLAND, Y0, VAULT_KERB, 'beam')
+    wx0, wx1, wz0, wz1 = VAULT_WELL
+    T = 0.25
+    r.pier(wx0 + T, wx1 - T, wz0, wz1 - T, Y0, VAULT_WELL_FLOOR)
+    r.box(wx0, wx0 + T, Y0, VAULT_WELL_TOP, wz0, wz1, 'beam', solid=True)
+    r.box(wx0 + T, wx1 - T, Y0, VAULT_WELL_TOP, wz1 - T, wz1, 'beam', solid=True)
+    GZ0, GZ1 = -17.5, -16.0
+    r.box(wx1 - T, wx1, Y0, VAULT_WELL_TOP, wz0, GZ0, 'beam', solid=True)
+    r.box(wx1 - T, wx1, Y0, VAULT_WELL_TOP, GZ1, wz1, 'beam', solid=True)
+    r.box(wx1 - T, wx1, Y0, VAULT_WELL_FLOOR, GZ0, GZ1, 'beam', solid=True)
+    for z in (-21.0, -15.0):
+        r.box(X0, X1, Y1 - 0.5, Y1, z - 0.25, z + 0.25)
+    return r
+
+
 def water_sheet(rects, centre):
     """a water sheet over the (x0, x1, z0, z1) rectangles, in metres around centre (x, z), and its col_water"""
     r = Room()
@@ -368,7 +629,7 @@ def hold_water():
 
 
 def texture(kind):
-    """a 64 x 64 PNG of our own: 'water' dark sea-green with faint ripples, 'wood' brown staves"""
+    """a 64 x 64 PNG of our own: 'water' dark sea-green with faint ripples, 'iron' verdigris bronze, 'wood' brown staves"""
     import zlib
     rows = []
     for y in range(64):
@@ -377,6 +638,9 @@ def texture(kind):
             if kind == 'water':
                 v = 0.5 + 0.5 * math.sin(x * 0.4 + math.sin(y * 0.3) * 2.0)
                 row += bytes((int(8 + 10 * v), int(28 + 16 * v), int(30 + 16 * v)))
+            elif kind == 'iron':
+                v = 0.5 + 0.5 * math.sin(x * 0.7) * math.sin(y * 0.5 + x * 0.1)
+                row += bytes((int(52 + 18 * v), int(64 + 22 * v), int(56 + 16 * v)))
             else:
                 stave = (x // 8) % 2
                 grain = 0.5 + 0.5 * math.sin(y * 0.9 + x * 0.2)
@@ -505,13 +769,15 @@ def icon():
             chunk(b'IDAT', zlib.compress(b''.join(rows), 9)) + chunk(b'IEND', b''))
 
 
-ROOMS = {'gun_deck': gun_deck, 'crew_quarters': crew_quarters, 'cargo_hold': cargo_hold, 'pump_room': pump_room, 'bosun_store': bosun_store}
+ROOMS = {'gun_deck': gun_deck, 'crew_quarters': crew_quarters, 'cargo_hold': cargo_hold, 'pump_room': pump_room, 'bosun_store': bosun_store,
+         'bow_tank': bow_tank, 'bilge': bilge, 'strongroom': strongroom}
 
 if __name__ == '__main__':
     here = Path(__file__).parent
     for rname, make in ROOMS.items():
         (here / (rname + '.glb')).write_bytes(glb(make(), rname))
     for mname, make, tex_name in (('water', water, 'water'), ('hold_water', hold_water, 'water'), ('capstan', capstan, 'wood'),
-                                     ('capstan_bars', capstan_bars, 'wood'), ('capstan_bar', capstan_bar, 'wood')):
+                                     ('capstan_bars', capstan_bars, 'wood'), ('capstan_bar', capstan_bar, 'wood'), ('grate', grate, 'iron')):
         (here / (mname + '.glb')).write_bytes(glb(make(), mname, {tex_name: texture(tex_name)}))
+    (here / 'bell.glb').write_bytes(glb(bell(), 'bell', {'wood': texture('wood'), 'iron': texture('iron')}))
     (here / 'capstan_bar.png').write_bytes(icon())
