@@ -268,18 +268,24 @@ vec3 gs_sea_ocean(vec3 c, GS p, GSSea s, GSSeaPx q, float amount, GS_TEXP) {
     float cl = gs_luma(cw);
     vec3 game = max(vec3(cl) + (cw - vec3(cl)) * 1.15, vec3(0.0)) * GSO_GAME_DEPTH;
     vec3 base = mix(GSO_DEEP * amb, game, GSO_GAME_TINT * gs_ss(0.002, 0.02, cl));
+    // the shallows over sand (world tag): the game's cel turquoise band becomes clear water, the sand under it
+    // (its brightness in a sand hue: the band hides the sand's own colour) tinted by the water
+    if (q.shallow > 0.0) {
+        vec3 sand = gs_luma(c) * vec3(1.13, 1.04, 0.79);
+        base = mix(base, mix(sand * vec3(0.8, 0.92, 0.84), game, 0.15), q.shallow);
+    }
     vec3 body = base * (0.8 + 0.4 * max(dot(n, sunL), 0.0) * sunOn) * mix(vec3(1.0), vec3(1.15, 0.95, 0.8), s.s3.w * 0.5);
     // subsurface: wave tops glow turquoise, most when looking towards a low sun (light through the crest)
     vec2 hd = normalize(q.d.xz + vec2(0.00001, 0.0));
     vec2 hs = normalize(sunL.xz + vec2(0.00001, 0.0));
     float back = max(dot(hd, hs), 0.0);
     float low = 1.0 - gs_ss(0.3, 0.9, sunL.y);
-    float sss = (0.25 + 0.75 * crest * crest) * (0.35 + 0.65 * back * back * (0.4 + 0.6 * low)) * (0.3 + 0.7 * sunOn) * amb;
+    float sss = (1.0 - 0.7 * q.shallow) * (0.25 + 0.75 * crest * crest) * (0.35 + 0.65 * back * back * (0.4 + 0.6 * low)) * (0.3 + 0.7 * sunOn) * amb;
     body += GSO_SSS * q.sunCol * sss * (0.5 + 0.5 * f0);
     // a rippled surface mirrors a blurred sky: lean the sharp tap towards the horizon colour, and keep the
     // reflection from taking over (sharp cyan-on-navy swirls read as oil)
     sky = mix(sky, min(p.v2.xyz * gsr_tint(s), vec3(1.0)), 0.45);
-    vec3 o = mix(body, sky, min(fres, 0.55));
+    vec3 o = mix(body, sky, min(fres, mix(0.55, 0.2, q.shallow)));  // (shallows: the sand shows through)
     // the sun: GGX, the drawn roughness plus the slope of every wave too small to draw (the path widens far away)
     vec3 h = normalize(sunL + v);
     float NoH = max(dot(n, h), 0.0);
@@ -311,13 +317,13 @@ vec3 gs_sea_ocean(vec3 c, GS p, GSSea s, GSSeaPx q, float amount, GS_TEXP) {
     streak *= gs_ss(0.0, 0.3, br.x);
     vec3 pn = gso_gnoise(fw * vec2(6.0, 6.0) - vec2(0.0, q.t * 6.0 / 1024.0), vec2(6.0, 6.0));
     float cover = gs_ss(0.1, 0.45, pn.x + 0.3 * (crest - 0.5));                  // sparse drifting patches
-    float foam = streak * cover * GSO_STREAKS;
+    float foam = streak * cover * GSO_STREAKS * (1.0 - q.shallow);
     foam = max(foam, gs_ss(0.8, 0.98, crest) * gs_ss(-0.2, 0.2, pn.x) * 0.4 * (1.0 - gs_ss(40.0, 160.0, F)));  // whitecaps on the highest crests
     foam = max(foam, 0.05 * cover * (1.0 - lineF));                              // far away: the streaks' average
     vec3 fc = vec3(0.92, 0.96, 1.0) * (amb * 0.35 + 0.65 * q.sunCol * max(sunL.y, 0.15) * sunOn + 0.1);
     o = mix(o, fc, clamp(foam * GSO_FOAM, 0.0, 1.0));
     o = mix(o, p.v2.xyz, q.haze * GSO_HAZE * hazeK);
-    return mix(c, o, clamp(amount * q.open, 0.0, 1.0));
+    return mix(c, o, clamp(amount * (q.open + q.shallow), 0.0, 1.0));
 }
 )sea";
     return text.c_str();

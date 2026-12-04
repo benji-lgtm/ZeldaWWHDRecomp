@@ -183,13 +183,13 @@ vec3 gs_sea(vec3 c, GS p, GSSea s, int mat, bool tags, float z, float dist, floa
     q.level = level; q.open = open; q.shallow = shallow;
     q.sunCol = mix(vec3(1.0, 0.95, 0.84), vec3(1.0, 0.62, 0.32), s.s3.w);
     // the cel steps only where the realistic sea does not cover all
-    if (ocean < 1.0 || open < 0.999) {
+    if (ocean < 1.0 || open + shallow < 0.999) {
         c = gs_sea_body(c, p, s, q, GS_TEXA);     // depth colour, shallows, caustics (great_sea_sea_shore.h)
         c = gs_sea_reflect(c, p, s, q, GS_TEXA);  // the sky and the world in the water (great_sea_sea_reflect.h)
         c = gs_sea_waves(c, p, s, q, GS_TEXA);    // wave shading and lines (great_sea_sea_waves.h)
         c = gs_sea_glint(c, p, s, q, GS_TEXA);    // sun path, sparkles, moonlight, crest glow (great_sea_sea_glint.h)
     }
-    if (ocean > 0.0 && open > 0.0) c = gs_sea_ocean(c, p, s, q, ocean, GS_TEXA);
+    if (ocean > 0.0 && open + shallow > 0.0) c = gs_sea_ocean(c, p, s, q, ocean, GS_TEXA);
     c = gs_sea_foam(c, p, s, q, GS_TEXA);     // shore foam (great_sea_sea_shore.h)
     c = gs_sea_wake(c, p, s, q, GS_TEXA);     // the ship's wake (great_sea_sea_wake.h)
     c = gs_sea_weather(c, p, s, q, GS_TEXA);  // storm, cloud shadows, rain (great_sea_sea_weather.h)
