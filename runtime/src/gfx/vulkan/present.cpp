@@ -22,6 +22,7 @@
 #include "settings.h"
 #include "mods/climb.h"
 #include "mods/mods.h"  // MoveHud: the run/swim boost's bar (draw_mod_overlay)
+#include "mods/travel_tingle.h"  // Tingle's Compass ping (draw_mod_overlay)
 #include "overlay/guest_hud.h"
 #include "gfx/display_modes.h"
 #include "platform/dual_display.h"
@@ -186,8 +187,10 @@ void main() {
  float filled=1.0-smoothstep(u.stamina-0.004,u.stamina+0.004,frac);
  // 0 running (green), 1 swimming (blue), 2 recharging (amber); the colour runs to red when low
  vec3 green=vec3(0.32,0.88,0.38),blue=vec3(0.30,0.62,0.95),amber=vec3(0.95,0.62,0.18);
- vec3 full=mix(vec3(0.95,0.20,0.15),u.state>1.5?amber:u.state>0.5?blue:green,min(1.0,u.stamina/0.3));
- vec3 empty=u.state>1.5?vec3(0.38,0.24,0.07):vec3(0.10,0.10,0.10);
+ // 3: Tingle's Compass ping (mods/travel_tingle.cpp), heart pink
+ vec3 pink=vec3(1.0,0.42,0.62);
+ vec3 full=mix(vec3(0.95,0.20,0.15),u.state>2.5?pink:u.state>1.5?amber:u.state>0.5?blue:green,min(1.0,u.stamina/0.3));
+ vec3 empty=u.state>2.5?pink:u.state>1.5?vec3(0.38,0.24,0.07):vec3(0.10,0.10,0.10);
  vec3 col=mix(empty,full,filled);
  float fa=ring*mix(0.45,0.95,filled);
  float oa=outline*0.45;
@@ -1231,8 +1234,9 @@ void draw_mod_overlay(Surface& scan, VkExtent2D displayExtent) {
  const float shown=mods::game_ui_hud_alpha();
  mods::ClimbHud climb=mods::climb_hud_drawn();climb.alpha*=shown;
  mods::MoveHud move=mods::move_hud_drawn();move.alpha*=shown;
- const bool wheel=mods::climb_enabled()&&climb.alpha>0.0f, bar=move.alpha>0.0f;
- if((!wheel&&!bar)||!scan.image||!scan.view||!(scan.usage&VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT))return;
+ const float ping=travel_tingle::compass_ping_alpha()*shown;
+ const bool wheel=mods::climb_enabled()&&climb.alpha>0.0f, bar=move.alpha>0.0f, pinged=ping>0.0f;
+ if((!wheel&&!bar&&!pinged)||!scan.image||!scan.view||!(scan.usage&VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT))return;
  transition_image(&scan,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
                   VK_ACCESS_COLOR_ATTACHMENT_READ_BIT|VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT);
  auto cmd=command_buffer();
@@ -1261,6 +1265,15 @@ void draw_mod_overlay(Surface& scan, VkExtent2D displayExtent) {
   record::vkCmdSetViewport(cmd,0,1,&viewport);record::vkCmdSetScissor(cmd,0,1,&scissor);
   record::vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,pipeline(scan.fmt.pixel,kMoveHud));
   PresentParams params{};const float u[4]={move.stamina,move.alpha,move.exhausted?2.0f:move.swimming?1.0f:0.0f,0};memcpy(&params,u,16);
+  record::vkCmdPushConstants(cmd,resources.layout,VK_SHADER_STAGE_FRAGMENT_BIT,0,sizeof(params),&params);record::vkCmdDraw(cmd,3,1,0,0);
+ }
+ if(pinged) {
+  // Tingle's Compass: a pink ring at the top centre, flashing faster near a Heart Piece (mod_hud.mm)
+  const float cx=0.50f*w,cy=0.12f*h,rad=0.035f*h;
+  VkViewport viewport{cx-rad*xRatio,cy-rad,2*rad*xRatio,2*rad,0,1};
+  record::vkCmdSetViewport(cmd,0,1,&viewport);record::vkCmdSetScissor(cmd,0,1,&scissor);
+  record::vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,pipeline(scan.fmt.pixel,kMoveHud));
+  PresentParams params{};const float u[4]={1.0f,ping,3.0f,0};memcpy(&params,u,16);
   record::vkCmdPushConstants(cmd,resources.layout,VK_SHADER_STAGE_FRAGMENT_BIT,0,sizeof(params),&params);record::vkCmdDraw(cmd,3,1,0,0);
  }
  end_pass(cmd);pass_state().rendering=false;pass_state().tracked=false;

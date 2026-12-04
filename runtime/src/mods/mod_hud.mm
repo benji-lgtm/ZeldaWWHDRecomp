@@ -11,6 +11,7 @@
 
 #include "mods/climb.h"
 #include "mods/mods.h"
+#include "mods/travel_tingle.h"
 
 namespace {
 const char* kShader = R"(
@@ -72,9 +73,10 @@ fragment float4 move_fs(MV in [[stage_in]], constant MU& u [[buffer(0)]]) {
     float filled = 1.0 - smoothstep(u.stamina - 0.004, u.stamina + 0.004, frac);
     // 0 running (green), 1 swimming (blue), 2 recharging (amber); the colour runs to red when low
     float3 green = float3(0.32, 0.88, 0.38), blue = float3(0.30, 0.62, 0.95), amber = float3(0.95, 0.62, 0.18);
-    float3 state = u.state > 1.5 ? amber : u.state > 0.5 ? blue : green;
+    // 3: Tingle's Compass ping (travel_tingle.cpp), heart pink
+    float3 state = u.state > 2.5 ? float3(1.0, 0.42, 0.62) : u.state > 1.5 ? amber : u.state > 0.5 ? blue : green;
     float3 full = mix(float3(0.95, 0.20, 0.15), state, min(1.0, u.stamina / 0.3));
-    float3 empty = u.state > 1.5 ? float3(0.38, 0.24, 0.07) : float3(0.10, 0.10, 0.10);
+    float3 empty = u.state > 2.5 ? state : u.state > 1.5 ? float3(0.38, 0.24, 0.07) : float3(0.10, 0.10, 0.10);
     float3 col = mix(empty, full, filled);
     float fa = ring * mix(0.45, 0.95, filled);
     float oa = outline * 0.45;
@@ -137,8 +139,9 @@ void draw_overlay(id<MTLCommandBuffer> cmd, id<MTLTexture> tex) {
     MoveHud bar = move_hud_drawn();
     wheel.alpha *= shown;
     bar.alpha *= shown;
-    const bool drawWheel = climb_enabled() && wheel.alpha > 0.0f, drawBar = bar.alpha > 0.0f;
-    if ((!drawWheel && !drawBar) || !tex || !(tex.usage & MTLTextureUsageRenderTarget)) return;
+    const float ping = travel_tingle::compass_ping_alpha() * shown;
+    const bool drawWheel = climb_enabled() && wheel.alpha > 0.0f, drawBar = bar.alpha > 0.0f, drawPing = ping > 0.0f;
+    if ((!drawWheel && !drawBar && !drawPing) || !tex || !(tex.usage & MTLTextureUsageRenderTarget)) return;
     float w = tex.width, h = tex.height;
     MTLRenderPassDescriptor* rp = [MTLRenderPassDescriptor renderPassDescriptor];
     rp.colorAttachments[0].texture = tex;
@@ -152,6 +155,18 @@ void draw_overlay(id<MTLCommandBuffer> cmd, id<MTLTexture> tex) {
             struct { float rect[4]; float stamina, alpha, exhausted, pad; } u = {
                 {(cx - rad) / w * 2 - 1, 1 - (cy + rad) / h * 2, (cx + rad) / w * 2 - 1, 1 - (cy - rad) / h * 2},
                 wheel.stamina, wheel.alpha, wheel.exhausted ? 1.0f : 0.0f, 0};
+            [e setRenderPipelineState:p];
+            [e setVertexBytes:&u length:sizeof u atIndex:0];
+            [e setFragmentBytes:&u length:sizeof u atIndex:0];
+            [e drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4];
+        }
+    }
+    if (drawPing) {  // Tingle's Compass: a pink ring at the top centre, flashing faster near a Heart Piece
+        id<MTLRenderPipelineState> p = pipeline(cmd.device, tex.pixelFormat, false);
+        if (p) {
+            float cx = 0.50f * w, cy = 0.12f * h, rad = 0.035f * h;
+            struct { float rect[4]; float stamina, alpha, state, pad; } u = {
+                {(cx - rad) / w * 2 - 1, 1 - (cy + rad) / h * 2, (cx + rad) / w * 2 - 1, 1 - (cy - rad) / h * 2}, 1.0f, ping, 3.0f, 0};
             [e setRenderPipelineState:p];
             [e setVertexBytes:&u length:sizeof u atIndex:0];
             [e setFragmentBytes:&u length:sizeof u atIndex:0];

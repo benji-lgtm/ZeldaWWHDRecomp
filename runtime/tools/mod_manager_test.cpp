@@ -149,10 +149,10 @@ int main() {
     for(const auto& entry:entries()) env(entry.startup_env,nullptr);
     env("WWHD_MOD_CAMERA_SPEED",nullptr);env("WWHD_MOD_MOUSE_SENS",nullptr);
     env("WWHD_MOD_MOVE_FACTOR",nullptr);env("WWHD_MOD_MOVE_SWIM",nullptr);env("WWHD_MOD_MOVE_STAMINA",nullptr);
-    assert(entries().size()==36);
+    assert(entries().size()==40);  // with the four travel and Tingle mods
     for(const char* id:{"flurry-rush","hit-stop","weapon-durability","grapple-pull","shield-parry","weapon-breaking","leaf-bombs"})
         assert(find(id) && std::string(find(id)->category)=="Combat" && !find(id)->default_enabled && !find(id)->restart_required);
-    assert(mods::jump_anywhere() && mods::no_auto_jump());  // on by default (OoT remake controls)  // with camera-directed-items (#203), quick-use (#196), leaf-rise, instant-text, no-text-pauses, game-progress, achievements, classic-wind-waker and fix-game-bugs
+    assert(mods::jump_anywhere() && mods::no_auto_jump());  // on by default (OoT remake controls)
     // Fix original game bugs (#336): on by default, saved like the others, the start-up switch wins
     assert(find("fix-game-bugs") && std::string(find("fix-game-bugs")->category)=="Game" && find("fix-game-bugs")->default_enabled);
     assert(mods::fix_game_bugs());

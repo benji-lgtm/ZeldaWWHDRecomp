@@ -351,6 +351,10 @@ on a ladder; with the moon jump cheat on the same input, the moon jump wins. It 
 `WWHD_MOD_JUMP=0` or `1` switches it at startup (`WWHD_MOD_JUMP_DOUBLE`, `WWHD_MOD_JUMP_NO_AUTO`; `WWHD_MOD_JUMP_BUTTON`
 only for a controls file from before the Jump input).
 
+The travel and Tingle mods (Swift Sail from Tetra's pirates, Free Triforce Chart deciphering, Tingle's
+shop at Tingle Tower and Tingle's Compass) each have their own switch under Gameplay; see
+[travel-tingle.md](travel-tingle.md).
+
 **More > Install from a file or folder** accepts a local folder or `.wwhdmod` ZIP
 from the file/folder picker; the review for switching it on opens right away
 (Cancel leaves it installed and off). Nothing from a package is loaded until it

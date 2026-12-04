@@ -66,6 +66,8 @@ inline constexpr uint8_t kRecordAppearance = 28;
 inline constexpr uint8_t kRecordMapPin = 29;
 // the built-in Heat tunic (heat_tunic.h): key 0, value the outfit Link wears (heat_tunic::Outfit; none: the hero's clothes)
 inline constexpr uint8_t kRecordHeatTunic = 30;
+// Tingle's shop upgrades (travel_tingle_rules.h): key 0, value the Upgrade bits
+inline constexpr uint8_t kRecordTingleShop = 31;
 
 inline constexpr uint16_t kItemNotebook = 1;  // the story notebook
 

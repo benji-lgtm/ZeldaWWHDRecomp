@@ -61,6 +61,7 @@ runtime/src/mods/mod_json.h
 runtime/src/mods/mods.h
 runtime/src/mods/move_speed.h
 runtime/src/mods/save_folder_writes.h
+runtime/src/mods/travel_tingle.h
 runtime/src/native_draw/j3d_depth.h
 runtime/src/native_draw/j3d_depth_family.h
 runtime/src/one_screen.h
