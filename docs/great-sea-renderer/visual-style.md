@@ -36,11 +36,11 @@ veil of bloom over daylight scenes, lens dirt, film grain, anything that moves H
 | Profile | Haze colour | Haze start / density | Max haze | Exposure | Contrast | Saturation | Shade / light tint | Bloom | Sea |
 |---|---|---|---|---|---|---|---|---|---|
 | Day | pale sky blue, 60% the game's fog colour | 500 / 1/13000 | 0.42 | +0.05 EV | 1.05 | 1.12 | cool 4% / warm 10% | 1.3 | 0.7 |
-| Sunset | amber, 70% game fog | 600 / 1/16000 | 0.40 | 0 EV | 1.08 | 1.10 | violet shade / gold light 10–16% | 1.0 | 0.7 |
-| Night | deep blue, 70% game fog | 500 / 1/15000 | 0.40 | +0.10 EV (faces stay readable) | 1.02 | 0.90 | blue shade 14–16%, warm lamps | 1.1 | 0.4 |
-| Interior | warm dark (rooms are small) | 800 / 1/12000 | 0.15 | +0.08 EV | 1.04 | 1.04 | slight | 1.0 | 0 |
-| Dungeon | cool violet | 600 / 1/8000 | 0.30 | +0.05 EV | 1.06 | 1.0 | cool shade, warm torchlight | 1.05 | 0 |
-| Storm | grey-blue, 50% game fog | 400 / 1/10000 | 0.50 | −0.05 EV | 1.10 | 0.85 | cool | 0.9 | 0.9 |
+| Sunset | amber, 70% game fog | 600 / 1/16000 | 0.40 | 0 EV | 1.08 | 1.05 | violet shade / gold light 10–12% | 1.0 | 0.7 |
+| Night | deep blue, 70% game fog | 500 / 1/15000 | 0.40 | +0.10 EV (faces stay readable) | 1.02 | 0.95 | blue shade 10%, warm lamps | 1.1 | 0.4 |
+| Interior | warm dark (rooms are small) | 800 / 1/12000 | 0.08 | +0.08 EV | 1.04 | 1.04 | slight | 1.0 | 0 |
+| Dungeon | near-neutral dark, 70% game fog under a sky | 600 / 1/8000 | 0.15 | +0.05 EV | 1.05 | 1.0 | slight cool shade, warm torchlight | 1.05 | 0 |
+| Storm | grey-blue, 50% game fog | 400 / 1/10000 | 0.50 | 0 EV | 1.06 | 0.90 | cool | 0.9 | 0.9 |
 
 Haze is `maxHaze × (1 − exp(−(distance − start) × density))`, thinner with height above the sea: at the day
 values a cliff 6000 units away gets about 7%, an island 30000 away about 25%, the horizon at most 32%.
@@ -82,14 +82,14 @@ One file per theme, each on open water only (the water tag), each with a strengt
 | Shore (`SHORE`) | deeper blue looking down into open water, turquoise over sand, caustic light in the shallows, broken white foam where something meets the water (within 60 units of sea level: a deck above the water gets none) |
 | Reflect (`REFLECT`) | the sky's time-of-day colour in the water, the world (islands, the ship, characters at half) mirrored at grazing views with a wave wobble, a thin horizon glow (strongest at golden hour towards the sun) |
 | Waves (`WAVES`) | two-step cel shading of wave faces towards / away from the sun (the mesh's slope plus a drifting world wave pattern: the game's sea is nearly flat), pale crest lines near the camera, a finer calmer octave far away |
-| Glint (`GLINT`) | a brighter sun path with four-point star sparkles in it only (gold at golden hour; none elsewhere: a carpet of them read as ice), turquoise glow through backlit wave tops, the moon's silver path at night |
+| Glint (`GLINT`) | a brighter sun path with a few small sparkles gathered in its middle (gold at golden hour; none elsewhere: a carpet of them read as ice, big four-point stars as confetti), turquoise glow through backlit wave tops, a dim, narrow silver moon path at night with fewer sparkles |
 | Wake (`WAKE`) | a foam trail and bow foam behind the boat when sailing (from the ship actor's position and heading) |
 | Weather (`WEATHER`) | at storm: darker greener water, drifting cloud shadows, whitecaps; rain rings near the camera in heavy storms |
 | Soft particles (`SOFT_PARTICLES`, Metal) | splashes and other blended effects fade where they touch the scene instead of cutting off at a hard line |
 
 Everything stays cel: hard-edged steps and flecks, no normal-mapped glossy water. The strongest themes need the
 sun in front of the camera (sun path, sparkles, crest glow, wave steps facing it); with the sun high behind,
-the sea changes only gently. `WWHD_GREAT_SEA_SUN_AHEAD=<degrees>` previews a sun straight ahead.
+the sea changes only gently. `WWHD_GREAT_SEA_SUN_AHEAD=<degrees>` previews a sun straight ahead, `WWHD_GREAT_SEA_MOON_AHEAD=<degrees>` a moon.
 
 ## Rupees (`runtime/src/gfx/great_sea_jewel.h`)
 
@@ -141,9 +141,10 @@ sky blue = sky, bluish green = sea band, orange = near (< 1500 units), yellow = 
 purple = far, grey = no depth. The exposure check uses vermillion for clipped channels and blue for crushed
 blacks over grey luminance.
 
-## Scene tuning still to do
+## Scene tuning
 
-The profiles were tuned on Outset Island by day (the scenes reachable from the available save states) and
-previewed on the same scenes with the profile frozen to Sunset, Night and Storm. Night, interiors, dungeons,
-real storms and the open sea need their own captures before their values are final: see
-[status.md](status.md).
+Day was tuned on Outset Island; Sunset, Night, Storm, Interior and Dungeon on the game's own scenes (GameCube
+saves converted with `tools/savegame/gc2hd.py`, the game's storm, saved clocks moved to dusk): see
+[status.md](status.md) "Scene tuning". The stage picks the profile before the sky does: dungeons draw the
+game's sky box too, so a dungeon stage is Dungeon (Storm under a stormy sky), never Day or Night. Still
+untuned: a lit house interior with characters (no save starts in one), combat and effects.

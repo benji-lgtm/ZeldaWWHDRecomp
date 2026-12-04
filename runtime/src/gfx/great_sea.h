@@ -166,20 +166,24 @@ inline const Profile& profile(ProfileId id) {
         // Day: luminous air (pale, sunlit distance that builds early), cool shade / warm sun, a soft glow
         {{0.40f, 0.61f, 0.83f}, 0.6f, 1.0f / 13000.0f, 500.0f, 1.0f / 6000.0f, 0.42f, 0.05f, 1.05f, 1.12f,
          {0.96f, 0.99f, 1.04f}, {1.10f, 1.03f, 0.90f}, 1.3f, 0.7f},
-        // Sunset: warm amber distance, a strong temperature split (gold light, violet shade)
-        {{0.87f, 0.40f, 0.22f}, 0.7f, 1.0f / 16000.0f, 600.0f, 1.0f / 4000.0f, 0.40f, 0.0f, 1.08f, 1.10f,
-         {0.90f, 0.92f, 1.12f}, {1.12f, 1.00f, 0.84f}, 1.0f, 0.7f},
-        // Night: deep blue distance and shade, a touch of exposure so faces stay readable, warm lamps
-        {{0.021f, 0.038f, 0.11f}, 0.7f, 1.0f / 15000.0f, 500.0f, 1.0f / 3000.0f, 0.40f, 0.10f, 1.02f, 0.90f,
-         {0.86f, 0.93f, 1.16f}, {1.02f, 0.98f, 0.92f}, 1.1f, 0.4f},
-        // Interior: almost no haze (rooms are small), slightly lifted and warm
-        {{0.045f, 0.026f, 0.017f}, 0.0f, 1.0f / 12000.0f, 800.0f, 0.0f, 0.15f, 0.08f, 1.04f, 1.04f,
+        // Sunset: warm amber distance, a strong temperature split (gold light, violet shade); the game's own
+        // dusk is already warm, so the light tint and saturation stay modest (greens must not turn lime)
+        {{0.87f, 0.40f, 0.22f}, 0.7f, 1.0f / 16000.0f, 600.0f, 1.0f / 4000.0f, 0.40f, 0.0f, 1.08f, 1.05f,
+         {0.90f, 0.92f, 1.12f}, {1.10f, 1.00f, 0.88f}, 1.0f, 0.7f},
+        // Night: deep blue distance and shade, a touch of exposure so faces stay readable, warm lamps; the
+        // game's night is already blue-teal, so the shade tint only leans (sand and grass keep their hue)
+        {{0.021f, 0.038f, 0.11f}, 0.7f, 1.0f / 15000.0f, 500.0f, 1.0f / 3000.0f, 0.40f, 0.10f, 1.02f, 0.95f,
+         {0.90f, 0.96f, 1.10f}, {1.02f, 0.98f, 0.92f}, 1.1f, 0.4f},
+        // Interior: almost no haze (rooms are small; a dark haze dims bright halls), slightly lifted and warm
+        {{0.045f, 0.026f, 0.017f}, 0.0f, 1.0f / 12000.0f, 800.0f, 0.0f, 0.08f, 0.08f, 1.04f, 1.04f,
          {0.96f, 0.98f, 1.05f}, {1.06f, 1.01f, 0.94f}, 1.0f, 0.0f},
-        // Dungeon: cool violet depth, warm torchlight
-        {{0.026f, 0.021f, 0.045f}, 0.0f, 1.0f / 8000.0f, 600.0f, 0.0f, 0.30f, 0.05f, 1.06f, 1.0f,
-         {0.92f, 0.95f, 1.10f}, {1.08f, 1.00f, 0.90f}, 1.05f, 0.0f},
-        // Storm: grey-blue, more haze and contrast, less saturation, a stronger sea response
-        {{0.155f, 0.188f, 0.242f}, 0.5f, 1.0f / 10000.0f, 400.0f, 1.0f / 3000.0f, 0.50f, -0.05f, 1.10f, 0.85f,
+        // Dungeon: a light, near-neutral depth (each dungeon has its own fog: teal, amber, green; under the
+        // game's sky its fog colour is taken), a slight cool shade, warm torchlight
+        {{0.030f, 0.032f, 0.040f}, 0.7f, 1.0f / 8000.0f, 600.0f, 0.0f, 0.15f, 0.05f, 1.05f, 1.0f,
+         {0.96f, 0.98f, 1.04f}, {1.06f, 1.00f, 0.92f}, 1.05f, 0.0f},
+        // Storm: grey-blue, more haze, a little more contrast and less saturation (the game's storm palette
+        // is already dark: no further exposure cut), a stronger sea response
+        {{0.155f, 0.188f, 0.242f}, 0.5f, 1.0f / 10000.0f, 400.0f, 1.0f / 3000.0f, 0.50f, 0.0f, 1.06f, 0.90f,
          {0.94f, 0.97f, 1.06f}, {1.0f, 1.0f, 1.0f}, 0.9f, 0.9f},
     };
     return table[std::clamp(int(id), 0, kProfiles - 1)];
@@ -219,7 +223,9 @@ inline Profile blend(const Weights& wt) {
 }
 
 // Storm from the game's cloud strength (EnvLight +0xA90, cloud_proto.h Snapshot::strength): clear skies
-// read below kStormStart, overcast and storms above it. Calibrated in docs/great-sea-renderer/status.md.
+// read below kStormStart, overcast and storms above it. Measured (docs/great-sea-renderer/status.md, "Scene
+// tuning"): clear day, dusk and night read 0.000; the game's storm climbs 0 -> 0.89 -> 1.000 in a few seconds
+// and rain at sea reads 1.000, so the ramp sits between the two and Storm is full on the game's plateau.
 constexpr float kStormStart = 0.55f, kStormFull = 0.95f;
 inline float storm_amount(float cloudStrength) {
     if (!std::isfinite(cloudStrength)) return 0.0f;
@@ -255,6 +261,20 @@ inline SceneClass classify_stage(const char* name) {
     for (const char* p : dungeon)
         if (std::strncmp(name, p, std::strlen(p)) == 0) return SceneClass::Dungeon;
     return SceneClass::Interior;
+}
+
+// A frame's target weights. Dungeons draw the game's sky box too (Dragon Roost Cavern, Forbidden Woods, the
+// Forsaken Fortress tower), so the stage decides first: a dungeon is Dungeon, leaning to Storm only under a
+// stormy sky; other stages are outdoors when the sky was drawn, else Interior.
+inline Weights scene_weights(SceneClass sc, bool outdoors, float daylight, float warmth, float cloudStrength) {
+    if (sc == SceneClass::Dungeon) {
+        const float storm = outdoors ? storm_amount(cloudStrength) : 0.0f;
+        Weights w;
+        w.w[int(ProfileId::Dungeon)] = 1.0f - storm;
+        w.w[int(ProfileId::Storm)] = storm;
+        return w;
+    }
+    return outdoors ? outdoor_weights(daylight, warmth, storm_amount(cloudStrength)) : single(ProfileId::Interior);
 }
 
 // ---------------------------------------------------------------- smoothing

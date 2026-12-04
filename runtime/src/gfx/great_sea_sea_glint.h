@@ -38,13 +38,15 @@ inline void build_sea_glint(const SeaInputs& in, float row[4]) {
 inline const char* sea_shader_glint() {
     return R"sea(
 // row 5 strengths (each x the row's master strength s5.w; at 0 the plain sun path and sparkles)
-#define GSG_BIG 0.6          // sparkles larger (more so at golden hour)
-#define GSG_FLARE 1.6        // a longer cross flare (x the sparkle size)
-#define GSG_STAR 1.0         // the core from a round dash to a four-point star
-#define GSG_GOLD 0.8         // sparkles brighter at golden hour (s3.w)
+// (play test: big four-point stars all over the water read as confetti; sparkles stay small dashes, few, and
+// gather in the middle of the light's path)
+#define GSG_BIG 0.0          // sparkles larger (more so at golden hour)
+#define GSG_FLARE 0.3        // a longer cross flare (x the sparkle size)
+#define GSG_STAR 0.25        // the core from a round dash to a four-point star
+#define GSG_GOLD 0.5         // sparkles brighter at golden hour (s3.w)
 #define GSG_SCATTER 0.0      // share of cells with a sparkle outside the sun path (wave faces turned to the sun)
-#define GSG_MOON_PATH 0.14   // the moon's silver path on the water
-#define GSG_MOON_SPARK 0.55  // sparkles in the moon's path
+#define GSG_MOON_PATH 0.06   // the moon's silver path on the water
+#define GSG_MOON_SPARK 0.3   // sparkles in the moon's path
 #define GSG_CREST 0.2        // turquoise glow through thin wave tops, backlit by a low-to-mid sun
 
 // one candidate sparkle per world cell; the cell grows with distance so a sparkle stays a few pixels.
@@ -55,7 +57,7 @@ vec3 gsg_sparkle(vec3 c, GS p, GSSeaPx q, float path, float chance, float scatte
     float H = q.pixel.y / max(q.uv.y, 0.000001);
     float foot = q.dist * 2.0 * p.v0.y / H;  // world units per pixel, across the view
     float sy = max(abs(q.d.y), 0.02);
-    float cell = clamp(exp2(ceil(log2(max(foot * 16.0 / sqrt(sy), 16.0)))), 16.0, 2048.0);
+    float cell = clamp(exp2(ceil(log2(max(foot * 32.0 / sqrt(sy), 32.0)))), 32.0, 4096.0);
     float per = 8192.0 / cell;
     vec2 ci = floor(q.P / cell);
     float h1 = gss_h(ci, per);
@@ -73,7 +75,7 @@ vec3 gsg_sparkle(vec3 c, GS p, GSSeaPx q, float path, float chance, float scatte
         float across = (off.x * a.y - off.y * a.x) / foot;  // pixels
         float along = dot(off, a) * sy / foot;
         float tw = fract(h2 * 7.13 + q.t * (0.45 + h3));
-        float size = (1.0 + 1.3 * H / 720.0) * (1.0 + 0.8 * path) * gs_ss(0.0, 0.12, tw) * (1.0 - gs_ss(0.3, 0.55, tw));
+        float size = (0.8 + 0.8 * H / 720.0) * (1.0 + 0.4 * path) * gs_ss(0.0, 0.12, tw) * (1.0 - gs_ss(0.3, 0.55, tw));
         size = size * (1.0 + g * GSG_BIG * (0.6 + 0.8 * gold));
         float sx = across / (1.0 + 2.5 * path);  // in the sun's path: horizontal dashes
         float rr = length(vec2(sx, along));
@@ -96,14 +98,14 @@ vec3 gs_sea_glint(vec3 c, GS p, GSSea s, GSSeaPx q, GS_TEXP) {
         vec3 L = s.s0.xyz;
         vec3 hv = normalize(L - q.d);  // the facet normal that mirrors the sun into the eye
         float tilt2 = (hv.x * hv.x + hv.z * hv.z) / max(hv.y * hv.y, 0.0001);
-        float path = exp(-tilt2 / 0.1) * gs_ss(-0.02, 0.06, L.y);
+        float path = exp(-tilt2 / 0.06) * gs_ss(-0.02, 0.06, L.y);
         // the sun's path: a lighter band of water with a crisp cel edge and a glow; the sparkles make it glitter
-        c = c + q.sunCol * (gs_ss(0.35, 0.6, path) * 0.07 + path * 0.1) * glint * (1.0 + 0.8 * g);
+        c = c + q.sunCol * (gs_ss(0.35, 0.6, path) * 0.07 + path * 0.1) * glint * (1.0 + 0.4 * g);
         vec2 ld = normalize(L.xz + vec2(0.00001, 0.0));
         float gold = s.s3.w;
         // a sparse scatter outside the path while the sun is up, fewer at noon (no glitter carpet)
         float scatter = g * GSG_SCATTER * gs_ss(0.05, 0.2, L.y) * (0.35 + 0.65 * gold);
-        c = gsg_sparkle(c, p, q, path, path * mix(0.95, 0.5, min(g, 1.0)) + 0.03 * (1.0 - min(g, 1.0)), scatter, ld, glint, q.sunCol * 1.5, g, gold);
+        c = gsg_sparkle(c, p, q, path, path * path * mix(0.8, 0.4, min(g, 1.0)), scatter, ld, glint, q.sunCol * 1.5, g, gold);
         if (g > 0.0) {
             // wave-crest glow: thin wave tops lit from behind, a world-anchored wave pattern, one soft cel step
             float elev = gs_ss(0.03, 0.12, L.y) * (1.0 - gs_ss(0.35, 0.6, L.y));
@@ -124,12 +126,12 @@ vec3 gs_sea_glint(vec3 c, GS p, GSSea s, GSSeaPx q, GS_TEXP) {
         vec3 M = s.s5.xyz / moon;
         vec3 hm = normalize(M - q.d);
         float tm = (hm.x * hm.x + hm.z * hm.z) / max(hm.y * hm.y, 0.0001);
-        float mpath = exp(-tm / 0.06) * gs_ss(0.02, 0.1, M.y);
+        float mpath = exp(-tm / 0.03) * gs_ss(0.02, 0.1, M.y);  // narrower than the sun's
         vec3 silver = vec3(0.72, 0.8, 0.95);
         float band = GSG_MOON_PATH * mk * (1.0 - q.haze) * (gs_ss(0.35, 0.6, mpath) * 0.6 + mpath * 0.4);
         c = c + max(vec3(1.0) - c, vec3(0.0)) * silver * band;
         if (mpath > 0.01)
-            c = gsg_sparkle(c, p, q, mpath, mpath * 0.7, 0.0, vec2(0.0, 0.0), GSG_MOON_SPARK * mk, silver, min(g, 1.0), 0.0);
+            c = gsg_sparkle(c, p, q, mpath, mpath * mpath * 0.25, 0.0, vec2(0.0, 0.0), GSG_MOON_SPARK * mk, silver, min(g, 1.0), 0.0);
     }
     return c;
 }

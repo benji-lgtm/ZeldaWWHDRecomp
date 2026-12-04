@@ -50,9 +50,10 @@ loads only into a Quest Log being played); `--slot` is the state; `--mode`, `--p
 | `sea4` | slot 4: Outset cliff path | grass, stone, shade |
 | Sunset / night / storm | `--profile` frozen on `beach2` | profile previews (not the game's own sunset / night / weather) |
 
-Not covered (no state of these scenes yet): the game's own night and sunset, interiors with characters, the
-open sea while sailing, storms, a dungeon room, combat, effects. Each needs only a portable state of the
-scene; the commands above take any slot.
+Night, dusk, sailing, rain, dungeons and a no-sky interior come from GameCube saves converted with
+`tools/savegame/gc2hd.py` (status.md "Scene tuning (ninth session)" lists the saves): `--save-from
+<converted folder> --quest-log 1`, a `--states` folder without that slot, and `--load-at` past the last frame.
+Not covered yet: a lit house interior with characters, day sailing, combat, effects.
 
 ### Manual checks (Settings window, F1 / Cmd+,)
 

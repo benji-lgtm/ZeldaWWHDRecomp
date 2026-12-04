@@ -153,6 +153,17 @@ static void profiles_and_blending() {
     // storm calibration: clear below the start, full above the end, smooth in between
     assert(storm_amount(0.0f) == 0 && storm_amount(kStormStart) == 0 && near(storm_amount(kStormFull), 1) && storm_amount(NAN) == 0);
     assert(storm_amount(0.75f) > 0 && storm_amount(0.75f) < 1);
+    // measured values (status.md "Scene tuning"): clear skies 0, the game's storm 0.89 then 1
+    assert(storm_amount(0.0f) == 0 && storm_amount(0.894f) > 0.9f && storm_amount(1.0f) == 1);
+    // scene weights: the stage decides first (dungeons draw the sky box too), then the sky
+    const Weights dungeonSky = scene_weights(SceneClass::Dungeon, true, 1, 0, 0);
+    assert(near(dungeonSky.w[int(ProfileId::Dungeon)], 1) && near(sum(dungeonSky), 1));
+    const Weights dungeonStorm = scene_weights(SceneClass::Dungeon, true, 1, 0, 1);
+    assert(near(dungeonStorm.w[int(ProfileId::Storm)], 1) && near(sum(dungeonStorm), 1));
+    assert(near(scene_weights(SceneClass::Dungeon, false, 1, 0, 1).w[int(ProfileId::Dungeon)], 1));  // no sky, no storm
+    assert(near(scene_weights(SceneClass::Interior, false, 1, 0, 1).w[int(ProfileId::Interior)], 1));
+    assert(near(scene_weights(SceneClass::Interior, true, 0, 0, 0).w[int(ProfileId::Night)], 1));
+    assert(near(scene_weights(SceneClass::Unknown, true, 1, 1, 0).w[int(ProfileId::Sunset)], 1));
 }
 
 static void smoothing() {
