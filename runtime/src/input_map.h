@@ -158,6 +158,10 @@ struct Mapping {
     std::vector<std::string> setup_declined;  // controller_key()s that asked "Don't ask again"
     bool prompt_text_colours = true;             // action words in their button's colour; off keeps the game's
     static Mapping defaults();
+    // The Wii U's own controller layout: Jump and the moon jump on L1 with the Wii U's L, every face on
+    // its by-position button (the defaults before Jump took the top face button; Set up controller's
+    // Original and its starting point for the jump layouts)
+    static std::array<int, kActionCount> wii_u_pads();
     bool operator==(const Mapping&) const = default;
 };
 
@@ -275,7 +279,12 @@ struct PromptStyle {
     bool positions = false;       // by label's look: the HUD cluster follows the host face buttons
     std::array<int, 4> buttons = {0, 1, 2, 3};  // Wii U face -> host A/B/X/Y, or identity for GameCube art
     std::array<int, 4> spots = {0, 1, 2, 3};    // HUD cluster: Wii U face -> destination spot
-    bool active() const { return face != FaceStyle::kOriginal || shoulders != ShoulderStyle::kOriginal; }
+    // A Wii U face whose button moved to a shoulder because Jump (or the moon jump) took its face
+    // button (settle_virtual_inputs): it is shown as that shoulder (0 L, 1 R, 2 ZL, 3 ZR), -1 none.
+    // buttons / spots then treat it as still on the face button Jump holds, so the cluster keeps its look.
+    std::array<int, 4> shoulder = {-1, -1, -1, -1};
+    bool moved() const { return shoulder[0] >= 0 || shoulder[1] >= 0 || shoulder[2] >= 0 || shoulder[3] >= 0; }
+    bool active() const { return face != FaceStyle::kOriginal || shoulders != ShoulderStyle::kOriginal || moved(); }
     bool operator==(const PromptStyle&) const = default;
 };
 PromptStyle prompt_style(const Mapping& m, PadFamily family);

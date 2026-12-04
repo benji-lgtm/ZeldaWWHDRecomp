@@ -41,6 +41,7 @@ same values.
   first person on R3 or the mouse wheel, letterbox while targeting.
 - **Controls:** face buttons, button prompts, shoulder names, coloured face buttons and their text,
   rumble, stick dead zone, skip controller selection.
+  (No GamePad (PC mode), in the Settings window's Display tab, always skips the controller question.)
 - **Screen:** gameplay field of view, the boost bar. On Android also the touch buttons and the
   on-screen controls.
 - **Graphics:** internal resolution, frame rate (30, 40, 60, 120 or 240 fps), dynamic

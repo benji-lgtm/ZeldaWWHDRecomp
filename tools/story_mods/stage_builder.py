@@ -191,10 +191,12 @@ def build_dzs(template_dzs, recipe, light_dzs=None):
     if light_dzs is not None:
         lchunks = read_dz(light_dzs)
         le = chunk(lchunks, 'EnvR')
-        require(le and chunk(lchunks, 'Colo') and chunk(lchunks, 'Pale') and chunk(lchunks, 'Virt'), 'the light stage has no light of its own')
+        require(le and chunk(lchunks, 'Colo') and chunk(lchunks, 'Pale'), 'the light stage has no light of its own')
         lroom = recipe['light'].get('room', 0)
         light_env = le[2][8 * lroom:8 * lroom + 8] if lroom < le[1] else le[2][:8]
-        chunks = [c for c in chunks if c[0] not in LIGHT_CHUNKS] + [c for c in lchunks if c[0] in LIGHT_CHUNKS]
+        # an indoor light stage (the Ghost Ship's hold) has no sky colours: the template's stay
+        taken = {c[0] for c in lchunks if c[0] in LIGHT_CHUNKS}
+        chunks = [c for c in chunks if c[0] not in taken] + [c for c in lchunks if c[0] in LIGHT_CHUNKS]
     stag = chunk(chunks, 'STAG')
     require(stag and stag[1] == 1 and len(stag[2]) >= 0x14, 'the template stage has no stage settings')
     s = bytearray(stag[2][:0x14])

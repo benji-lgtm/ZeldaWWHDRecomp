@@ -118,7 +118,7 @@ bool define(const std::string& mod, const std::string& package_dir, const story_
     it.icon_path = (std::filesystem::path(package_dir) / m.icon).string();
     it.icon_hash = file_hash(it.icon_path);
     if (!it.icon_hash) return why = "item " + m.id + ": no icon file " + m.icon, false;
-    it.held_model=m.held_model;it.held_frames=m.held_frames;it.hold_up=m.hold_up;
+    it.held_model=m.held_model;it.held_frames=m.held_frames;it.hold_up=m.hold_up;it.pages=m.pages;
     it.stack = m.stack, it.use = m.use, it.use_quest = m.use_quest, it.use_step = m.use_step;
     std::lock_guard lock(g_mu);
     for (Item& o : g_items) {
@@ -178,7 +178,7 @@ std::vector<uint16_t> unplaced() {
     std::vector<uint16_t> out;
     if (!have_save()) return out;
     for (uint16_t k : bag().unplaced())
-        if (find(k)) out.push_back(k);
+        if (const std::optional<Item> it = find(k); it && it->pages) out.push_back(k);
     return out;
 }
 uint32_t number_at_game_place(unsigned p) {
@@ -308,7 +308,7 @@ int32_t give(const std::string& mod, const std::string& id, uint32_t n, const ch
     Bag b = bag();
     const uint8_t before = b.count(it->key);
     bool placed = false;
-    const int now = b.give(it->key, n, it->stack, placed);
+    const int now = b.give(it->key, n, it->stack, placed, it->pages);
     if (now < 0) {
         LOG("[items] %s: no room for item \"%s\" in this save file's story block", mod.c_str(), id.c_str());
         return kResultNoRoom;
@@ -357,7 +357,7 @@ int32_t take(const std::string& mod, const std::string& id, uint32_t n) {
     // an item waiting for a place gets the one freed
     if (!now)
         for (uint16_t k : b.owned())
-            if (!b.place(k) && find(k) && b.place_on_pages(k)) break;
+            if (const std::optional<Item> it = find(k); !b.place(k) && it && it->pages && b.place_on_pages(k)) break;
     return now;
 }
 int32_t count(const std::string& mod, const std::string& id) {

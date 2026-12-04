@@ -1,5 +1,6 @@
 #include "great_sea.h"
 #include "../mods/manager.h"
+#include "../no_gamepad.h"
 #include "shader_prebuild.h"
 // Menu bar: app menu (Quit, which asks first while a game is in progress: quit_prompt.mm), a Window
 // menu (Close Window on the TV window quits the same way) and a Graphics menu to switch fixes and
@@ -332,6 +333,7 @@ static WWStateMenu* g_state_menu;
 - (void)setRenderer:(NSMenuItem*)item { choose_renderer((render::Api)item.tag); }
 - (void)recordSound:(NSMenuItem*)item { gfx::menu_hotkey(kVK_ANSI_9); }
 - (void)setController:(NSMenuItem*)item {
+    if (no_gamepad::on()) return;  // No GamePad (PC mode): the Pro Controller stays
     input::set_pro_controller(item.tag == 1);
     gfx::show_drc_window(item.tag == 0);  // the GamePad window follows the controller choice
     gfx::set_host_setting("proController", item.tag == 1 ? "1" : "0");  // as the settings overlay saves it

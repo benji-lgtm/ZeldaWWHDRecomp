@@ -3,6 +3,9 @@
 #include "mods.h"
 #include "climb.h"
 #include "game_progress_host.h"
+#include "map_pins.h"
+#include "heat_tunic.h"
+#include "combat.h"
 #include "achievements_host.h"
 #include "../overlay/hostui.h"
 #include <cstdlib>
@@ -37,6 +40,33 @@ const Entry catalogue[] = {
     {"wall-climb", "Climb any wall", "Gameplay",
      "Grab and climb walls using a stamina wheel. A or B lets go.",
      "WWHD_CLIMB", climb_enabled, set_climb_enabled},
+    {"flurry-rush", "Flurry rush", "Combat",
+     "While locked on, a sidehop or backflip just as an enemy swings (its parry window) slows the enemies "
+     "for a moment: Link's sword runs at twice the pace for about 2.5 seconds or six hits.",
+     "WWHD_MOD_FLURRY_RUSH", flurry_rush, set_flurry_rush},
+    {"hit-stop", "Hit-stop and camera shake", "Combat",
+     "A sword hit freezes the fight for a few frames, longer for spin attacks, jump attacks, parries and "
+     "finishers, which also shake the camera a little. The strength is a choice.",
+     "WWHD_MOD_HIT_STOP", hit_stop, set_hit_stop},
+    {"weapon-durability", "Enemy weapons last longer", "Combat",
+     "Wind Waker's weapons never break from use; what runs out is a burning weapon's flame. It burns three "
+     "times as long (the factor is a choice), or until water puts it out.",
+     "WWHD_MOD_WEAPON_DURABILITY", weapon_durability, set_weapon_durability},
+    {"grapple-pull", "Grappling Hook pulls enemies", "Combat",
+     "The Grappling Hook thrown at a locked-on small or medium enemy pulls it to Link, stunned for a moment "
+     "for a free hit. Large enemies and bosses stay where they are.",
+     "WWHD_MOD_GRAPPLE_PULL", grapple_pull, set_grapple_pull},
+    {"shield-parry", "Shield parry", "Combat",
+     "The game's A-button parry is gone. Raise the shield just before a blow lands (within 0.2 seconds) to deflect "
+     "it: with the sword drawn, Link goes into the game's own parry roll or jump and cuts back. Raising it three times in a second without a parry breaks the guard "
+     "for 1.5 seconds.",
+     "WWHD_MOD_SHIELD_PARRY", shield_parry, set_shield_parry},
+    {"weapon-breaking", "Stolen weapons break", "Combat",
+     "Weapons Link takes from enemies wear with each hit: a Boko stick breaks after 8, the others after 15.",
+     "WWHD_MOD_WEAPON_BREAKING", weapon_breaking, set_weapon_breaking},
+    {"leaf-bombs", "Deku Leaf aims bombs", "Combat",
+     "A bomb caught by a Deku Leaf gust flies at the nearest enemy ahead of it.",
+     "WWHD_MOD_LEAF_BOMBS", leaf_bombs, set_leaf_bombs},
     {"quick-use", "Quick-use locked items", "Gameplay",
      "One press completes item preparation and use against a locked enemy. Items that already use "
      "one press keep their native action; menus and contextual interactions stay native. "
@@ -71,7 +101,7 @@ const Entry catalogue[] = {
      "Makes the normal sail behave like the Swift Sail: the wind always blows the way the boat is heading.",
      "WWHD_MOD_AUTO_WIND", auto_wind, set_auto_wind},
     {"jump-anywhere", "Jump anywhere", "Gameplay",
-     "Jump from standing or running with a button (default L), optionally once more in the air. "
+     "Jump from standing or running with a button (default: the top face button, Y / Triangle, or Q), optionally once more in the air. "
      "Link no longer jumps off ledges on his own (an option; on by default).",
      "WWHD_MOD_JUMP", jump_anywhere, set_jump_anywhere, false, true},
     {"leaf-rise", "Deku Leaf: wave to rise", "Gameplay",
@@ -89,6 +119,18 @@ const Entry catalogue[] = {
      "How far your save file is: a percent and a checklist of what you have collected and what is still missing, and a "
      "map of where each thing is found. On the item menu's settings page (Game tab); optionally the percent on screen.",
      "WWHD_MOD_GAME_PROGRESS", game_progress::enabled, game_progress::set_enabled},
+    {"map-pins", "Map pins", "Game",
+     "Pin up to 8 sea squares on the Game progress map (A), optionally for one of the square's missing things (ZL), and "
+     "see them as white rings on the Sea Chart. Kept with the save file when you save; a pin for a thing goes once it is "
+     "found. Needs Game progress.",
+     "WWHD_MOD_MAP_PINS", map_pins::enabled, map_pins::set_enabled, true},
+    {"heat-tunic", "Heat tunic", "Gameplay",
+     "As in Ocarina of Time: Dragon Roost Cavern, Gohma's room and the inside of Fire Mountain are too hot. Not "
+     "wearing the red Heat Tunic, Link catches fire after 3 seconds and loses a quarter heart each second. The Rito "
+     "chieftain gives the tunic in his talk; the Hero's Clothes, the Heat Tunic and the Pajamas sit in a row at the "
+     "bottom of the Items page (Down from the bottles), and A on one puts it on. Kept with the save file when you "
+     "save. Needs the Story system.",
+     "WWHD_MOD_HEAT_TUNIC", heat_tunic::enabled, heat_tunic::set_enabled, true},
     {"achievements", "Achievements", "Game",
      "99 goals, from the story to the Savage Labyrinth, read from your save data and earned for good, for all save games "
      "and for each one, with a pop-up of Link holding each one up. Cheats pause them unless Earn with cheats is on.",
@@ -192,6 +234,8 @@ void load_saved() {
                [](float value) { if (std::floor(value) == value) set_targeting_letterbox_mode(int(value)); });
     number("mod.lock-on.range", "WWHD_MOD_LOCK_ON_RANGE", 1.f, 3.f, set_lock_on_range);
     number("mod.leaf-rise.height", "WWHD_MOD_LEAF_HEIGHT", 25.f, 400.f, set_leaf_rise_height);
+    number("mod.hit-stop.strength", "WWHD_MOD_HIT_STOP_STRENGTH", 0.f, 2.f, set_hit_stop_strength);
+    number("mod.weapon-durability.factor", "WWHD_MOD_WEAPON_FACTOR", 0.f, 10.f, set_weapon_durability_factor);
     if (!std::getenv("WWHD_MOD_PROGRESS_ON_SCREEN")) {
         std::string v;
         if (hostui::get("mod.game-progress.on-screen", v) && (v == "0" || v == "1")) game_progress::set_on_screen(v == "1");

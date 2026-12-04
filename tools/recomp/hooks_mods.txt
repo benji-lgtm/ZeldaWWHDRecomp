@@ -104,3 +104,6 @@
 # (issue #336; mods/hud_gate.cpp, rule in mods/menu_cursor.h)
 026828B4  # hdSeaChartGrid_c::transferPendingFocus
 @02682930 # transferPendingFocus: setModeDefault(sEventMgr, Link's square's element)
+# Combat mods (mods/combat.cpp): the shield parry replaces the game's A-button parry
+023EC370  # daPy_lk_c::setSpecialBattle: no parry prompt
+023E5400  # daPy_lk_c::changeSpecialBattle: no parry counter move

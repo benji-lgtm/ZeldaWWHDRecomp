@@ -91,7 +91,7 @@ Model read_model(uint32_t menu) {
         if (!it) continue;
         const uint8_t place = story_items::place(key);
         if (!story_items::page_place(place)) {
-            if (!place) m.unplaced++;
+            if (!place && it->pages) m.unplaced++;
             continue;
         }
         const unsigned index = place - story_items::kFirstPagePlace;

@@ -1,0 +1,2276 @@
+{
+  "format_version": 1,
+  "id": "ghost-ship-dungeon",
+  "name": "The Drowned Decks",
+  "version": "0.8.0",
+  "description": "A dungeon under the Ghost Ship's hold, built around the Tide: pumps move one body of water through the ship (the whole dungeon, up to the Phantom Captain; its heart container raises the hearts of your real save). Walk to the far end of the hold's lower deck to drop through the broken planks; the ladder alcove takes you back up. Needs the Story Notebook and code mods.",
+  "game_id": "wwhd",
+  "kind": "content",
+  "content_dir": "content",
+  "experimental": true,
+  "minimum_manager_version": "1.5.0",
+  "stages": [
+    {
+      "id": "decks",
+      "template": "Cave01",
+      "kind": "dungeon",
+      "light": {
+        "stage": "PShip",
+        "room": 2
+      },
+      "music_like": "PShip",
+      "map": {
+        "title": "The Drowned Decks"
+      },
+      "entrance": {
+        "stage": "sea",
+        "room": 36,
+        "point": 1
+      },
+      "rooms": [
+        {
+          "room": 0,
+          "kit": {
+            "stage": "PShip",
+            "room": 2
+          },
+          "ground": "assets/gun_deck.glb",
+          "material": "kaizokusen_v_2_",
+          "materials": {
+            "floor": "kaizokusen_v_2_",
+            "wall": "test_kabe_v_2_",
+            "ceiling": "tenjou_v_2_",
+            "beam": "lambert73_v_3_",
+            "trim": "hashiramoyou_v_2_"
+          },
+          "floor": -1,
+          "spawns": [
+            {
+              "point": 0,
+              "position": {
+                "x": -600,
+                "y": 0,
+                "z": 300
+              },
+              "angle": 90,
+              "start": "fall"
+            }
+          ],
+          "exits": [
+            {
+              "id": "ladder-up",
+              "box": {
+                "min": {
+                  "x": -140,
+                  "y": -100,
+                  "z": 730
+                },
+                "max": {
+                  "x": 140,
+                  "y": 100,
+                  "z": 850
+                }
+              },
+              "to": {
+                "stage": "PShip",
+                "room": 2,
+                "point": 0
+              }
+            }
+          ],
+          "actors": [
+            {
+              "id": "compass",
+              "actor": "chest",
+              "item": "compass",
+              "position": {
+                "x": 500,
+                "y": -400,
+                "z": -100
+              },
+              "angle": 0
+            },
+            {
+              "id": "pot-a",
+              "actor": "pot",
+              "position": {
+                "x": -1350,
+                "y": 0,
+                "z": -550
+              }
+            },
+            {
+              "id": "pot-b",
+              "actor": "pot",
+              "position": {
+                "x": -1220,
+                "y": 0,
+                "z": -580
+              }
+            },
+            {
+              "id": "pot-c",
+              "actor": "pot",
+              "position": {
+                "x": 1350,
+                "y": 0,
+                "z": 550
+              }
+            },
+            {
+              "id": "pot-d",
+              "actor": "big_pot",
+              "position": {
+                "x": 1250,
+                "y": 0,
+                "z": -560
+              }
+            }
+          ]
+        },
+        {
+          "room": 1,
+          "kit": {
+            "stage": "PShip",
+            "room": 2
+          },
+          "material": "kaizokusen_v_2_",
+          "materials": {
+            "floor": "kaizokusen_v_2_",
+            "wall": "test_kabe_v_2_",
+            "ceiling": "tenjou_v_2_",
+            "beam": "lambert73_v_3_",
+            "trim": "hashiramoyou_v_2_"
+          },
+          "ground": "assets/crew_quarters.glb",
+          "floor": -1,
+          "spawns": [
+            {
+              "point": 2,
+              "position": {
+                "x": 1800,
+                "y": 0,
+                "z": 0
+              },
+              "angle": 90
+            }
+          ],
+          "actors": [
+            {
+              "id": "map",
+              "actor": "chest",
+              "item": "map",
+              "position": {
+                "x": 2300,
+                "y": -400,
+                "z": -100
+              },
+              "angle": 0
+            },
+            {
+              "id": "pot-a",
+              "actor": "pot",
+              "position": {
+                "x": 1700,
+                "y": 0,
+                "z": -500
+              }
+            },
+            {
+              "id": "pot-b",
+              "actor": "pot",
+              "position": {
+                "x": 1700,
+                "y": 0,
+                "z": 500
+              }
+            }
+          ]
+        },
+        {
+          "room": 2,
+          "kit": {
+            "stage": "PShip",
+            "room": 2
+          },
+          "material": "kaizokusen_v_2_",
+          "materials": {
+            "floor": "kaizokusen_v_2_",
+            "wall": "test_kabe_v_2_",
+            "ceiling": "tenjou_v_2_",
+            "beam": "lambert73_v_3_",
+            "trim": "hashiramoyou_v_2_"
+          },
+          "ground": "assets/cargo_hold.glb",
+          "floor": -2,
+          "spawns": [
+            {
+              "point": 3,
+              "position": {
+                "x": -550,
+                "y": -800,
+                "z": -1150
+              },
+              "angle": 180
+            },
+            {
+              "point": 21,
+              "position": {
+                "x": -850,
+                "y": -840,
+                "z": -2550
+              },
+              "angle": 270
+            }
+          ],
+          "actors": [
+            {
+              "id": "key-2",
+              "actor": "chest",
+              "item": "small_key",
+              "position": {
+                "x": -1300,
+                "y": -200,
+                "z": -2600
+              },
+              "angle": 90
+            },
+            {
+              "id": "pot-a",
+              "actor": "pot",
+              "position": {
+                "x": -50,
+                "y": -800,
+                "z": -1100
+              }
+            },
+            {
+              "id": "pot-b",
+              "actor": "pot",
+              "position": {
+                "x": 50,
+                "y": -800,
+                "z": -1150
+              }
+            }
+          ]
+        },
+        {
+          "room": 3,
+          "kit": {
+            "stage": "PShip",
+            "room": 2
+          },
+          "material": "kaizokusen_v_2_",
+          "materials": {
+            "floor": "kaizokusen_v_2_",
+            "wall": "test_kabe_v_2_",
+            "ceiling": "tenjou_v_2_",
+            "beam": "lambert73_v_3_",
+            "trim": "hashiramoyou_v_2_"
+          },
+          "ground": "assets/pump_room.glb",
+          "floor": -2,
+          "spawns": [
+            {
+              "point": 30,
+              "position": {
+                "x": -2300,
+                "y": -800,
+                "z": -1820
+              },
+              "angle": 180
+            }
+          ],
+          "actors": [
+            {
+              "id": "key-1",
+              "actor": "chest",
+              "item": "small_key",
+              "position": {
+                "x": -2600,
+                "y": -1200,
+                "z": -2450
+              },
+              "angle": 90
+            },
+            {
+              "id": "alcove-rupee",
+              "actor": "chest",
+              "item": "rupee_purple",
+              "position": {
+                "x": -2800,
+                "y": -840,
+                "z": -2540
+              },
+              "angle": 0
+            },
+            {
+              "id": "pot-a",
+              "actor": "pot",
+              "position": {
+                "x": -2800,
+                "y": -800,
+                "z": -1500
+              }
+            },
+            {
+              "id": "pot-b",
+              "actor": "pot",
+              "position": {
+                "x": -2700,
+                "y": -800,
+                "z": -1450
+              }
+            }
+          ]
+        },
+        {
+          "room": 4,
+          "kit": {
+            "stage": "PShip",
+            "room": 2
+          },
+          "material": "kaizokusen_v_2_",
+          "materials": {
+            "floor": "kaizokusen_v_2_",
+            "wall": "test_kabe_v_2_",
+            "ceiling": "tenjou_v_2_",
+            "beam": "lambert73_v_3_",
+            "trim": "hashiramoyou_v_2_"
+          },
+          "ground": "assets/bosun_store.glb",
+          "floor": -2,
+          "spawns": [
+            {
+              "point": 40,
+              "position": {
+                "x": 100,
+                "y": -800,
+                "z": -4170
+              },
+              "angle": 180
+            }
+          ],
+          "actors": [
+            {
+              "id": "bosun",
+              "actor": "darknut",
+              "variant": "helmet",
+              "position": {
+                "x": 100,
+                "y": -800,
+                "z": -3700
+              },
+              "angle": 0,
+              "then": [
+                {
+                  "action": "give",
+                  "id": "item:capstan-bar"
+                },
+                {
+                  "action": "flag",
+                  "id": "bosun.defeated",
+                  "value": true
+                }
+              ]
+            },
+            {
+              "id": "pot-a",
+              "actor": "pot",
+              "position": {
+                "x": -450,
+                "y": -800,
+                "z": -3150
+              }
+            },
+            {
+              "id": "pot-b",
+              "actor": "pot",
+              "position": {
+                "x": 650,
+                "y": -800,
+                "z": -3150
+              }
+            },
+            {
+              "id": "pot-c",
+              "actor": "pot",
+              "position": {
+                "x": -450,
+                "y": -800,
+                "z": -4250
+              }
+            },
+            {
+              "id": "pot-d",
+              "actor": "pot",
+              "position": {
+                "x": 650,
+                "y": -800,
+                "z": -4300
+              }
+            }
+          ]
+        },
+        {
+          "room": 5,
+          "kit": {
+            "stage": "PShip",
+            "room": 2
+          },
+          "material": "kaizokusen_v_2_",
+          "materials": {
+            "floor": "kaizokusen_v_2_",
+            "wall": "test_kabe_v_2_",
+            "ceiling": "tenjou_v_2_",
+            "beam": "lambert73_v_3_",
+            "trim": "hashiramoyou_v_2_"
+          },
+          "floor": -2,
+          "ground": "assets/bow_tank.glb",
+          "spawns": [
+            {
+              "point": 50,
+              "position": {
+                "x": 1650,
+                "y": -800,
+                "z": -1880
+              },
+              "angle": 0
+            },
+            {
+              "point": 51,
+              "position": {
+                "x": 2600,
+                "y": -840,
+                "z": -2200
+              },
+              "angle": 180
+            }
+          ],
+          "actors": [
+            {
+              "id": "boss-key",
+              "actor": "chest",
+              "item": "boss_key",
+              "position": {
+                "x": 3920,
+                "y": -800,
+                "z": -2200
+              },
+              "angle": 270
+            },
+            {
+              "id": "pot-e",
+              "actor": "pot",
+              "position": {
+                "x": 1600,
+                "y": -800,
+                "z": -2200
+              }
+            },
+            {
+              "id": "pot-f",
+              "actor": "pot",
+              "position": {
+                "x": 3600,
+                "y": -800,
+                "z": -3200
+              }
+            }
+          ]
+        },
+        {
+          "room": 6,
+          "kit": {
+            "stage": "PShip",
+            "room": 2
+          },
+          "material": "kaizokusen_v_2_",
+          "materials": {
+            "floor": "kaizokusen_v_2_",
+            "wall": "test_kabe_v_2_",
+            "ceiling": "tenjou_v_2_",
+            "beam": "lambert73_v_3_",
+            "trim": "hashiramoyou_v_2_"
+          },
+          "floor": -3,
+          "ground": "assets/bilge.glb",
+          "spawns": [
+            {
+              "point": 60,
+              "position": {
+                "x": -1850,
+                "y": -1400,
+                "z": -1250
+              },
+              "angle": 270
+            },
+            {
+              "point": 61,
+              "position": {
+                "x": -4020,
+                "y": -1400,
+                "z": -1250
+              },
+              "angle": 90
+            },
+            {
+              "point": 62,
+              "position": {
+                "x": -3200,
+                "y": -1440,
+                "z": -1100
+              },
+              "angle": 270
+            }
+          ],
+          "actors": [
+            {
+              "id": "pot-g",
+              "actor": "pot",
+              "position": {
+                "x": -1850,
+                "y": -1400,
+                "z": -1500
+              }
+            },
+            {
+              "id": "pot-h",
+              "actor": "pot",
+              "position": {
+                "x": -4020,
+                "y": -1400,
+                "z": -950
+              }
+            }
+          ]
+        },
+        {
+          "room": 7,
+          "kit": {
+            "stage": "PShip",
+            "room": 2
+          },
+          "material": "kaizokusen_v_2_",
+          "materials": {
+            "floor": "kaizokusen_v_2_",
+            "wall": "test_kabe_v_2_",
+            "ceiling": "tenjou_v_2_",
+            "beam": "lambert73_v_3_",
+            "trim": "hashiramoyou_v_2_"
+          },
+          "floor": -3,
+          "ground": "assets/strongroom.glb",
+          "spawns": [
+            {
+              "point": 70,
+              "position": {
+                "x": -4250,
+                "y": -1400,
+                "z": -1250
+              },
+              "angle": 270
+            },
+            {
+              "point": 71,
+              "position": {
+                "x": -4950,
+                "y": -1440,
+                "z": -2050
+              },
+              "angle": 0
+            }
+          ],
+          "actors": [
+            {
+              "id": "heart",
+              "actor": "chest",
+              "item": "heart_container",
+              "position": {
+                "x": -5150,
+                "y": -1900,
+                "z": -640
+              },
+              "angle": 180
+            },
+            {
+              "id": "shard",
+              "actor": "chest",
+              "item": "triforce_shard_4",
+              "position": {
+                "x": -4850,
+                "y": -1900,
+                "z": -640
+              },
+              "angle": 180
+            },
+            {
+              "id": "pot-i",
+              "actor": "pot",
+              "position": {
+                "x": -5750,
+                "y": -1400,
+                "z": -1100
+              }
+            },
+            {
+              "id": "pot-j",
+              "actor": "pot",
+              "position": {
+                "x": -5750,
+                "y": -1400,
+                "z": -2500
+              }
+            }
+          ]
+        }
+      ],
+      "entries": [
+        {
+          "id": "broken-planks",
+          "stage": "PShip",
+          "room": 2,
+          "position": {
+            "x": 0,
+            "y": -1000,
+            "z": -2600
+          },
+          "size": {
+            "x": 300,
+            "y": 200,
+            "z": 300
+          },
+          "to": {
+            "room": 0,
+            "point": 0
+          }
+        }
+      ],
+      "doors": [
+        {
+          "position": {
+            "x": 1500,
+            "y": 0,
+            "z": 0
+          },
+          "angle": 270,
+          "rooms": [
+            0,
+            1
+          ],
+          "lock": "small_key"
+        },
+        {
+          "position": {
+            "x": -550,
+            "y": -800,
+            "z": -1000
+          },
+          "angle": 0,
+          "rooms": [
+            0,
+            2
+          ]
+        },
+        {
+          "position": {
+            "x": -1700,
+            "y": -800,
+            "z": -1800
+          },
+          "angle": 90,
+          "rooms": [
+            2,
+            3
+          ]
+        },
+        {
+          "position": {
+            "x": 100,
+            "y": -800,
+            "z": -3000
+          },
+          "angle": 0,
+          "rooms": [
+            2,
+            4
+          ]
+        },
+        {
+          "position": {
+            "x": 1500,
+            "y": -800,
+            "z": -2000
+          },
+          "angle": 270,
+          "rooms": [
+            2,
+            5
+          ],
+          "lock": "small_key"
+        },
+        {
+          "position": {
+            "x": 2950,
+            "y": 0,
+            "z": -600
+          },
+          "angle": 0,
+          "rooms": [
+            1,
+            5
+          ]
+        },
+        {
+          "position": {
+            "x": -1700,
+            "y": -1400,
+            "z": -1250
+          },
+          "angle": 90,
+          "rooms": [
+            2,
+            6
+          ]
+        },
+        {
+          "position": {
+            "x": -4100,
+            "y": -1400,
+            "z": -1250
+          },
+          "angle": 90,
+          "rooms": [
+            6,
+            7
+          ],
+          "lock": "boss"
+        }
+      ],
+      "warps": [
+        {
+          "id": "home",
+          "room": 7,
+          "position": {
+            "x": -5000,
+            "y": -1900,
+            "z": -700
+          },
+          "size": {
+            "x": 150,
+            "y": 200,
+            "z": 150
+          },
+          "after": "heart"
+        }
+      ]
+    }
+  ],
+  "requires": {
+    "game_objects": 6
+  },
+  "actors": [
+    {
+      "id": "deck-stalfos",
+      "actor": "stalfos",
+      "stage": "stage:decks",
+      "room": 0,
+      "position": {
+        "x": -1300,
+        "y": 0,
+        "z": -400
+      },
+      "defeated_flag": "deck-stalfos.defeated",
+      "drops": []
+    },
+    {
+      "id": "well-water",
+      "kind": "mod",
+      "model": "water",
+      "behaviour": "static",
+      "stage": "stage:decks",
+      "room": 0,
+      "position": {
+        "x": 500,
+        "y": -20,
+        "z": 0
+      },
+      "scale": {
+        "x": 2.0,
+        "y": 1,
+        "z": 2.0
+      },
+      "collision": {
+        "mesh": "water"
+      },
+      "when": {
+        "not_flag": "tide.ebb"
+      }
+    },
+    {
+      "id": "crew-well-water",
+      "kind": "mod",
+      "model": "water",
+      "behaviour": "static",
+      "stage": "stage:decks",
+      "room": 1,
+      "position": {
+        "x": 2300,
+        "y": -20,
+        "z": 0
+      },
+      "scale": {
+        "x": 2.0,
+        "y": 1,
+        "z": 2.0
+      },
+      "collision": {
+        "mesh": "water"
+      },
+      "when": {
+        "flag": "tide.ebb"
+      }
+    },
+    {
+      "id": "hold-water",
+      "kind": "mod",
+      "model": "hold_water",
+      "behaviour": "static",
+      "stage": "stage:decks",
+      "room": 2,
+      "position": {
+        "x": -100,
+        "y": -830,
+        "z": -2000
+      },
+      "collision": {
+        "mesh": "hold_water"
+      },
+      "when": {
+        "not_flag": "tide.ebb"
+      }
+    },
+    {
+      "id": "sump-water",
+      "kind": "mod",
+      "model": "water",
+      "behaviour": "static",
+      "stage": "stage:decks",
+      "room": 3,
+      "position": {
+        "x": -2350,
+        "y": -830,
+        "z": -2450
+      },
+      "scale": {
+        "x": 5.5,
+        "y": 1,
+        "z": 1.5
+      },
+      "collision": {
+        "mesh": "water"
+      },
+      "when": {
+        "not_flag": "tide.ebb"
+      }
+    },
+    {
+      "id": "hold-torch",
+      "actor": "game:torch",
+      "stage": "stage:decks",
+      "room": 2,
+      "position": {
+        "x": -1600,
+        "y": -800,
+        "z": -2000
+      }
+    },
+    {
+      "id": "main-pump",
+      "kind": "mod",
+      "model": "capstan_bars",
+      "stage": "stage:decks",
+      "room": 3,
+      "position": {
+        "x": -2300,
+        "y": -800,
+        "z": -1900
+      },
+      "collision": {
+        "radius": 45,
+        "height": 95,
+        "mode": "solid"
+      },
+      "attention": {
+        "prompt": "check"
+      },
+      "talks": [
+        {
+          "when": {
+            "flag": "tide.ebb"
+          },
+          "lines": [
+            "The pump groans. The sea pours back into the hold."
+          ],
+          "then": [
+            {
+              "action": "flag",
+              "id": "tide.ebb",
+              "value": false
+            },
+            {
+              "action": "stage",
+              "id": "decks",
+              "room": 3,
+              "point": 30
+            }
+          ]
+        },
+        {
+          "lines": [
+            "The pump groans. The hold runs dry."
+          ],
+          "then": [
+            {
+              "action": "flag",
+              "id": "tide.ebb",
+              "value": true
+            },
+            {
+              "action": "stage",
+              "id": "decks",
+              "room": 3,
+              "point": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "crew-redead-a",
+      "actor": "redead",
+      "stage": "stage:decks",
+      "room": 1,
+      "position": {
+        "x": 2500,
+        "y": 0,
+        "z": 450
+      },
+      "defeated_flag": "crew-redead-a.defeated",
+      "drops": [],
+      "rotation": {
+        "x": 0,
+        "y": 270,
+        "z": 0
+      }
+    },
+    {
+      "id": "crew-redead-b",
+      "actor": "redead",
+      "stage": "stage:decks",
+      "room": 1,
+      "position": {
+        "x": 2000,
+        "y": 0,
+        "z": 450
+      },
+      "defeated_flag": "crew-redead-b.defeated",
+      "drops": [],
+      "rotation": {
+        "x": 0,
+        "y": 270,
+        "z": 0
+      }
+    },
+    {
+      "id": "dais-switch",
+      "actor": "switch",
+      "stage": "stage:decks",
+      "room": 2,
+      "position": {
+        "x": 350,
+        "y": -1100,
+        "z": -2050
+      },
+      "switch_flag": "hold.gate"
+    },
+    {
+      "id": "hold-gate",
+      "actor": "door",
+      "stage": "stage:decks",
+      "room": 2,
+      "position": {
+        "x": 100,
+        "y": -800,
+        "z": -2800
+      },
+      "switch": "dais-switch"
+    },
+    {
+      "id": "hold-block",
+      "actor": "game:push-block",
+      "variant": "stone",
+      "stage": "stage:decks",
+      "room": 2,
+      "position": {
+        "x": -525,
+        "y": -1400,
+        "z": -1700
+      }
+    },
+    {
+      "id": "hold-stalfos-a",
+      "actor": "stalfos",
+      "stage": "stage:decks",
+      "room": 2,
+      "position": {
+        "x": -200,
+        "y": -1400,
+        "z": -2500
+      },
+      "defeated_flag": "hold-stalfos-a.defeated",
+      "drops": [],
+      "when": {
+        "flag": "tide.ebb"
+      }
+    },
+    {
+      "id": "hold-stalfos-b",
+      "actor": "stalfos",
+      "stage": "stage:decks",
+      "room": 2,
+      "position": {
+        "x": 700,
+        "y": -1400,
+        "z": -1250
+      },
+      "defeated_flag": "hold-stalfos-b.defeated",
+      "drops": [],
+      "when": {
+        "flag": "tide.ebb"
+      }
+    },
+    {
+      "id": "hold-keese-a",
+      "actor": "keese",
+      "stage": "stage:decks",
+      "room": 2,
+      "position": {
+        "x": 300,
+        "y": -450,
+        "z": -1800
+      },
+      "defeated_flag": "hold-keese-a.defeated",
+      "drops": [],
+      "when": {
+        "not_flag": "tide.ebb"
+      }
+    },
+    {
+      "id": "hold-keese-b",
+      "actor": "keese",
+      "stage": "stage:decks",
+      "room": 2,
+      "position": {
+        "x": -300,
+        "y": -450,
+        "z": -2350
+      },
+      "defeated_flag": "hold-keese-b.defeated",
+      "drops": [],
+      "when": {
+        "not_flag": "tide.ebb"
+      }
+    },
+    {
+      "id": "bosun-capstan",
+      "kind": "mod",
+      "model": "capstan",
+      "stage": "stage:decks",
+      "room": 4,
+      "position": {
+        "x": 100,
+        "y": -800,
+        "z": -4250
+      },
+      "collision": {
+        "radius": 45,
+        "height": 95,
+        "mode": "solid"
+      },
+      "attention": {
+        "prompt": "check"
+      },
+      "talks": [
+        {
+          "when": {
+            "item": "item:capstan-bar",
+            "flag": "tide.ebb"
+          },
+          "lines": [
+            "You fit the bar and heave. The sea pours back into the hold."
+          ],
+          "then": [
+            {
+              "action": "flag",
+              "id": "tide.ebb",
+              "value": false
+            },
+            {
+              "action": "stage",
+              "id": "decks",
+              "room": 4,
+              "point": 40
+            }
+          ]
+        },
+        {
+          "when": {
+            "item": "item:capstan-bar"
+          },
+          "lines": [
+            "You fit the bar and heave. The hold runs dry."
+          ],
+          "then": [
+            {
+              "action": "flag",
+              "id": "tide.ebb",
+              "value": true
+            },
+            {
+              "action": "stage",
+              "id": "decks",
+              "room": 4,
+              "point": 40
+            }
+          ]
+        },
+        {
+          "lines": [
+            "A bare capstan. It wants a bar."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lift-capstan",
+      "kind": "mod",
+      "model": "capstan",
+      "stage": "stage:decks",
+      "room": 2,
+      "position": {
+        "x": -680,
+        "y": -1400,
+        "z": -2420
+      },
+      "collision": {
+        "radius": 45,
+        "height": 95,
+        "mode": "solid"
+      },
+      "attention": {
+        "prompt": "check"
+      },
+      "talks": [
+        {
+          "when": {
+            "item": "item:capstan-bar",
+            "flag": "tide.ebb"
+          },
+          "lines": [
+            "You fit the bar and heave. The sea pours in and lifts you up the shaft."
+          ],
+          "then": [
+            {
+              "action": "flag",
+              "id": "tide.ebb",
+              "value": false
+            },
+            {
+              "action": "stage",
+              "id": "decks",
+              "room": 2,
+              "point": 21
+            }
+          ]
+        },
+        {
+          "when": {
+            "item": "item:capstan-bar"
+          },
+          "lines": [
+            "You heave, but the hold is already full."
+          ]
+        },
+        {
+          "lines": [
+            "A bare capstan. It wants a bar."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bow-water",
+      "kind": "mod",
+      "model": "water",
+      "behaviour": "static",
+      "stage": "stage:decks",
+      "room": 5,
+      "position": {
+        "x": 2600,
+        "y": -830,
+        "z": -2200
+      },
+      "scale": {
+        "x": 8.0,
+        "y": 1,
+        "z": 8.0
+      },
+      "collision": {
+        "mesh": "water"
+      },
+      "when": {
+        "flag": "tide.ebb"
+      }
+    },
+    {
+      "id": "ballast-capstan",
+      "kind": "mod",
+      "model": "capstan",
+      "stage": "stage:decks",
+      "room": 5,
+      "position": {
+        "x": 1650,
+        "y": -800,
+        "z": -1800
+      },
+      "collision": {
+        "radius": 45,
+        "height": 95,
+        "mode": "solid"
+      },
+      "attention": {
+        "prompt": "check"
+      },
+      "talks": [
+        {
+          "when": {
+            "item": "item:capstan-bar",
+            "flag": "tide.ebb"
+          },
+          "lines": [
+            "You fit the bar and heave. The bow drains; behind the door, the sea pours back into the hold."
+          ],
+          "then": [
+            {
+              "action": "flag",
+              "id": "tide.ebb",
+              "value": false
+            },
+            {
+              "action": "stage",
+              "id": "decks",
+              "room": 5,
+              "point": 50
+            }
+          ]
+        },
+        {
+          "when": {
+            "item": "item:capstan-bar"
+          },
+          "lines": [
+            "You fit the bar and heave. The bow fills to the landing; behind the door, the hold runs dry."
+          ],
+          "then": [
+            {
+              "action": "flag",
+              "id": "tide.ebb",
+              "value": true
+            },
+            {
+              "action": "stage",
+              "id": "decks",
+              "room": 5,
+              "point": 50
+            }
+          ]
+        },
+        {
+          "lines": [
+            "A bare capstan. It wants a bar."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "island-capstan",
+      "kind": "mod",
+      "model": "capstan",
+      "stage": "stage:decks",
+      "room": 5,
+      "position": {
+        "x": 2600,
+        "y": -840,
+        "z": -2280
+      },
+      "collision": {
+        "radius": 45,
+        "height": 95,
+        "mode": "solid"
+      },
+      "attention": {
+        "prompt": "check"
+      },
+      "talks": [
+        {
+          "when": {
+            "item": "item:capstan-bar",
+            "flag": "tide.ebb"
+          },
+          "lines": [
+            "You fit the bar and heave. The bow drains around you."
+          ],
+          "then": [
+            {
+              "action": "flag",
+              "id": "tide.ebb",
+              "value": false
+            },
+            {
+              "action": "stage",
+              "id": "decks",
+              "room": 5,
+              "point": 51
+            }
+          ]
+        },
+        {
+          "when": {
+            "item": "item:capstan-bar"
+          },
+          "lines": [
+            "You fit the bar and heave. The bow fills around you."
+          ],
+          "then": [
+            {
+              "action": "flag",
+              "id": "tide.ebb",
+              "value": true
+            },
+            {
+              "action": "stage",
+              "id": "decks",
+              "room": 5,
+              "point": 51
+            }
+          ]
+        },
+        {
+          "lines": [
+            "A bare capstan. It wants a bar."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bell-north",
+      "kind": "mod",
+      "model": "bell",
+      "stage": "stage:decks",
+      "room": 5,
+      "position": {
+        "x": 3200,
+        "y": -800,
+        "z": -1260
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "collision": {
+        "radius": 50,
+        "height": 220,
+        "mode": "solid"
+      },
+      "attention": {
+        "prompt": "check"
+      },
+      "talks": [
+        {
+          "when": {
+            "flag": "bells.done"
+          },
+          "lines": [
+            "The bell rings out. The grating is already gone."
+          ]
+        },
+        {
+          "lines": [
+            "Two strokes ring out over the tank."
+          ],
+          "then": [
+            {
+              "action": "flag",
+              "id": "bells.1",
+              "value": true
+            },
+            {
+              "action": "flag",
+              "id": "bells.2",
+              "value": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bell-well",
+      "kind": "mod",
+      "model": "bell",
+      "stage": "stage:decks",
+      "room": 5,
+      "position": {
+        "x": 2590,
+        "y": -1150,
+        "z": -1760
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "collision": {
+        "radius": 50,
+        "height": 220,
+        "mode": "solid"
+      },
+      "attention": {
+        "prompt": "check"
+      },
+      "talks": [
+        {
+          "when": {
+            "flag": "bells.done"
+          },
+          "lines": [
+            "The bell rings out. The grating is already gone."
+          ]
+        },
+        {
+          "when": {
+            "flag": "bells.1"
+          },
+          "lines": [
+            "Three strokes ring up out of the well."
+          ],
+          "then": [
+            {
+              "action": "flag",
+              "id": "bells.1",
+              "value": false
+            },
+            {
+              "action": "flag",
+              "id": "bells.2",
+              "value": true
+            }
+          ]
+        },
+        {
+          "lines": [
+            "The bell clanks, out of turn. The count starts again."
+          ],
+          "then": [
+            {
+              "action": "flag",
+              "id": "bells.1",
+              "value": false
+            },
+            {
+              "action": "flag",
+              "id": "bells.2",
+              "value": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bell-south",
+      "kind": "mod",
+      "model": "bell",
+      "stage": "stage:decks",
+      "room": 5,
+      "position": {
+        "x": 3300,
+        "y": -800,
+        "z": -3170
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "collision": {
+        "radius": 50,
+        "height": 220,
+        "mode": "solid"
+      },
+      "attention": {
+        "prompt": "check"
+      },
+      "talks": [
+        {
+          "when": {
+            "flag": "bells.done"
+          },
+          "lines": [
+            "The bell rings out. The grating is already gone."
+          ]
+        },
+        {
+          "when": {
+            "flag": "bells.2"
+          },
+          "lines": [
+            "One stroke. Across the tank, the grating rattles down into the deck."
+          ],
+          "then": [
+            {
+              "action": "flag",
+              "id": "bells.done",
+              "value": true
+            }
+          ]
+        },
+        {
+          "lines": [
+            "The bell clanks, out of turn. The count starts again."
+          ],
+          "then": [
+            {
+              "action": "flag",
+              "id": "bells.1",
+              "value": false
+            },
+            {
+              "action": "flag",
+              "id": "bells.2",
+              "value": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bow-grate",
+      "kind": "mod",
+      "model": "grate",
+      "behaviour": "static",
+      "stage": "stage:decks",
+      "room": 5,
+      "position": {
+        "x": 3565,
+        "y": -800,
+        "z": -2200
+      },
+      "collision": {
+        "mesh": "grate"
+      },
+      "when": {
+        "not_flag": "bells.done"
+      }
+    },
+    {
+      "id": "bow-floormaster-a",
+      "actor": "floormaster",
+      "stage": "stage:decks",
+      "room": 5,
+      "position": {
+        "x": 2200,
+        "y": -1400,
+        "z": -1550
+      },
+      "defeated_flag": "bow-floormaster-a.defeated",
+      "drops": [],
+      "when": {
+        "not_flag": "tide.ebb"
+      }
+    },
+    {
+      "id": "bow-floormaster-b",
+      "actor": "floormaster",
+      "stage": "stage:decks",
+      "room": 5,
+      "position": {
+        "x": 3000,
+        "y": -1400,
+        "z": -2700
+      },
+      "defeated_flag": "bow-floormaster-b.defeated",
+      "drops": [],
+      "when": {
+        "not_flag": "tide.ebb"
+      }
+    },
+    {
+      "id": "back-door-switch",
+      "actor": "switch",
+      "stage": "stage:decks",
+      "room": 5,
+      "position": {
+        "x": 3550,
+        "y": -800,
+        "z": -1300
+      },
+      "switch_flag": "bow.gate"
+    },
+    {
+      "id": "back-door-gate",
+      "actor": "door",
+      "stage": "stage:decks",
+      "room": 5,
+      "position": {
+        "x": 3550,
+        "y": -800,
+        "z": -1100
+      },
+      "switch": "back-door-switch"
+    },
+    {
+      "id": "bilge-water-a",
+      "kind": "mod",
+      "model": "water",
+      "behaviour": "static",
+      "stage": "stage:decks",
+      "room": 6,
+      "position": {
+        "x": -2600,
+        "y": -1430,
+        "z": -1200
+      },
+      "scale": {
+        "x": 5.0,
+        "y": 1,
+        "z": 4.0
+      },
+      "collision": {
+        "mesh": "water"
+      },
+      "when": {
+        "flag": "bilge.a"
+      }
+    },
+    {
+      "id": "bilge-water-b",
+      "kind": "mod",
+      "model": "water",
+      "behaviour": "static",
+      "stage": "stage:decks",
+      "room": 6,
+      "position": {
+        "x": -3575,
+        "y": -1430,
+        "z": -1200
+      },
+      "scale": {
+        "x": 2.75,
+        "y": 1,
+        "z": 4.0
+      },
+      "collision": {
+        "mesh": "water"
+      },
+      "when": {
+        "flag": "bilge.b"
+      }
+    },
+    {
+      "id": "bilge-capstan",
+      "kind": "mod",
+      "model": "capstan",
+      "stage": "stage:decks",
+      "room": 6,
+      "position": {
+        "x": -1850,
+        "y": -1400,
+        "z": -1000
+      },
+      "collision": {
+        "radius": 45,
+        "height": 95,
+        "mode": "solid"
+      },
+      "attention": {
+        "prompt": "check"
+      },
+      "talks": [
+        {
+          "when": {
+            "item": "item:capstan-bar"
+          },
+          "lines": [
+            "You fit the bar and heave. The sea pours into the near pit."
+          ],
+          "then": [
+            {
+              "action": "flag",
+              "id": "bilge.a",
+              "value": true
+            },
+            {
+              "action": "flag",
+              "id": "bilge.b",
+              "value": false
+            },
+            {
+              "action": "stage",
+              "id": "decks",
+              "room": 6,
+              "point": 60
+            }
+          ]
+        },
+        {
+          "lines": [
+            "A bare capstan. It wants a bar."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "weir-capstan",
+      "kind": "mod",
+      "model": "capstan",
+      "stage": "stage:decks",
+      "room": 6,
+      "position": {
+        "x": -3200,
+        "y": -1440,
+        "z": -1450
+      },
+      "collision": {
+        "radius": 45,
+        "height": 95,
+        "mode": "solid"
+      },
+      "attention": {
+        "prompt": "check"
+      },
+      "talks": [
+        {
+          "when": {
+            "item": "item:capstan-bar",
+            "flag": "bilge.a"
+          },
+          "lines": [
+            "You heave. The near pit drains over the weir into the far one."
+          ],
+          "then": [
+            {
+              "action": "flag",
+              "id": "bilge.a",
+              "value": false
+            },
+            {
+              "action": "flag",
+              "id": "bilge.b",
+              "value": true
+            },
+            {
+              "action": "stage",
+              "id": "decks",
+              "room": 6,
+              "point": 62
+            }
+          ]
+        },
+        {
+          "when": {
+            "item": "item:capstan-bar"
+          },
+          "lines": [
+            "You heave, but the near pit is dry. Nothing moves."
+          ]
+        },
+        {
+          "lines": [
+            "A bare capstan. It wants a bar."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bilge-redead-a",
+      "actor": "redead",
+      "stage": "stage:decks",
+      "room": 6,
+      "position": {
+        "x": -2400,
+        "y": -1750,
+        "z": -1000
+      },
+      "defeated_flag": "bilge-redead-a.defeated",
+      "drops": [],
+      "when": {
+        "not_flag": "bilge.a"
+      },
+      "rotation": {
+        "x": 0,
+        "y": 90,
+        "z": 0
+      }
+    },
+    {
+      "id": "bilge-redead-b",
+      "actor": "redead",
+      "stage": "stage:decks",
+      "room": 6,
+      "position": {
+        "x": -2650,
+        "y": -1750,
+        "z": -1400
+      },
+      "defeated_flag": "bilge-redead-b.defeated",
+      "drops": [],
+      "when": {
+        "not_flag": "bilge.a"
+      },
+      "rotation": {
+        "x": 0,
+        "y": 90,
+        "z": 0
+      }
+    },
+    {
+      "id": "bilge-redead-c",
+      "actor": "redead",
+      "stage": "stage:decks",
+      "room": 6,
+      "position": {
+        "x": -2900,
+        "y": -1750,
+        "z": -1100
+      },
+      "defeated_flag": "bilge-redead-c.defeated",
+      "drops": [],
+      "when": {
+        "not_flag": "bilge.a"
+      },
+      "rotation": {
+        "x": 0,
+        "y": 90,
+        "z": 0
+      }
+    },
+    {
+      "id": "bilge-keese-a",
+      "actor": "keese",
+      "stage": "stage:decks",
+      "room": 6,
+      "position": {
+        "x": -3500,
+        "y": -1150,
+        "z": -1000
+      },
+      "defeated_flag": "bilge-keese-a.defeated",
+      "drops": [],
+      "when": {
+        "flag": "bilge.b"
+      }
+    },
+    {
+      "id": "bilge-keese-b",
+      "actor": "keese",
+      "stage": "stage:decks",
+      "room": 6,
+      "position": {
+        "x": -3700,
+        "y": -1150,
+        "z": -1400
+      },
+      "defeated_flag": "bilge-keese-b.defeated",
+      "drops": [],
+      "when": {
+        "flag": "bilge.b"
+      }
+    },
+    {
+      "id": "vault-water",
+      "kind": "mod",
+      "model": "water",
+      "behaviour": "static",
+      "stage": "stage:decks",
+      "room": 7,
+      "position": {
+        "x": -5000,
+        "y": -1430,
+        "z": -1800
+      },
+      "scale": {
+        "x": 5.0,
+        "y": 1,
+        "z": 9.0
+      },
+      "collision": {
+        "mesh": "water"
+      },
+      "when": {
+        "flag": "vault.flood"
+      }
+    },
+    {
+      "id": "vault-capstan",
+      "kind": "mod",
+      "model": "capstan",
+      "stage": "stage:decks",
+      "room": 7,
+      "position": {
+        "x": -4250,
+        "y": -1400,
+        "z": -1000
+      },
+      "collision": {
+        "radius": 45,
+        "height": 95,
+        "mode": "solid"
+      },
+      "attention": {
+        "prompt": "check"
+      },
+      "talks": [
+        {
+          "when": {
+            "item": "item:capstan-bar",
+            "flag": "vault.flood"
+          },
+          "lines": [
+            "You heave. The water runs out of the Strongroom."
+          ],
+          "then": [
+            {
+              "action": "flag",
+              "id": "vault.flood",
+              "value": false
+            },
+            {
+              "action": "stage",
+              "id": "decks",
+              "room": 7,
+              "point": 70
+            }
+          ]
+        },
+        {
+          "when": {
+            "flag": "moorings.cut",
+            "not_flag": "captain.defeated"
+          },
+          "lines": [
+            "A cold hand holds the bar. It will not turn."
+          ]
+        },
+        {
+          "when": {
+            "item": "item:capstan-bar"
+          },
+          "lines": [
+            "You heave. The sea pours into the Strongroom."
+          ],
+          "then": [
+            {
+              "action": "flag",
+              "id": "vault.flood",
+              "value": true
+            },
+            {
+              "action": "stage",
+              "id": "decks",
+              "room": 7,
+              "point": 70
+            }
+          ]
+        },
+        {
+          "lines": [
+            "A bare capstan. It wants a bar."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "island-capstan-7",
+      "kind": "mod",
+      "model": "capstan",
+      "stage": "stage:decks",
+      "room": 7,
+      "position": {
+        "x": -4950,
+        "y": -1440,
+        "z": -2120
+      },
+      "collision": {
+        "radius": 45,
+        "height": 95,
+        "mode": "solid"
+      },
+      "attention": {
+        "prompt": "check"
+      },
+      "talks": [
+        {
+          "when": {
+            "item": "item:capstan-bar",
+            "flag": "vault.flood"
+          },
+          "lines": [
+            "You heave. The water runs out of the Strongroom."
+          ],
+          "then": [
+            {
+              "action": "flag",
+              "id": "vault.flood",
+              "value": false
+            },
+            {
+              "action": "stage",
+              "id": "decks",
+              "room": 7,
+              "point": 71
+            }
+          ]
+        },
+        {
+          "when": {
+            "flag": "moorings.cut",
+            "not_flag": "captain.defeated"
+          },
+          "lines": [
+            "A cold hand holds the bar. It will not turn."
+          ]
+        },
+        {
+          "when": {
+            "item": "item:capstan-bar"
+          },
+          "lines": [
+            "You heave. The sea pours into the Strongroom."
+          ],
+          "then": [
+            {
+              "action": "flag",
+              "id": "vault.flood",
+              "value": true
+            },
+            {
+              "action": "stage",
+              "id": "decks",
+              "room": 7,
+              "point": 71
+            }
+          ]
+        },
+        {
+          "lines": [
+            "A bare capstan. It wants a bar."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mooring-1",
+      "actor": "bubble",
+      "stage": "stage:decks",
+      "room": 7,
+      "position": {
+        "x": -5750,
+        "y": -1400,
+        "z": -1800
+      },
+      "defeated_flag": "mooring-1.defeated",
+      "drops": [],
+      "defeat_switch": "moorings"
+    },
+    {
+      "id": "mooring-2",
+      "actor": "bubble",
+      "stage": "stage:decks",
+      "room": 7,
+      "position": {
+        "x": -4850,
+        "y": -1900,
+        "z": -2850
+      },
+      "defeated_flag": "mooring-2.defeated",
+      "drops": [],
+      "defeat_switch": "moorings"
+    },
+    {
+      "id": "mooring-3",
+      "actor": "bubble",
+      "stage": "stage:decks",
+      "room": 7,
+      "position": {
+        "x": -4950,
+        "y": -1750,
+        "z": -1675
+      },
+      "defeated_flag": "mooring-3.defeated",
+      "drops": [],
+      "defeat_switch": "moorings"
+    },
+    {
+      "id": "moorings",
+      "actor": "switch",
+      "stage": "stage:decks",
+      "room": 7,
+      "position": {
+        "x": -5750,
+        "y": -1900,
+        "z": -1800
+      },
+      "switch_flag": "moorings.cut"
+    },
+    {
+      "id": "vault-redead-a",
+      "actor": "redead",
+      "stage": "stage:decks",
+      "room": 7,
+      "position": {
+        "x": -4700,
+        "y": -1900,
+        "z": -2400
+      },
+      "defeated_flag": "vault-redead-a.defeated",
+      "drops": [],
+      "when": {
+        "not_flag": "vault.flood"
+      },
+      "rotation": {
+        "x": 0,
+        "y": 90,
+        "z": 0
+      }
+    },
+    {
+      "id": "vault-redead-b",
+      "actor": "redead",
+      "stage": "stage:decks",
+      "room": 7,
+      "position": {
+        "x": -5300,
+        "y": -1900,
+        "z": -1300
+      },
+      "defeated_flag": "vault-redead-b.defeated",
+      "drops": [],
+      "when": {
+        "not_flag": "vault.flood"
+      },
+      "rotation": {
+        "x": 0,
+        "y": 90,
+        "z": 0
+      }
+    },
+    {
+      "id": "vault-stalfos",
+      "actor": "stalfos",
+      "stage": "stage:decks",
+      "room": 7,
+      "position": {
+        "x": -5300,
+        "y": -1900,
+        "z": -2400
+      },
+      "defeated_flag": "vault-stalfos.defeated",
+      "drops": [],
+      "when": {
+        "not_flag": "vault.flood"
+      }
+    },
+    {
+      "id": "captain",
+      "actor": "darknut",
+      "stage": "stage:decks",
+      "room": 7,
+      "position": {
+        "x": -4700,
+        "y": -1900,
+        "z": -1500
+      },
+      "defeated_flag": "captain.defeated",
+      "drops": [],
+      "when": {
+        "flag": "moorings.cut",
+        "not_flag": "vault.flood"
+      },
+      "parameters": {
+        "variant": "mighty"
+      }
+    },
+    {
+      "id": "vault-grate",
+      "kind": "mod",
+      "model": "grate",
+      "behaviour": "static",
+      "stage": "stage:decks",
+      "room": 7,
+      "position": {
+        "x": -5000,
+        "y": -1900,
+        "z": -1030
+      },
+      "collision": {
+        "mesh": "grate"
+      },
+      "when": {
+        "not_flag": "captain.defeated"
+      }
+    }
+  ],
+  "models": [
+    {
+      "id": "water",
+      "source": "assets/water.glb"
+    },
+    {
+      "id": "hold_water",
+      "source": "assets/hold_water.glb"
+    },
+    {
+      "id": "capstan",
+      "source": "assets/capstan.glb"
+    },
+    {
+      "id": "capstan_bars",
+      "source": "assets/capstan_bars.glb"
+    },
+    {
+      "id": "capstan_bar",
+      "source": "assets/capstan_bar.glb"
+    },
+    {
+      "id": "grate",
+      "source": "assets/grate.glb"
+    },
+    {
+      "id": "bell",
+      "source": "assets/bell.glb"
+    }
+  ],
+  "items": [
+    {
+      "id": "capstan-bar",
+      "name": "Capstan Bar",
+      "description": "A stout wooden bar. Fit it to a bare capstan and heave.",
+      "icon": "assets/capstan_bar.png",
+      "held_model": "capstan_bar",
+      "hold_up": true
+    }
+  ]
+}

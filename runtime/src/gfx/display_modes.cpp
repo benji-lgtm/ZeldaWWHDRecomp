@@ -23,6 +23,7 @@
 //   WWHD_FULLSCREEN=0|1                  the TV window starts in full screen (1) or windowed (0), instead of as it
 //                                        was left (that session's full screen is not saved; 1 takes over the screen!)
 #include "display_modes.h"
+#include "../no_gamepad.h"
 #include "../platform/touch_buttons.h"
 
 #include <algorithm>
@@ -106,6 +107,18 @@ bool drc_mode_offered(int m) {
     return true;
 }
 
+void display_load_no_gamepad(const char* saved, bool existing_install) {
+#ifdef __ANDROID__
+    const bool desktop = false;
+#else
+    const bool desktop = true;
+#endif
+    const char* e = getenv("WWHD_NO_GAMEPAD_MODE");
+    const bool on = e && *e ? atoi(e) != 0
+                            : no_gamepad::start_on(saved && *saved, saved && atoi(saved) != 0, desktop, existing_install);
+    no_gamepad::g_on = on;
+    if (on) g_shown = false;  // no GamePad window from the first frame
+}
 void display_env_overrides() {
     if (const char* e = getenv("WWHD_DRC_MODE")) g_mode = find_name(kModeNames, kDrcModeCount, e, g_mode);
     if (const char* e = getenv("WWHD_DRC_PIP")) {
@@ -163,9 +176,10 @@ int display_test_mode(uint64_t frame) {
 }
 
 // ---------------------------------------------------------------- mode state
-bool drc_window_wanted() { return g_mode == kDrcWindow && g_shown; }
+bool drc_window_wanted() { return !no_gamepad::on() && g_mode == kDrcWindow && g_shown; }
 bool drc_screen_off() { return g_second_screen_off; }
 bool pip_shown_now() {
+    if (no_gamepad::on()) return false;  // No GamePad (PC mode): never a GamePad picture
     if (g_pip_preview) return true;
     if (g_mode == kDrcPip) return g_shown;
     if (g_mode == kDrcAuto) {
@@ -175,12 +189,14 @@ bool pip_shown_now() {
     return false;
 }
 bool drc_screen_shown(bool drc_window_visible) {
+    if (no_gamepad::on()) return false;
     if (g_mode == kDrcWindow) return drc_window_visible;
     if (g_mode == kDrcGamePad) return true;
     if (g_mode == kDrcAuto) return g_auto_pin; // controls toggle the pin, even while a menu is visible
     return pip_shown_now();
 }
 void display_show_drc(bool on) {
+    on = no_gamepad::gamepad_picture_shown(no_gamepad::on(), on);
     if (g_has_drc_window || g_second_display_available) g_second_screen_off = !on;
     if (g_mode == kDrcAuto) {
         g_auto_pin = on;
@@ -721,11 +737,11 @@ PresentPlan display_plan(bool have_tv, float tw, float th, bool have_drc, float 
     // Preserve a requested separate-window mode across display removal. Until
     // that window returns, keep the GamePad accessible in the primary picture.
     bool window_fallback = g_mode == kDrcWindow && !g_has_drc_window && g_shown;
-    bool pip = (g_pip_preview || ((g_mode == kDrcPip || g_mode == kDrcAuto) && pip_shown_now()) || window_fallback) && have_drc;
+    bool pip = !no_gamepad::on() && (g_pip_preview || ((g_mode == kDrcPip || g_mode == kDrcAuto) && pip_shown_now()) || window_fallback) && have_drc;
     // One screen (handheld) mode (one_screen.h): the GamePad picture whenever the game plays Off-TV, whatever the mode
     const bool off_tv = gamepad_ui().available && gamepad_ui().off_tv;
     const bool startup_gamepad = g_startup_gamepad.load() && !g_has_drc_window;
-    bool drc_only = !g_pip_preview && (startup_gamepad || g_mode == kDrcGamePad || (g_mode == kDrcAuto && off_tv) || g_one_screen_off_tv) && have_drc;
+    bool drc_only = !g_pip_preview && !no_gamepad::on() && (startup_gamepad || g_mode == kDrcGamePad || (g_mode == kDrcAuto && off_tv) || g_one_screen_off_tv) && have_drc;
     // Releasing a connected Android display also suspends its single-screen
     // fallback (including a hidden GamePad-only or pinned automatic view).
     if (g_second_display_available && g_second_screen_off) {

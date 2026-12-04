@@ -27,6 +27,7 @@
 #include "game_progress_names.h"
 #include "game_progress_page.h"
 #include "game_settings_page.h"
+#include "map_pins.h"
 #include "guest_addr.h"
 #include "guest_hud.h"
 #include "hud_visibility.h"
@@ -195,6 +196,8 @@ game_progress_page::Snapshot snapshot() {
     s.place.reserve(GP_PLACES);
     for (const gp_place& p : gp_places) s.place.push_back(n.place(p));
     for (int w = 0; w <= GP_S_UNKNOWN; w++) s.way[size_t(w)] = game_progress_names::kWayEn[w];
+    s.pins_on = map_pins::ready();  // (built-in Map pins: A / ZL on the map)
+    if (s.pins_on) s.pins = map_pins::current(), s.save_pins = map_pins::keep;
     return s;
 }
 
@@ -247,6 +250,13 @@ bool result(gp_result& out, std::vector<std::string>* names) {
         names->clear();
         for (unsigned i = 0; i < out.count; i++) names->push_back(g_words.names.entry(out.e[i]));
     }
+    return true;
+}
+
+bool place_states(unsigned char* out) {
+    std::lock_guard lock(g_mu);
+    if (!enabled() || !g_loaded) return false;
+    gp_place_states(g_save, out);
     return true;
 }
 

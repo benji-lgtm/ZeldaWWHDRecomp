@@ -11,6 +11,7 @@
 // Mod charts and their sea chart markers (runtime/src/mods/story_chart.*): the shared save record, the
 // services and the sea chart menu hooks on a synthetic menu with synthetic panes and save. The game's
 // own functions are stubbed; no game files are needed.
+#include "mods/map_pins.h"
 #include "mods/story_chart.h"
 #include "mods/story_mail_book.h"
 #include "mods/story_store.h"
@@ -288,6 +289,9 @@ void test_world_markers(){
     std::vector<WorldMarker> many;for(unsigned i=0;i<8;++i)many.push_back({"i"+std::to_string(i),"Island",float(i),0});
     for(unsigned i=0;i<4;++i)assert(publish_world_markers("mod"+std::to_string(i),many));assert(world_markers().size()==32);assert(!publish_world_markers("overflow",{&island,1}));many.push_back(island);assert(!publish_world_markers("mod0",many)&&world_markers().size()==32);
     for(unsigned i=0;i<4;++i)clear_world_markers("mod"+std::to_string(i));assert(world_markers().empty());
+    // the built-in Map pins publish eight square centres as "pin-N" (map_pins.cpp): the corner squares are on the sea
+    {std::vector<WorldMarker> pins;for(int sq:{1,7,43,49,25,11,12,44}){WorldMarker w{"pin-"+std::to_string(pins.size()+1),"Pin "+std::to_string(pins.size()+1)};map_pins::centre(sq,w.x,w.z);pins.push_back(w);}
+     assert(publish_world_markers("map-pins",pins)&&world_markers().size()==8);clear_world_markers("map-pins");assert(world_markers().empty());}
     assert(std::memcmp(mem::ptr(kSave),save.data(),save.size())==0); // no treasure or retail progression writes
 }
 

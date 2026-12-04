@@ -56,7 +56,7 @@ inline uint8_t lava_scale(double size) {
 }
 
 // The chest items: the game's item number and the chest it comes in (the game's small chest for a small key,
-// the larger one for the map and compass, the big one for the boss key).
+// the larger one for the map and compass, the big one for the boss key; rupees in the small one).
 struct ChestItem {
     const char* item;
     uint8_t number;
@@ -69,6 +69,18 @@ inline constexpr ChestItem kChestItems[] = {
     {"compass", 0x4D, "takara", 1},
     {"boss_key", 0x4E, "takara4", 3},
     {"heart_container", 0x08, "takara4", 3},  // raises Link's hearts for good, in the player's own save
+    {"rupee_red", 0x04, "takara2", 0},
+    {"rupee_purple", 0x05, "takara2", 0},
+    {"rupee_orange", 0x06, "takara2", 0},
+    // a Triforce Shard (items 0x61..0x68), with the game's own get scene: the save is set as the game's chest sets it
+    {"triforce_shard_1", 0x61, "takara4", 3},
+    {"triforce_shard_2", 0x62, "takara4", 3},
+    {"triforce_shard_3", 0x63, "takara4", 3},
+    {"triforce_shard_4", 0x64, "takara4", 3},
+    {"triforce_shard_5", 0x65, "takara4", 3},
+    {"triforce_shard_6", 0x66, "takara4", 3},
+    {"triforce_shard_7", 0x67, "takara4", 3},
+    {"triforce_shard_8", 0x68, "takara4", 3},
 };
 inline const ChestItem* chest_item(const std::string& item) {
     for (const auto& c : kChestItems)
@@ -95,7 +107,7 @@ inline bool native_actor(const std::string& actor, const std::string& variant, c
     }
     if (actor == "chest") {
         const ChestItem* c = chest_item(item);
-        if (!c) return why = "a chest holds small_key, map, compass, boss_key or heart_container", false;
+        if (!c) return why = "a chest holds small_key, map, compass, boss_key, heart_container, rupee_red, rupee_purple, rupee_orange or triforce_shard_1 to triforce_shard_8", false;
         if (flag > 31) return why = "a stage has at most 32 chests", false;
         out.tag = "TRES";
         out.name = c->chest;

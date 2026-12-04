@@ -528,6 +528,13 @@ static void jewel() {
         const std::string before = other;
         assert(!add_jewel(other) && other == before);
     }
+    // the rupee models the shadow pass leaves out: several kinds remembered, the oldest replaced after 8
+    RupeeModels m;
+    assert(!m.has({1, 2, 3}));
+    m.note({1, 2, 3}); m.note({4, 5, 6}); m.note({1, 2, 3});
+    assert(m.has({1, 2, 3}) && m.has({4, 5, 6}) && !m.has({7, 8, 9}) && m.n == 2);
+    for (uint32_t i = 10; i < 17; ++i) m.note({i, 0, 0});
+    assert(m.n == 8 && !m.has({1, 2, 3}) && m.has({4, 5, 6}) && m.has({16, 0, 0}));
 }
 
 static void sky_and_air() {

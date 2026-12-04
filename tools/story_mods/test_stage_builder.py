@@ -150,6 +150,14 @@ class ChunkFiles(unittest.TestCase):
         self.assertEqual(got['EnvR'], (2, bytes([7] * 16)))
         # the rest of the template stays
         self.assertIn('RCAM', got)
+        # an indoor light stage without sky colours: its colour sets and palettes, the template's sky colours
+        indoor = sb.write_dz([('EnvR', 1, bytes([5] * 8)), ('Colo', 1, b'K' * 0xC), ('Pale', 1, b'Q' * 0x2C)])
+        r['light'] = {'stage': 'PShip', 'room': 0}
+        got = {c[0]: (c[1], c[2]) for c in sb.read_dz(sb.build_dzs(tmpl, r, indoor))}
+        self.assertEqual(got['Colo'], (1, b'K' * 0xC))
+        self.assertEqual(got['Virt'], (1, b'v' * 0x24))
+        self.assertEqual(got['EnvR'], (2, bytes([5] * 16)))
+        r['light'] = {'stage': 'sea', 'room': 2}
         # without "light": the template's own light
         chunks = sb.read_dz(sb.build_dzs(tmpl, recipe(2, doors=True)))
         self.assertEqual({c[0]: c[2] for c in chunks}['Pale'], b'p' * 0x2C)

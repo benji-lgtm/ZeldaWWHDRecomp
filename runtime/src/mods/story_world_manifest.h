@@ -298,7 +298,15 @@ template<class Condition> inline bool actor_condition(const Value&m,const Value&
         if(when.get("time").type!=Value::Null){out.time=when.get("time").string();if(out.time!="day"&&out.time!="night")return why="actor time must be day or night",false;}
     return true;
 }
-inline bool place(const Value& v,std::string& stage,unsigned& room) {
+// `own`: also "stage:<id>", one of the package's own stages (mod_stages.h); the loader turns it into the
+// stage's game name (mod_stages::resolve) before the actors reach the game.
+inline bool own_stage(const std::string& s) {
+    if(s.rfind("stage:",0)!=0||s.size()<7||s.size()>6+32)return false;
+    for(size_t i=6;i<s.size();++i){const char c=s[i];if(!((c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='-'||c=='_'||c=='.'))return false;}
+    return true;
+}
+inline bool place(const Value& v,std::string& stage,unsigned& room,bool own=false) {
+    if(own&&own_stage(v.get("stage").string())&&integer(v.get("room"),0,63)){stage=v.get("stage").text;room=unsigned(v.get("room").number);return true;}
     if(v.get("stage").type!=Value::String||v.get("stage").text.empty()||v.get("stage").text.size()>8||!integer(v.get("room"),0,63)) return false;
     stage=v.get("stage").text;
     for(char c:stage) if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='_')) return false;
@@ -316,7 +324,7 @@ inline bool game_object_fields(const Value& v,unsigned need,ManifestActor& a,std
     if(e->since>need)return why="actor "+a.id+": \""+a.actor+"\" needs game objects catalogue version "+std::to_string(e->since)+" (the manifest requires "+std::to_string(need)+")",false;
     if(v.object.contains("variant")){if(v.get("variant").type!=Value::String||!e->variant(v.get("variant").text)){std::string names;for(const auto&x:e->variants)names+=(names.empty()?"":", ")+x.id;return why="actor "+a.id+": \""+a.actor+"\" has the variants "+names,false;}a.variant=v.get("variant").text;}
     else a.variant=e->variants.front().id;
-    if(!place(v,a.stage,a.room)||!point(v.get("position"),a.position))return why="actor "+a.id+": invalid stage, room or position",false;
+    if(!place(v,a.stage,a.room,true)||!point(v.get("position"),a.position))return why="actor "+a.id+": invalid stage, room or position",false;
     if(v.get("rotation").type!=Value::Null&&!point(v.get("rotation"),a.rotation,360))return why="invalid actor rotation",false;
     if(e->yaw_only&&(a.rotation.x!=0||a.rotation.z!=0))return why="actor "+a.id+": a game object turns about the vertical axis only (rotation x and z are 0)",false;
     if(v.get("scale").type!=Value::Null&&!point(v.get("scale"),a.scale,10))return why="invalid actor scale",false;
@@ -349,7 +357,7 @@ inline bool game_piece_fields(const Value& v,unsigned need,ManifestActor& a,std:
     if(!p)return why="actor "+a.id+": \""+a.actor+"\" is not in the game pieces catalogue",false;
     if(!need)return why="actor "+a.id+": a manifest with game pieces names the catalogue version it needs (\"requires\": {\"game_objects\": "+std::to_string(p->since)+"})",false;
     if(p->since>need)return why="actor "+a.id+": \""+a.actor+"\" needs game objects catalogue version "+std::to_string(p->since)+" (the manifest requires "+std::to_string(need)+")",false;
-    if(!place(v,a.stage,a.room)||!point(v.get("position"),a.position))return why="actor "+a.id+": invalid stage, room or position",false;
+    if(!place(v,a.stage,a.room,true)||!point(v.get("position"),a.position))return why="actor "+a.id+": invalid stage, room or position",false;
     if(v.get("rotation").type!=Value::Null&&!point(v.get("rotation"),a.rotation,360))return why="invalid actor rotation",false;
     if(a.rotation.x!=0||a.rotation.z!=0)return why="actor "+a.id+": a game piece turns about the vertical axis only (rotation x and z are 0)",false;
     a.piece=p->id;a.kind="mod";a.model=a.collision_mesh=story_game_pieces::model_key(p->id);a.behaviour="static";a.scale={1,1,1};
@@ -609,7 +617,7 @@ inline bool parse_actors_impl(const mods::json::Value& m,std::vector<ManifestAct
         const bool switch_actor=a.actor=="switch",door=a.actor=="door";
         const bool enemy=a.actor=="chuchu"||a.actor=="bokoblin"||a.actor=="moblin"||a.actor=="keese"||a.actor=="miniblin"||a.actor=="peahat"||a.actor=="darknut"||a.actor=="rat_hole"||a.actor=="bokobaba"||a.actor=="bubble"||a.actor=="octorok"||story_enemy_variants::more_enemy(a.actor);
         if(a.actor!="sign"&&a.actor!="resident"&&a.actor!="chest"&&!prop&&!switch_actor&&!door&&!enemy&&!(a.actor=="mod"&&a.kind=="mod"))return why="unknown or unsupported flag-setting actor: "+a.actor,false;
-        if(!place(v,a.stage,a.room)||!point(v.get("position"),a.position))return why="actor "+a.id+": invalid stage, room or position",false;
+        if(!place(v,a.stage,a.room,true)||!point(v.get("position"),a.position))return why="actor "+a.id+": invalid stage, room or position",false;
         if(v.get("rotation").type!=Value::Null&&!point(v.get("rotation"),a.rotation,360))return why="invalid actor rotation",false;
         if(v.get("scale").type!=Value::Null&&(!point(v.get("scale"),a.scale,10)||a.scale.x<=0||a.scale.y<=0||a.scale.z<=0))return why="invalid actor scale",false;
         if(v.object.contains("group")){if(!id(v.get("group"))||!a.world_object()||a.behaviour!="static")return why="actor "+a.id+": group names the composition of static world objects it belongs to (an id)",false;a.group=v.get("group").text;}
@@ -943,7 +951,10 @@ inline bool parse_scenes_impl(const mods::json::Value& m,std::vector<ManifestSce
 // Internal render roles needed in addition to the authored actor declaration.
 inline unsigned visual_variant_count(const ManifestActor&a){return unsigned(!a.distant.model.empty())+unsigned(!a.shoreline.model.empty());}
 inline bool parse_actors(const mods::json::Value& m,std::vector<ManifestActor>& out,std::string& why) {
-    out.clear();std::vector<ManifestActor> parsed;if(!parse_actors_impl(m,parsed,why))return false;out=std::move(parsed);return true;
+    out.clear();std::vector<ManifestActor> parsed;if(!parse_actors_impl(m,parsed,why))return false;
+    for(const auto&a:parsed)if(world_manifest::own_stage(a.stage)&&!world_manifest::declared(m,"stages",a.stage.substr(6)))
+        return why="actor "+a.id+": \""+a.stage+"\" names none of the package's own stages (\"stages\")",false;
+    out=std::move(parsed);return true;
 }
 inline bool parse_scenes(const mods::json::Value& m,std::vector<ManifestScene>& out,std::string& why) {
     out.clear();std::vector<ManifestScene> parsed;if(!parse_scenes_impl(m,parsed,why))return false;out=std::move(parsed);return true;

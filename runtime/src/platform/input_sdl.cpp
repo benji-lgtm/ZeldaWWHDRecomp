@@ -1,4 +1,5 @@
 #include "file_select_quit.h"
+#include "no_gamepad.h"
 #include "platform/process_peak_rss.h"
 #include "platform/present_observer.h"
 #ifdef __ANDROID__
@@ -1405,6 +1406,7 @@ bool pro_controller() { return g_pro.load(std::memory_order_relaxed); }
 static std::atomic<void (*)(bool)> g_controller_listener{nullptr};
 void set_controller_listener(void (*fn)(bool pro)) { g_controller_listener = fn; }
 void set_pro_controller(bool on) {
+    on = no_gamepad::pro_controller(no_gamepad::on(), on);  // No GamePad (PC mode): always the Pro Controller
     const bool was = g_pro.exchange(on);
     LOG("[input] keyboard/controller act as %s", on ? "Pro Controller" : "GamePad");
     if (was != on)

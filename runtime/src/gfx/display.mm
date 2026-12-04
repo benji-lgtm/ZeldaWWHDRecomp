@@ -34,6 +34,7 @@
 #import <QuartzCore/QuartzCore.h>
 
 #include "../exception_report.h"
+#include "../no_gamepad.h"
 #include "../tv_pointer.h"
 #include <atomic>
 #include <chrono>
@@ -172,6 +173,12 @@ static void load_options() {
     g_filter = find_name(kFilterNames, 3, g_settings[@"scaleFilter"], kSmooth);
     if (NSNumber* n = g_settings[@"pipSize"]) g_pip_size = pip_clamp_size(n.floatValue);
     if (NSNumber* n = g_settings[@"pipOpacity"]) g_pip_opacity = pip_clamp_opacity(n.floatValue);
+    NSString* ng = g_settings[@"noGamePad"];
+    display_load_no_gamepad([ng isKindOfClass:[NSString class]] ? ng.UTF8String : nullptr, g_settings.count > 0);
+    if (![ng isKindOfClass:[NSString class]] && !getenv("WWHD_NO_GAMEPAD_MODE")) {  // the default, kept (a later drcMode won't flip it)
+        g_settings[@"noGamePad"] = no_gamepad::on() ? @"1" : @"0";
+        save_settings();
+    }
     display_env_overrides();  // start-up overrides for tests (not saved)
 }
 
@@ -564,7 +571,7 @@ static void create_windows() {
             if (drc.screen && !is_fullscreen(drc)) g_settings[@"drcScreen"] = drc.screen.localizedName;
         }];
     }
-    g_shown = !input::pro_controller();  // Pro Controller: GamePad screen starts hidden
+    g_shown = !input::pro_controller() && !no_gamepad::on();  // Pro Controller / PC mode: GamePad screen starts hidden
     apply_drc_window();
     if (hidden_windows()) {
         // test run: never on screen

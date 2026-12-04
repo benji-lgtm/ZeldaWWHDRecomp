@@ -728,5 +728,16 @@ int main() {
         {auto bad=data;bad["actors"].array[0]["drops"].array[0]["item"]="item:foreign";rejects(bad);}
         {auto bad=data;auto second=bad["actors"].array[0];second["id"]="other";bad["actors"].array.push_back(second);rejects(bad);}
     }
+    {   // an actor in one of the package's own stages ("stage:<id>"), resolved to its game name by the loader
+        std::vector<ManifestActor> actors;std::string why;
+        auto m=mods::json::parse(R"({"stages":[{"id":"decks"}],"actors":[{"id":"notice","actor":"sign","flag":"read","stage":"stage:decks","room":0,"position":{"x":0,"y":0,"z":0}}]})");
+        assert(parse_actors(m,actors,why)&&actors.size()==1&&actors[0].stage=="stage:decks"&&actors[0].room==0);
+        {auto bad=m;bad["actors"].array[0]["stage"]="stage:other";assert(!parse_actors(bad,actors,why)&&why.find("own stages")!=std::string::npos);}
+        {auto bad=m;bad["actors"].array[0]["stage"]="stage:";assert(!parse_actors(bad,actors,why));}
+        {auto bad=m;bad["actors"].array[0]["stage"]="stage:Decks";assert(!parse_actors(bad,actors,why));}
+        {auto bad=m;bad["actors"].array[0]["room"]=64;assert(!parse_actors(bad,actors,why));}
+        // room paths and scene triggers still name game stages only
+        std::string stage;unsigned room=0;assert(!world_manifest::place(m["actors"].array[0],stage,room));
+    }
     std::cout<<"story world manifest tests passed\n";
 }

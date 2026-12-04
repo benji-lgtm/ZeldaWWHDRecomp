@@ -2822,17 +2822,16 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     if (depth && depth->width == 1280 && depth->height == 720) R.mainDepthAddr = depth->addr;
     // Great Sea: rupees cast no sun shadow (their shadow through the game's 960x540 shadow mask is a blocky dark
     // smear on what is behind them; the round shadow under them is drawn apart and stays). The shadow pass draws
-    // the rupee's model with a depth-only program: recognised by the vertex buffer the jewel program's draws use
-    // (and its first vertex, in case the buffer is reused). WWHD_GREAT_SEA_RUPEE_SHADOW=1 keeps it.
+    // the rupee's model with a depth-only program: recognised by the first vertex of the models the jewel program
+    // draws (great_sea::RupeeModels). WWHD_GREAT_SEA_RUPEE_SHADOW=1 keeps it.
     if (!backdropReplay && great_sea::tags_active()) {
         static const bool keepShadow = getenv("WWHD_GREAT_SEA_RUPEE_SHADOW") && atoi(getenv("WWHD_GREAT_SEA_RUPEE_SHADOW"));
-        static uint32_t rupeeVb = 0, rupeeV0[3] = {};
+        static great_sea::RupeeModels rupees;
         const uint32_t vb = regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START];
+        const std::array<uint32_t, 3> v0 = vb ? std::array<uint32_t, 3>{ld32(vb), ld32(vb + 4), ld32(vb + 8)} : std::array<uint32_t, 3>{};
         if (ps->jewel && colors[0] && vb) {
-            rupeeVb = vb;
-            for (int i = 0; i < 3; i++) rupeeV0[i] = ld32(vb + 4 * i);
-        } else if (!keepShadow && rupeeVb && vb == rupeeVb && !colors[0] && depth && depth->slices > 1 &&
-                   ld32(vb) == rupeeV0[0] && ld32(vb + 4) == rupeeV0[1] && ld32(vb + 8) == rupeeV0[2]) {
+            rupees.note(v0);
+        } else if (!keepShadow && vb && !colors[0] && depth && depth->slices > 1 && rupees.has(v0)) {
             static bool logged = false;
             if (!logged) LOG("[gs jewel] rupee shadow draw left out (vertex buffer %08X)", vb);
             logged = true;

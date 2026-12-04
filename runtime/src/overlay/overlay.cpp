@@ -86,8 +86,10 @@
 namespace gfxvk { bool buffer_cache_enabled(); unsigned submission_pool_slots(); }  // buffer_cache.h, submission_pool.h
 #endif
 #include "../input.h"
+#include "../no_gamepad.h"
 #include "../input_map.h"
 #include "../mods/climb.h"
+#include "../mods/combat.h"
 #include "../mods/mods.h"
 #include "../mods/player_name.h"
 #include "../mods/manager.h"
@@ -1728,9 +1730,9 @@ static void pip_percent(const char* label, float value, float minimum, float max
         hostui::post([percent, save] { save(percent / 100.0f); });
 }
 
-void tab_display() {
+// Display > GamePad screen: the GamePad picture's options (left out in No GamePad (PC mode))
+static void display_gamepad_section() {
     bool v;
-    heading("GamePad screen");
     if (check("Fill GamePad bars with background", gfx::gamepad_backdrop::enabled.load(std::memory_order_relaxed), &v))
         hostui::post([v] { gfx::gamepad_backdrop::set_option(v); });
     help("Fills the space around the GamePad picture with its menu background or edge colours. Menus and touch positions keep their normal size.");
@@ -1792,6 +1794,25 @@ void tab_display() {
             note("The game picture previews changes while this section is open.");
         }
     }
+}
+
+void tab_display() {
+    bool v;
+    heading("GamePad screen");
+    // No GamePad (PC mode, no_gamepad.h): Pro Controller, no controller question, no GamePad picture
+    if (check("No GamePad (PC mode)", no_gamepad::on(), &v))
+        hostui::post([v] {
+            no_gamepad::g_on = v;
+            hostui::set("noGamePad", v ? "1" : "0");
+            if (v) {
+                hostui::set_pro_controller(true);  // (also hides the GamePad picture)
+                hostui::set("proController", "1");
+            }
+        });
+    help("Plays like a PC or GameCube game on one screen: every menu, the map and pausing are on the main "
+         "screen, keyboard and controllers act as the Wii U Pro Controller, the title asks no controller "
+         "question and the GamePad picture and its options are gone. Off: the Wii U setup with the GamePad.");
+    if (!no_gamepad::on()) display_gamepad_section();  // PC mode: no GamePad picture, no options for it
     heading("Window");
     if (check("Full screen", hostui::fullscreen(), &v))
         hostui::post([v] { hostui::set_fullscreen(v); });
@@ -2112,6 +2133,16 @@ void builtin_options(const std::string& id) {
         for (const char* env : {"WWHD_MOD_LOCK_ON_RANGE", "WWHD_MOD_LOCK_ON_CYCLING"})
             if (const char* override = std::getenv(env))
                 note("%s=%s overrides the saved option at startup.", env, override);
+    } else if (id == "hit-stop") {
+        float strength = mods::hit_stop_strength();
+        if (ImGui::SliderFloat("Strength", &strength, 0.f, 2.f, "%.1f"))
+            hostui::post([strength] { mods::set_hit_stop_strength(strength); hostui::set("mod.hit-stop.strength", std::to_string(strength)); });
+        help("Scales the freeze on sword hits and the camera shake of the heavy ones. 0 switches both off.");
+    } else if (id == "weapon-durability") {
+        float factor = mods::weapon_durability_factor();
+        if (ImGui::SliderFloat("Burns this many times as long", &factor, 0.f, 10.f, factor < 0.5f ? "until doused" : "%.0fx"))
+            hostui::post([factor] { mods::set_weapon_durability_factor(factor); hostui::set("mod.weapon-durability.factor", std::to_string(factor)); });
+        help("0 keeps a lit Boko stick burning until water puts it out.");
     } else if (id == "jump-anywhere") {
         // its own input (input_map kJump): it never presses the game's L; set in Controls or by the setup
         const input_map::Mapping m = input_map::current();
@@ -2283,7 +2314,7 @@ void cheats() {
                                                       {"Infinite rupees", mods::kInfRupees},
                                                       {"Infinite bait and spoils", mods::kInfBags},
                                                       {"Infinite swimming", mods::kInfBreath},
-                                                      {"Moon jump (hold its input, L1 / Q by default: Controls; left stick steers)", mods::kMoonJump},
+                                                      {"Moon jump (hold its input, top face button / Q by default: Controls; left stick steers)", mods::kMoonJump},
                                                       {"No fall damage after moon jump", mods::kMoonNoFall}};
     for (const auto& [label, which] : inf) {
         int bit = which;
@@ -2778,6 +2809,7 @@ void remote_pad_pairing_frame() {
 
 // Controls > iPhone GamePad
 void remote_pad_section() {
+    if (no_gamepad::on()) return;  // PC mode: there is no GamePad
     heading("iPhone GamePad");
     bool v;
     if (check("Use an iPhone as the GamePad", remote_pad::enabled(), &v, !remote_pad::env_forced())) {
@@ -3099,6 +3131,9 @@ void controls_controller_page(input_map::Mapping& m, bool pro) {
     controller_row(false);
     m = edit_current();
     heading("Wii U controller");
+    if (no_gamepad::on()) {
+        note("No GamePad (PC mode) is on (Display): keyboard and controllers act as the Wii U Pro Controller.");
+    } else {
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted("Keyboard and controllers act as");
     flow::next(flow::check("Wii U GamePad"));
@@ -3114,6 +3149,7 @@ void controls_controller_page(input_map::Mapping& m, bool pro) {
             hostui::set_pro_controller(true);
             hostui::set("proController", "1");
         });
+    }
     heading("Face-button layout");
     // face-button preset (issue #78): which host face buttons drive A/B/X/Y
     const input_map::FaceLayout fl = input_map::face_layout(m);
@@ -3256,7 +3292,7 @@ void controls_controller_page(input_map::Mapping& m, bool pro) {
             input_map::set_current(m);
         }
         help("L turns the GamePad screen between Items and Map. With Jump anywhere or the moon jump on, the input "
-             "they share with L (L1 by default) only jumps in play. On: it jumps and turns the page.");
+             "they share with L (Q by default) only jumps in play. On: it jumps and turns the page.");
     }
     if (check("File select Quit button", m.file_select_quit, &v)) {
         m.file_select_quit = v;
@@ -3929,6 +3965,7 @@ void activate_shortcut(int action, KeyOrigin origin) {
         case kInterpolation: interp::toggle_fps(60); break;
         case kFXAA: if (render::feature_available(render::kFeatureFXAA)) render::set_fxaa(!render::fxaa()); break;
         case kPiP:
+            if (no_gamepad::on()) break;  // PC mode: no GamePad picture
             if (hostui::drc_mode() != gfx::kDrcPip) { hostui::set_drc_mode(gfx::kDrcPip); hostui::show_drc(true); }
             else hostui::show_drc(!hostui::drc_shown());
             break;
@@ -4237,6 +4274,7 @@ ImDrawData* frame(float pw, float ph, void (*renderer_init)()) {
         // the saved controller choice (WWHD_PRO_CONTROLLER wins); it also hides or shows the GamePad screen
         if (!getenv("WWHD_PRO_CONTROLLER") && hostui::get("proController", v))
             hostui::post([pro = v == "1"] { hostui::set_pro_controller(pro); });
+        if (no_gamepad::on()) hostui::post([] { hostui::set_pro_controller(true); });  // PC mode (loaded by the host)
         // the iPhone GamePad: its paired phones, and on if it was (WWHD_REMOTE_PAD starts it anyway)
         remote_pad::load_paired(hostui::get("remotePadPhones", v) ? v : std::string());  // (also when none is saved)
         if (remote_pad::host_supported() && hostui::get("remotePad", v) && v == "1") remote_pad::set_enabled(true);

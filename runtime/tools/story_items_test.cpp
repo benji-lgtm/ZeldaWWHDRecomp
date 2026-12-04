@@ -77,6 +77,11 @@ void test_bag() {
     assert(b.give(a, 1, 1, placed) == 1);  // a single item: still one
     assert(b.give(k, 5, 3, placed) == 3 && b.place(k) == kFirstPagePlace + 1);  // stack 3
     assert(b.take(k, 4) == -1 && b.take(k, 1) == 2);
+    {  // an item kept off the pages: counted, placed (nothing waits), no page place taken
+        const uint16_t o = item_key("mod", "outfit");
+        assert(b.give(o, 1, 1, placed, false) == 1 && placed && !b.place(o) && b.count(o) == 1);
+        assert(b.take(o, 1) == 0);
+    }
     // a pool number: bound once, kept; the game's places and buttons hold theirs
     const uint8_t n = b.bind(a);
     assert(pool_number(n) && b.bind(a) == n && b.with_number(n) == a);

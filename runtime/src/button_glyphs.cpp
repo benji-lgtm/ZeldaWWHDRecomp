@@ -80,6 +80,8 @@ std::atomic<uint32_t> last_signature{0};
 uint32_t signature(const PromptStyle& s) {
     uint32_t buttons = 0;
     for (int i = 0; i < 4; ++i) buttons |= uint32_t(s.buttons[i]) << (10 + 2*i) | uint32_t(s.spots[i]) << (18 + 2*i);
+    for (int i = 0; i < 4; ++i)  // at most one face moves (one Jump input): which, and to which shoulder
+        if (s.shoulder[i] >= 0) buttons |= uint32_t(i + 1) << 26 | uint32_t(s.shoulder[i]) << 29;
     return buttons | 0x100u | (uint32_t)s.face | (s.colours ? 8u : 0u) | (uint32_t)s.shoulders << 4 |
            (s.positions ? 0x40u : 0u) | (s.text_colours ? 0x80u : 0u);
 }
@@ -811,12 +813,24 @@ void button_glyphs::draw_text_box(Cpu* c, PpcFunc draw) {
     hud_shoulder = shoulder_box(hud_box);
     hud_face = face_box(hud_box);
     hud_action=word_action(hud_box);
+    const auto look = style();
+    std::vector<Held> held;
+    // A face whose button moved to L1 / R1 (Jump took its face button): its letter becomes that
+    // shoulder's ("L" / "R"), drawn and captioned as the shoulder plates' letters are (LB, L1, L...).
+    // shortcut: ZL / ZR (two letters in a one-letter pane) keep the face letter; settle_virtual_inputs
+    // only ever moves a face to L1 or d-pad down.
+    if (const int to = hud_face >= 0 ? look.shoulder[hud_face] : -1; to == 0 || to == 1) {
+        if (const uint32_t letter = ld32(hud_box + 0xA4)) {
+            shared_patch::hold_value(held, letter, 2, to ? 'R' : 'L');
+            hud_shoulder = to;
+            hud_face = -1;
+            hud_action = -1;  // its word keeps the game's colours, like a shoulder's
+        }
+    }
     prepare_text_box(hud_box, c);
     // HUD letters can be emitted through the font's direct glyph path, bypassing Print.
     // Supply the mapped letter to that rebuild too, then restore the authored Wii U text.
-    const auto look = style();
     const uint32_t text = hud_face >= 0 ? ld32(hud_box + 0xA4) : 0;
-    std::vector<Held> held;
     if (text && look.face == FaceStyle::kXbox && look.buttons[hud_face] != hud_face)
         shared_patch::hold_value(held, text, 2, "ABXY"[look.buttons[hud_face]]);
     draw(c);
@@ -832,6 +846,9 @@ void button_glyphs::draw_text_box(Cpu* c, PpcFunc draw) {
 // (or is live), mark even in by-position mode: switching the setting must also affect text
 // built before that switch. Until then the flag byte is left untouched (stock path).
 extern "C" void hook_0286E9F0(Cpu* c) {
+    // a face whose button moved to a shoulder (Jump took its face button) prints as that shoulder
+    if (const int f = button_glyphs::face_character(c->r[4]); f >= 0 && style().shoulder[f] >= 0)
+        c->r[4] = 0xE083 + style().shoulder[f];
     const int face = button_glyphs::face_character(c->r[4]);
     const int shoulder = button_glyphs::shoulder_character(c->r[4]);
     const int extra = style().face == FaceStyle::kKeyboard ? button_glyphs::input_character(c->r[4]) : -1;
@@ -1110,7 +1127,7 @@ extern "C" void hook_02874D54(Cpu* c) {
         return;
     }
     if (face < 0 || (look.face != FaceStyle::kXbox && look.face != FaceStyle::kGameCube) ||
-        (look.face == FaceStyle::kXbox && !look.colours)) return f_02874D54_orig(c);
+        (look.face == FaceStyle::kXbox && !look.colours) || look.shoulder[face] >= 0) return f_02874D54_orig(c);
     // Through shared_patch: in "play on GamePad" mode the item screen draws these pictures on two
     // threads at once, so neither a texture swap nor a tint may persist after DrawSelf (#326).
     std::vector<shared_patch::Held> held;

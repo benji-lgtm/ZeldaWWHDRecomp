@@ -79,6 +79,7 @@
 #include "../input_map.h"
 #include "input.h"
 #include "mods.h"
+#include "combat.h"
 #include "../motion/motion.h"
 #include "runtime.h"
 #include "../editor/editor_game.h"
@@ -398,6 +399,7 @@ void filter_pad(input::PadState& s) {
     if (now >= g_r3_from && now < g_r3_to) s.buttons |= input::kStickR;
     leaf_filter_pad(s);
     lock_on_filter_pad(s);
+    combat_filter_pad(s);  // a broken guard
     editor::filter_pad(s);  // the world editor's fly camera takes the controller (the game gets nothing)
 }
 

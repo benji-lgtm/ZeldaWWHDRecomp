@@ -118,9 +118,10 @@ void pure() {
     const Mapping m = Mapping::defaults();
     const FaceLabel xbox[4] = {FaceLabel::kA, FaceLabel::kB, FaceLabel::kX, FaceLabel::kY};
     const FaceLabel nintendo[4] = {FaceLabel::kB, FaceLabel::kA, FaceLabel::kY, FaceLabel::kX};
-    // Original by position: a profile with the defaults; the shared bindings untouched, Jump stays off
+    // Original by position: a profile with the Wii U's layout (Jump on L1, not the defaults' top face
+    // button); the shared bindings untouched, Jump stays off
     auto r = cs::build(m, "g1", "Pad", cs::Face::kPosition, cs::Layout::kOriginal, kPadNone, xbox);
-    assert(r.mapping.controllers.size() == 1 && r.mapping.controllers[0].pad == Mapping::defaults().pad && !r.jump_on);
+    assert(r.mapping.controllers.size() == 1 && r.mapping.controllers[0].pad == Mapping::wii_u_pads() && !r.jump_on);
     assert(r.mapping.pad == m.pad);
     auto inherited_gc=m;apply_gamecube(inherited_gc);
     for(auto face : {cs::Face::kPosition,cs::Face::kLetters}) {
@@ -373,6 +374,7 @@ void flows(const Case& c, const char* dir) {
 void displace(const Case& c, const char* dir) {
     Ui ui(c);
     Mapping view = Mapping::defaults();
+    view.pad = Mapping::wii_u_pads();  // X on the top face button, Jump on L1
     cs::Displacing d;
     cs::Marks marks;
     bool changed = false, back = false;

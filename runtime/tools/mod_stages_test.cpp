@@ -371,6 +371,9 @@ int main() {
         assert(st.warps[0].after == "heart" && st.warps[0].after_flag == 1);  // the second chest of the save group
         NativeActor na;
         assert(native_actor("chest", "", "heart_container", 1, na, w) && na.tag == "TRES" && na.name == "takara4" && (na.angle_z >> 8) == 0x08);
+        assert(native_actor("chest", "", "triforce_shard_4", 2, na, w) && na.name == "takara4" && (na.angle_z >> 8) == 0x64);
+        assert(!native_actor("chest", "", "triforce_shard_9", 2, na, w));
+        assert(native_actor("chest", "", "rupee_purple", 2, na, w) && na.name == "takara2" && (na.angle_z >> 8) == 0x05);
         auto refuse = [&](const std::string& from, const std::string& to, const std::string& part) {
             std::string text = sky;
             const size_t at = text.find(from);

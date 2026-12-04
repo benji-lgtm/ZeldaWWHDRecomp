@@ -1863,8 +1863,8 @@ static int self_test() {
     [c beginCapture:kZR mode:kCapPad];
     [w sendEvent:key_event(w, kVK_ANSI_U, @"u")];
     expect(current().keys[kZR][0] == kVK_ANSI_C, "a key does not bind while waiting for a controller");
-    [c assignPad:kPadY];
-    expect(current().pad[kZR] == kPadY && has_conflict(current(), kX), "ZR pad = Y (X's), conflict");
+    [c assignPad:kPadLB];  // X's input since Jump took the top face button
+    expect(current().pad[kZR] == kPadLB && has_conflict(current(), kX), "ZR pad = L1 (X's), conflict");
     [c clearAction:kZR slot:kSlotPad];
     expect(current().pad[kZR] == kPadNone, "clear ZR's controller input");
     // 8. options
