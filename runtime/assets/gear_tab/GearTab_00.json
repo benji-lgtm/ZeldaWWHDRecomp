@@ -271,6 +271,19 @@
    "width": 128,
    "height": 128,
    "format": "rgba8"
+  },
+  "GearShield1_00": {
+   "fill": {
+    "color": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "width": 128,
+   "height": 128,
+   "format": "rgba8"
   }
  },
  "materials": {
@@ -535,6 +548,13 @@
   "M_Shield1": {
    "textures": [
     {
+     "texture": "GearShield1_00"
+    }
+   ]
+  },
+  "M_Shield2": {
+   "textures": [
+    {
      "texture": "CollectIcon118_05^l.bflim"
     }
    ]
@@ -634,11 +654,11 @@
        "type": "window",
        "name": "W_ShieldsBand",
        "size": [
-        243,
+        339,
         124
        ],
        "translate": [
-        -447.0,
+        -399.0,
         -160
        ],
        "frame_size": [
@@ -1892,6 +1912,102 @@
         {
          "type": "text",
          "name": "T_ShieldCount1",
+         "size": [
+          60,
+          30
+         ],
+         "translate": [
+          26,
+          -30
+         ],
+         "font": "CKingMain.bffnt",
+         "font_size": [
+          22,
+          24
+         ],
+         "text": "",
+         "capacity": 4,
+         "text_position": [
+          "center",
+          "center"
+         ],
+         "line_alignment": "center",
+         "text_material": {
+          "black": [
+           36,
+           40,
+           60,
+           255
+          ],
+          "white": [
+           255,
+           255,
+           255,
+           255
+          ]
+         },
+         "visible": false
+        }
+       ]
+      },
+      {
+       "type": "null",
+       "name": "N_Shield2",
+       "size": [
+        104,
+        104
+       ],
+       "translate": [
+        -303,
+        -160
+       ],
+       "influence_alpha": true,
+       "children": [
+        {
+         "type": "picture",
+         "name": "P_ShieldDisc2",
+         "size": [
+          104,
+          104
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Disc",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ShieldWorn2",
+         "size": [
+          96,
+          96
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Worn",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ShieldIcon2",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Shield2",
+         "visible": false
+        },
+        {
+         "type": "text",
+         "name": "T_ShieldCount2",
          "size": [
           60,
           30

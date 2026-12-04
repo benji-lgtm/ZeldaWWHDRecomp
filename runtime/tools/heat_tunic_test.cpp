@@ -85,7 +85,7 @@ int main() {
         const std::vector<uint8_t> small = fit_icon(1, 1, {1, 2, 3, 255});  // never scaled up: one pixel, centred
         assert(small[(size_t(31) * kIcon + 31) * 4 + 3] == 255 && small[(size_t(31) * kIcon + 32) * 4 + 3] == 0);
     }
-    // the Gear page's cursor: rows of 6 / 3 / 2 on the left, the items' 4 x 3 grid on the right
+    // the Gear page's cursor: rows of 6 / 3 / 3 on the left, the items' 4 x 3 grid on the right
     {
         using namespace gear_tab;
         using K = gear_tab::Step::Kind;
@@ -96,10 +96,10 @@ int main() {
         for (int i = 0; i < 5; i++) assert(g.input(kRight).kind == K::Moved);
         assert(g.at().col == 5 && g.at().area() == Area::Clothes);
         assert(g.input(kDown).kind == K::Moved && g.at().col == 2 && g.at().area() == Area::Swords);  // a shorter row: its last place
-        assert(g.input(kDown).kind == K::Moved && g.at().col == 1 && g.at().area() == Area::Shields);
+        assert(g.input(kDown).kind == K::Moved && g.at().col == 2 && g.at().area() == Area::Shields);
         assert(g.input(kDown).kind == K::Blocked);
         assert(g.input(kRight).kind == K::Moved && g.at().area() == Area::Items && g.at().index() == 8);  // the grid's bottom left
-        assert(g.input(kLeft).kind == K::Moved && g.at().area() == Area::Shields && g.at().index() == 1);
+        assert(g.input(kLeft).kind == K::Moved && g.at().area() == Area::Shields && g.at().index() == 2);
         assert(g.input(kX).kind == K::Blocked && g.input(kA).kind == K::Act);
         g.input(kRight);
         assert(g.input(kX).kind == K::PutX && g.input(kY).kind == K::PutY);

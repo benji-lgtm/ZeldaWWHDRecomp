@@ -18,7 +18,7 @@ import os
 import sys
 
 NAME = "GearTab_00"
-CLOTHES, SWORDS, SHIELDS = 6, 3, 2   # swords: the Hero's Sword, the Master Sword (its power's icon), a mod's sword
+CLOTHES, SWORDS, SHIELDS = 6, 3, 3   # swords: the Hero's Sword, the Master Sword (its power's icon), a mod's sword
 ITEM_COLS, ITEM_ROWS = 4, 3
 ICON = 128                 # the picture slots' texture size (RGBA8)
 STEP = 96                  # between places of the left rows
@@ -39,7 +39,8 @@ T_CURSOR = "Crsor_00^t.bflim"          # Cursor_00: the menus' corner brackets
 T_DISC = "ItemNow_00^t.bflim"          # BtnItemIcon_00: the round glow (the game's equipped item, P_ItemNow_00)
 T_BAND = "ItemBackBase_00^t.bflim"     # MenuItem_00: the Items page's grey bands (W_ItemBase_00's frame)
 SWORD_ICONS = ["CollectIcon118_0%d^l.bflim" % i for i in range(4)]   # BtnCollectIcon_00: Hero's Sword, Master Sword's 3 powers
-SHIELD_ICONS = ["CollectIcon118_04^l.bflim", "CollectIcon118_05^l.bflim"]  # Hero's Shield, Mirror Shield
+# Hero's Shield, the Hylian Shield (equipment.h: a slot of ours the port writes its picture into), Mirror Shield
+SHIELD_ICONS = ["CollectIcon118_04^l.bflim", "GearShield1_00", "CollectIcon118_05^l.bflim"]
 GAME_ARCHIVES = ["Cursor_00", "BtnItemIcon_00", "BtnMenu_00", "BtnCollectIcon_00", "MenuItem_00"]
 
 WHITE, OUTLINE = [255, 255, 255, 255], [36, 40, 60, 255]
@@ -114,6 +115,7 @@ def description():
     textures["GearSword2_00"] = {"fill": {"color": [0, 0, 0, 0]}, "width": ICON, "height": ICON, "format": "rgba8"}
     materials["M_Sword2"] = {"textures": [{"texture": "GearSword2_00"}]}
     materials["M_Sword1"] = materials["M_Master0"]
+    textures["GearShield1_00"] = {"fill": {"color": [0, 0, 0, 0]}, "width": ICON, "height": ICON, "format": "rgba8"}
     for i, t in enumerate(SHIELD_ICONS):
         materials["M_Shield%d" % i] = {"textures": [{"texture": t}]}
 

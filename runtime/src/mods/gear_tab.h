@@ -7,7 +7,8 @@
 //   Swords   the Hero's Sword, the Master Sword (at the power it has: the save's collection bits) and a place
 //            for a mod's sword; the one he carries glows, A on another he has carries that one (the save's
 //            equipment byte; Link's model follows)
-//   Shields  the Hero's Shield and the Mirror Shield, the same way
+//   Shields  the Hero's Shield, the Hylian Shield and the Mirror Shield (equipment.h: what he has and wears, and
+//            putting one on), the same way
 //   Items    the mod items Link has (story_items.h) in a grid of twelve; A uses one (or tells about it), X / Y
 //            put it on that button
 // with the selected thing's name and description at the bottom.
@@ -28,7 +29,7 @@ struct Cpu;
 
 namespace gear_tab {
 
-inline constexpr int kClothes = 6, kSwords = 3, kShields = 2, kItemCols = 4, kItemRows = 3, kItems = kItemCols * kItemRows;
+inline constexpr int kClothes = 6, kSwords = 3, kShields = 3, kItemCols = 4, kItemRows = 3, kItems = kItemCols * kItemRows;
 inline constexpr uint32_t kA = 0x8000, kB = 0x4000, kX = 0x2000, kY = 0x1000, kPlus = 0x0008, kUp = 0x0200, kDown = 0x0100,
                           kLeft = 0x0800, kRight = 0x0400;
 

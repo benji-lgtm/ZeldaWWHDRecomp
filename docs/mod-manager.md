@@ -178,8 +178,8 @@ like the equipment screen of the Ocarina of Time remakes, on the Items page's gr
 - **Clothes**: six places for the outfits Link has (the Heat tunic mod's three, room for more);
   A puts one on (with the game's sound for setting an item) and Link changes when the menu closes.
 - **Swords** and **Shields**: the Hero's Sword, the Master Sword (at the power Link has woken in it) and a
-  place for a new sword, the Hero's Shield
-  and the Mirror Shield, with the game's own icons; the ones Link carries (and the outfit he wears) have the game's
+  place for a new sword, the Hero's Shield, the Hylian Shield (equipment, [equipment.md](equipment.md): its
+  own picture) and the Mirror Shield, with the game's own icons; the ones Link carries (and the outfit he wears) have the game's
   yellow glow behind them. A on another one Link has carries that one instead.
 - **Items**: the mod items Link has (up to twelve shown), A uses one (or tells about it), X / Y put
   it on that button. This grid takes the place of the Delivery Bag's extra pages, which are off while

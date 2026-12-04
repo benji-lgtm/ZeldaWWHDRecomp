@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "equipment.h"
 #include "game_look.h"
 #include "game_progress_host.h"
 #include "guest_addr.h"
@@ -45,9 +46,13 @@ constexpr uint32_t kUiCurrentState = 0x18, kUiPendingState = 0x14, kUiItemScreen
 // BOTTLES doesn't)
 constexpr uint32_t kLinks = 0x38, kLinkRight = 7;
 constexpr const char* kLastTab = "L_BtnMenu_02";  // BOTTLES
-// the save (dSv_player_c, cheats.cpp): the swords and shields carried (item numbers) and had (collection bits)
-constexpr uint32_t kSelectSword = 0x0E, kSelectShield = 0x0F, kCollectSwords = 0xB4, kCollectShields = 0xB5;
-constexpr uint8_t kHeroSword = 0x38, kMasterSwords[3] = {0x39, 0x3A, 0x3E}, kShieldItems[kShields] = {0x3B, 0x3C};
+// the save (dSv_player_c, cheats.cpp): the sword carried (an item number) and the swords had (collection bits)
+constexpr uint32_t kSelectSword = 0x0E, kCollectSwords = 0xB4;
+constexpr uint8_t kHeroSword = 0x38, kMasterSwords[3] = {0x39, 0x3A, 0x3E};
+// the shields' places (equipment.h: what Link has and wears, putting one on; the Hylian Shield is ours, on the
+// Hero's Shield's item, so the save's carried-shield byte can't tell them apart)
+constexpr equipment::Id kShieldIds[kShields] = {equipment::Id::kHerosShield, equipment::Id::kHylianShield, equipment::Id::kMirrorShield};
+constexpr int kHylian = 1;  // its picture is ours: GearShield1_00
 struct Named { const char* name; const char* description; };
 constexpr Named kHeroSwordName = {"Hero's Sword", "The sword Link took up on Outset Island. B swings it."};
 constexpr Named kMasterNames[3] = {
@@ -64,9 +69,6 @@ uint8_t sword_item(int i, uint8_t collected) {
     return 0;  // shortcut: the third place waits for a mod's sword; give it an item and an icon when one exists
 }
 bool is_master(uint8_t item) { return item == kMasterSwords[0] || item == kMasterSwords[1] || item == kMasterSwords[2]; }
-constexpr Named kShieldNames[kShields] = {
-    {"Hero's Shield", "Link's family shield. R holds it up."},
-    {"Mirror Shield", "A shield that throws light back where it came from."}};
 
 enum class Mode { Off, Tab, Page };
 
@@ -85,6 +87,8 @@ void (*g_after_assign)(Cpu*) = nullptr;
 std::vector<uint16_t> g_items;              // the mod items, in the grid's order
 uint16_t g_cloth_key[kClothes] = {}, g_item_key[kItems] = {};  // the item each picture slot holds (0: none written)
 std::string g_name_shown, g_desc_shown;
+std::filesystem::path g_data;               // the Story Notebook's data folder (the equipment's pictures)
+bool g_hylian_written = false;
 bool g_texts_set = false;
 
 // ---- the four tabs ----
@@ -244,6 +248,24 @@ bool icon_into(const char* fmt, int slot, uint16_t key, uint16_t& written) {
     return true;
 }
 
+// the Hylian Shield's picture (<story data>/equipment/pictures/hylian-shield.png) in its slot, once per archive
+bool hylian_picture() {
+    if (g_hylian_written) return true;
+    const equipment::Entry* e = equipment::find(equipment::Id::kHylianShield);
+    if (!e || g_data.empty()) return false;
+    static bool failed = false;
+    if (failed) return false;
+    try {
+        const guestmods::hud::Pixels px = guestmods::hud::load_png(g_data / "equipment" / "pictures", std::string(e->slug) + ".png");
+        const std::vector<uint8_t> rgba = heat_tunic::fit_icon(px.width, px.height, px.rgba, int(kIconSize));
+        g_hylian_written = !rgba.empty() && story_lyt_screen::set_texture_pixels(g_id, "GearShield1_00^l.bflim", rgba.data(), kIconSize, kIconSize);
+    } catch (const std::exception& ex) {
+        LOG("[gear] the Hylian Shield's picture can't be read: %s", ex.what());
+    }
+    if (!g_hylian_written) failed = true, LOG("[gear] the Hylian Shield has no picture: its place stays empty");
+    return g_hylian_written;
+}
+
 uint16_t cloth_key(int i) {
     if (i >= int(heat_tunic::Outfit::kCount) || !heat_tunic::enabled() || !heat_tunic::owns(heat_tunic::Outfit(i))) return 0;
     return story_items::item_key(heat_tunic::kMod, heat_tunic::info(heat_tunic::Outfit(i)).id);
@@ -277,7 +299,8 @@ void describe(const Cell& at, std::string& name, std::string& desc) {
         else name = kMasterNames[master_power(save_u8(kCollectSwords))].name, desc = kMasterNames[master_power(save_u8(kCollectSwords))].description;
         break;
     case Area::Shields:
-        if (save_u8(kCollectShields) >> i & 1) name = kShieldNames[i].name, desc = kShieldNames[i].description;
+        if (equipment::owns(kShieldIds[i]))
+            if (const equipment::Entry* e = equipment::find(kShieldIds[i])) name = e->name, desc = e->description;
         break;
     case Area::Items:
         if (size_t(i) < g_items.size())
@@ -294,6 +317,7 @@ Cell place_of(const Cell& at, float& x, float& y) {
 
 void built(Cpu* c, uint32_t) {
     for (uint16_t& k : g_cloth_key) k = 0;  // a new archive in memory: its slots are empty
+    g_hylian_written = false;
     for (uint16_t& k : g_item_key) k = 0;
     g_name_shown.clear(), g_desc_shown.clear(), g_texts_set = false;
     g_tab_dressed = false, g_tabs_root = 0;
@@ -362,8 +386,9 @@ bool frame(Cpu* c, uint32_t) {
         showf(c, "P_ClothDisc%d", i, page && at.area() == Area::Clothes && at.index() == i);
     }
     // the swords and shields: the save's collection bits, the one carried marked
-    const uint8_t swords = save_u8(kCollectSwords), shields = save_u8(kCollectShields);
-    const uint8_t sword = save_u8(kSelectSword), shield = save_u8(kSelectShield);
+    const uint8_t swords = save_u8(kCollectSwords);
+    const uint8_t sword = save_u8(kSelectSword);
+    const equipment::Id shield = equipment::worn(equipment::Category::kShield);
     for (int i = 0; i < kSwords; i++) {
         const uint8_t item = sword_item(i, swords);
         const bool has = item != 0;
@@ -375,10 +400,10 @@ bool frame(Cpu* c, uint32_t) {
         showf(c, "P_SwordDisc%d", i, page && at.area() == Area::Swords && at.index() == i);
     }
     for (int i = 0; i < kShields; i++) {
-        const bool has = shields >> i & 1;
+        const bool has = equipment::owns(kShieldIds[i]) && (i != kHylian || hylian_picture());
         showf(c, "P_ShieldIcon%d", i, has);
         pop(c, "N_Shield%d", Cell{i, 2});
-        showf(c, "P_ShieldWorn%d", i, has && shield == kShieldItems[i]);
+        showf(c, "P_ShieldWorn%d", i, has && shield == kShieldIds[i]);
         showf(c, "P_ShieldDisc%d", i, page && at.area() == Area::Shields && at.index() == i);
     }
     // the mod items
@@ -419,16 +444,25 @@ void act(Cpu* c, const Cell& at) {
         g_pop_at = at, g_pop = 10;
         LOG("[gear] %s chosen", heat_tunic::info(heat_tunic::Outfit(i)).name);
         return;
-    case Area::Swords: case Area::Shields: {  // one Link has: carried from now on (the save's equipment byte)
-        const bool sword = at.area() == Area::Swords;
+    case Area::Shields: {  // one Link has: carried from now on (equipment.cpp: Link's shield changes at once)
+        const equipment::Id id = kShieldIds[i];
+        if (!equipment::owns(id) || equipment::worn(equipment::Category::kShield) == id) return sound(c, "SE_MENU_CANCEL");
+        const equipment::Equip r = equipment::equip(id);
+        if (r != equipment::Equip::kOk) return LOG("[gear] shield not put on: %s", equipment::equip_name(r)), sound(c, "SE_MENU_CANCEL");
+        sound(c, "SE_MENU_ITEM_SET");
+        g_pop_at = at, g_pop = 10;
+        LOG("[gear] %s chosen", equipment::find(id)->name);
+        return;
+    }
+    case Area::Swords: {  // one Link has: carried from now on (the save's equipment byte)
         const uint32_t save = game_progress::save_address();
-        const uint8_t item = !save ? 0 : sword ? sword_item(i, ld8(save + kCollectSwords)) : (ld8(save + kCollectShields) >> i & 1) ? kShieldItems[i] : 0;
-        const uint32_t select = sword ? kSelectSword : kSelectShield;
+        const uint8_t item = !save ? 0 : sword_item(i, ld8(save + kCollectSwords));
+        const uint32_t select = kSelectSword;
         if (!item || ld8(save + select) == item) return sound(c, "SE_MENU_CANCEL");
         st8(save + select, item);
         sound(c, "SE_MENU_ITEM_SET");
         g_pop_at = at, g_pop = 10;
-        LOG("[gear] %s chosen", sword ? (i == 0 ? kHeroSwordName.name : "Master Sword") : kShieldNames[i].name);
+        LOG("[gear] %s chosen", i == 0 ? kHeroSwordName.name : "Master Sword");
         return;
     }
     case Area::Items: {
@@ -481,6 +515,7 @@ bool configure(const std::filesystem::path& cache_dir) {
             if (!out) return LOG("[gear] can't write %s: no Gear tab", desc.string().c_str()), false;
         }
     }
+    g_data = cache_dir.parent_path();
     const std::string archive = lyt_build::build_cached(desc, cache_dir);
     if (archive.empty()) return LOG("[gear] the layout %s can't be built: no Gear tab", kLayout), false;
     story_lyt_screen::Client client;
