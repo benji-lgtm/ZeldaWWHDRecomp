@@ -1,6 +1,7 @@
 #include "gfx/great_sea.h"
 #include "mods/map_hud.h"
 #include "mods/game_progress_host.h"
+#include "mods/equipment.h"
 #include "mods/heat_tunic.h"
 #include "mods/player_models.h"
 #include "mods/achievements_host.h"
@@ -2507,6 +2508,7 @@ extern "C" void hook_025DE788(Cpu* c) {
     editor::camera_service(c, !interp::g_hold_frame);  // the fly camera: every logic pass
     link_appearance::logic_service(c, !interp::g_hold_frame);  // the colour page's close camera (mods/link_appearance.h)
     if (!interp::g_hold_frame) heat_tunic::service(c);  // built-in Heat tunic: the burn in hot places (mods/heat_tunic.h)
+    if (!interp::g_hold_frame) equipment::service(c);  // equipment (mods/equipment.h): after the Heat tunic, whose colour it may override
     if(!interp::g_hold_frame)guestmods::maphud::finish_logic();
     guestmods::draw_frame(c,interp::executed_steps());
     g_in_execute = false;

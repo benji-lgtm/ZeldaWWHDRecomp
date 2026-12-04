@@ -64,6 +64,10 @@ inline constexpr uint8_t kRecordAppearance = 28;
 // the built-in Heat tunic (heat_tunic.h): key 0, value the outfit Link wears (heat_tunic::Outfit; none: the hero's
 // clothes) (29: the Map pins session's)
 inline constexpr uint8_t kRecordHeatTunic = 30;
+// (31: Tingle's shop upgrades, travel_tingle_rules.h, on its branch.) 32..39 left for those branches.
+// Equipment (equipment.h): granted gear, the Hylian Shield / our tunics worn, merchant connections, unique merchant
+// purchases and auction rewards, potion recipes; keys in equipment.h
+inline constexpr uint8_t kRecordEquipment = 40;
 
 inline constexpr uint16_t kItemNotebook = 1;  // the story notebook
 

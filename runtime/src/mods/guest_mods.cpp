@@ -68,6 +68,7 @@
 #include "story_notebook_layout.h"
 #include "story_mail_book.h"
 #include "story_chart.h"
+#include "equipment.h"
 #include "story_treasure.h"
 #include "story_actors.h"
 #include "story_scene_needs.h"
@@ -1617,6 +1618,31 @@ void init() {
         } catch(const std::exception& e) {LOG("[heat] the heat tunic's held model is not ready (the get shows its caption): %s",e.what());}
     }
     if(g_story_package) {
+        // the Hylian Shield's own model (equipment.cpp): the player's, put in the story data folder as
+        // equipment/hylian-shield.glb (tools/story_mods/prepare_equipment_model.py makes one), turned into the game's
+        // model format with the item models' toon material (actor_model.py); without it the shield is drawn as the
+        // Hero's Shield
+        namespace fs=std::filesystem;
+        const fs::path glb=fs::path(g_icon_cache)/"equipment"/"hylian-shield.glb";
+        std::error_code ec;
+        if(fs::is_regular_file(glb,ec)) try {
+            const std::string identity="hs"+mods::hash::sha256_file(glb.string()).substr(0,29);
+            const fs::path out=fs::path(g_icon_cache)/"equipment"/(identity+".szs");
+            if(!fs::is_regular_file(out,ec)) {
+                const auto bridge=BuildBridge::installed(std::string(),false);
+                const auto tool=fs::path(bridge.builder).parent_path().parent_path()/"story_mods"/"actor_model.py";
+                auto command=bridge.tool_python();
+                command.insert(command.end(),{tool.string(),"--glb",glb.string(),"--game",config::game_dir,"--identity",identity,"--out",out.string()});
+                const auto process=host::run_process(command);
+                if(!process.error.empty()||process.code!=0)throw std::runtime_error(process.error.empty()?process.output.substr(0,200):process.error);
+            }
+            if(!actor_model_cache::register_external(identity,out.string()))throw std::runtime_error("its archive could not be registered");
+            if(!story_item_models::declare_archive(identity))throw std::runtime_error("its archive could not be served");
+            equipment::set_shield_model(identity);
+            LOG("[equip] the Hylian Shield's model is prepared (%s)",identity.c_str());
+        } catch(const std::exception& e) {LOG("[equip] the Hylian Shield's model is not ready (drawn as the Hero's Shield): %s",e.what());}
+    }
+    if(g_story_package) {
         std::vector<item_icons::Item> icons;
         if(!g_notebook_icon.empty())icons.push_back({0,g_notebook_icon});
         for(const auto& item:story_items::installed())icons.push_back({item.key,item.icon_path});
@@ -1682,6 +1708,14 @@ void init() {
         Chain& ch=g_chains[addr];
         if(ordinal<0||ch.replace){LOG("[heat] %08X is replaced by %s: not installed",addr,ch.replace_mod.c_str());return;}
         ch.addr=addr;ch.ordinal=uint32_t(ordinal);ch.replace=fn;ch.replace_mod="the port's Heat tunic";
+        set_mod_hook_flag(ordinal);
+    });
+    // Equipment: the incoming-damage site (daPy_lk_c::setDamagePoint, equipment.h), with the story system
+    equipment::install(call_original,[](uint32_t addr,PpcFunc fn) {
+        int ordinal=ordinal_of(addr);
+        Chain& ch=g_chains[addr];
+        if(ordinal<0||ch.replace){LOG("[equip] %08X is replaced by %s: not installed",addr,ch.replace_mod.c_str());return;}
+        ch.addr=addr;ch.ordinal=uint32_t(ordinal);ch.replace=fn;ch.replace_mod="the port's Equipment";
         set_mod_hook_flag(ordinal);
     });
     // Mod charts: host replacements of the sea chart menu's story marks, only when a loaded mod uses
@@ -1927,7 +1961,7 @@ void init() {
         set_mod_hook_flag(ordinal);
     });
     story_store::set_game_calls(call_original);
-    story_store::set_progress_loaded(story_item_models::progress_loaded);
+    story_store::set_progress_loaded([]{story_item_models::progress_loaded();equipment::progress_loaded();});
     story_store::install([](uint32_t addr) {
         auto it=g_chains.find(addr);return it==g_chains.end()?std::string():it->second.replace_mod;
     },[](uint32_t addr,PpcFunc fn) {
