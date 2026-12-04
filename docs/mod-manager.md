@@ -169,7 +169,8 @@ startup; the log has `[heat]` lines.
 
 ### The Gear tab
 
-With the story system, the item menu has a fourth tab, **GEAR**, right of BOTTLES: on the tabs,
+With the story system, the item menu has a fourth tab, **GEAR**, right of BOTTLES (the game's three
+tabs are made a little smaller to fit it, and it is drawn with the game's own tab): on the tabs,
 Right from BOTTLES puts the cursor on it, and A (or Down) opens its page over the Items page, laid
 out like the equipment screen of the Ocarina of Time remakes:
 
@@ -179,7 +180,8 @@ out like the equipment screen of the Ocarina of Time remakes:
   and the Mirror Shield, with the game's own icons; the ones Link carries are marked. They are shown,
   not chosen: the game changes them in the story.
 - **Items**: the mod items Link has (up to twelve shown), A uses one (or tells about it), X / Y put
-  it on that button.
+  it on that button. This grid takes the place of the Delivery Bag's extra pages, which are off while
+  the Gear tab is there.
 
 The selected thing's name and description show at the bottom. Up from the top row or B goes back to
 the tab, Left from the tab back to BOTTLES, + closes the menu. The log has `[gear]` lines

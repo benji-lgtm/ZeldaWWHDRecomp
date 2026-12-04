@@ -1857,8 +1857,10 @@ void init() {
     story_bag::set_game_calls(call_original,[](Cpu* c,uint32_t fn,std::initializer_list<uint32_t> args){return guest_call(c,fn,args);});
     story_bag::set_after_assign(story_item_buttons::refresh_strip);  // X/Y on a bag page: the item menu's strip shows it at once
     gear_tab::set_after_assign(story_item_buttons::refresh_strip);   // ... and on the Gear tab
-    if(g_story_package&&!g_story_data.empty())story_bag::configure(std::filesystem::path(g_story_data)/"bag_page");
-    if(g_story_package&&!g_story_data.empty())gear_tab::configure(std::filesystem::path(g_story_data)/"gear_tab");  // the item menu's Gear tab (outfits, gear, mod items)
+    // the item menu's Gear tab (outfits, gear, mod items); its grid takes the place of the Delivery Bag's extra
+    // pages, which are only set up when the tab can't be
+    if(g_story_package&&!g_story_data.empty()&&!gear_tab::configure(std::filesystem::path(g_story_data)/"gear_tab"))
+        story_bag::configure(std::filesystem::path(g_story_data)/"bag_page");
     story_lyt::set_game_calls(call_original,[](Cpu* c,uint32_t fn,std::initializer_list<uint32_t> args){return guest_call(c,fn,args);});
     story_lyt::install([](uint32_t,PpcFunc){});
     story_lyt_screen::set_game_calls(call_original,[](Cpu* c,uint32_t fn,std::initializer_list<uint32_t> args){return guest_call(c,fn,args);});

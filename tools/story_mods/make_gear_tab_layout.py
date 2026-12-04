@@ -6,8 +6,9 @@ usage: make_gear_tab_layout.py [OUT.json]   (default: runtime/assets/gear_tab/Ge
 A fourth tab (GEAR) right of the game's BOTTLES tab, and its page over the Items page: the clothes (five
 places: the outfits Link has, room for more), the swords and shields (the game's Collection icons), and the
 mod items (a grid of twelve), with the selected thing's name and description at the bottom. The description
-holds no art of the game: the tab base, the cursor, the selection disc and the sword and shield icons name
-the game's own textures (the item screen's archives BtnMenu_00, Cursor_00, BtnItemIcon_00 and
+holds no art of the game: the tab is the game's own tab part (BtnMenu_00, coloured and labelled at run
+time), and the cursor, the selection disc and the sword and shield icons name
+the game's own textures (the item screen's archives Cursor_00, BtnItemIcon_00 and
 BtnCollectIcon_00, attached at run time: story_lyt_screen Client::game_archives); the outfits' and items'
 pictures are slots of our own ("fill" textures, transparent) the port writes at run time. Pane names are the
 contract with runtime/src/mods/gear_tab.cpp (and its places with gear_tab.h's grid).
@@ -26,13 +27,14 @@ LEFT_X = -520              # the first place of the left rows
 CLOTHES_Y, SWORDS_Y, SHIELDS_Y = 150, -5, -160
 ITEMS_X, ITEMS_Y = 128, 150  # the items' first place (top left)
 HEADER_DY = 62             # a row's title above its places
-TAB = (372, 318)           # the GEAR tab, right of BOTTLES (clear of the Back / OK hints)
+TAB = (335, 330)           # the GEAR tab: the fourth of the four tabs (the game's three are moved to match, gear_tab.cpp)
+TAB_SCALE = 0.8            # all four tabs' scale
+TAB_MIDDLE = -22           # the tab's middle below its pane's origin (BtnMenu_00: N_Btn_00 +70, the shadow -73 ...)
 PANEL = (20, -42, 1196, 568)  # the page: centre x, y, width, height (the Items page's paper)
 INFO_Y = -250              # the name and description
 
 T_CURSOR = "Crsor_00^t.bflim"          # Cursor_00: the menus' corner brackets
 T_DISC = "ItemNow_00^t.bflim"          # BtnItemIcon_00: the round selection disc
-T_TAB = "MenuBtnBase_00^t.bflim"       # BtnMenu_00: the tabs' base
 SWORD_ICONS = ["CollectIcon118_0%d^l.bflim" % i for i in range(4)]   # BtnCollectIcon_00: Hero's Sword, Master Sword x3
 SHIELD_ICONS = ["CollectIcon118_04^l.bflim", "CollectIcon118_05^l.bflim"]  # Hero's Shield, Mirror Shield
 GAME_ARCHIVES = ["Cursor_00", "BtnItemIcon_00", "BtnMenu_00", "BtnCollectIcon_00"]
@@ -43,7 +45,6 @@ WORN = [255, 225, 0, 255]             # the mark under what Link wears: the menu
 PAPER, PAPER_EDGE = [234, 230, 210, 255], [205, 198, 168, 255]
 PAPER_LIGHT = [250, 246, 232, 255]    # the titles' outline: barely there on the paper
 EMPTY = [200, 194, 170, 255]          # an empty place
-TAB_COLOUR = [176, 74, 200]           # the GEAR tab: purple (ITEMS blue, MAP yellow, BOTTLES green)
 
 
 def pic(name, xy, size, material, **kw):
@@ -91,8 +92,6 @@ def description():
         "M_Worn": {"textures": [{"texture": T_DISC}], "black": WORN[:3] + [0], "white": WORN},
         "M_Paper": {"textures": [{"texture": "Paper_00"}]},
         "M_Empty": {"textures": [{"texture": "Empty_00"}]},
-        "M_Tab": {"textures": [{"texture": T_TAB}], "black": TAB_COLOUR + [0], "white": TAB_COLOUR + [255]},
-        "M_TabLit": {"textures": [{"texture": T_TAB}], "black": [min(c + 50, 255) for c in TAB_COLOUR] + [0], "white": [min(c + 50, 255) for c in TAB_COLOUR] + [255]},
     }
     for i in range(CLOTHES):
         materials["M_Cloth%d" % i] = {"textures": [{"texture": "GearCloth%d_00" % i}]}
@@ -123,13 +122,14 @@ def description():
              null("N_Cursor", [LEFT_X, CLOTHES_Y], [CURSOR_SIZE, CURSOR_SIZE], [
                  {"type": "window", "name": "W_Cursor", "size": [CURSOR_SIZE, CURSOR_SIZE], "frame_size": 36,
                   "frames": [{"material": "M_Cursor"}], "content": {}, "draw_content": False}], visible=False)]
-    tab = null("N_Tab", list(TAB), [190, 70], [
-        pic("P_Tab", [0, 0], [190, 70], "M_Tab"),
-        pic("P_TabLit", [0, 0], [190, 70], "M_TabLit", visible=False),
-        text("T_Tab", [0, 2], [180, 56], [36, 40], 12, WHITE),
-        null("N_TabCursor", [0, 0], [206, 86], [
-            {"type": "window", "name": "W_TabCursor", "size": [206, 86], "frame_size": 36,
-             "frames": [{"material": "M_Cursor"}], "content": {}, "draw_content": False}], visible=False)])
+    # the tab: the game's own tab part (BtnMenu_00, as the item menu's L_BtnMenu_00..02 in MenuBtns_00), its
+    # colour and label set at run time; our cursor over it
+    tab = null("N_Tab", list(TAB), [30, 240], [
+        {"type": "parts", "name": "L_BtnMenu_03", "size": [358, 180], "translate": [0, 0], "part": "BtnMenu_00"},
+        null("N_TabCursor", [0, TAB_MIDDLE], [314, 110], [
+            {"type": "window", "name": "W_TabCursor", "size": [314, 110], "frame_size": 36,
+             "frames": [{"material": "M_Cursor"}], "content": {}, "draw_content": False}], visible=False)],
+        scale=[TAB_SCALE, TAB_SCALE])
     return {
         "name": NAME,
         "size": [1280, 720],

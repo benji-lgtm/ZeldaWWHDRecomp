@@ -332,44 +332,6 @@
     }
    ]
   },
-  "M_Tab": {
-   "textures": [
-    {
-     "texture": "MenuBtnBase_00^t.bflim"
-    }
-   ],
-   "black": [
-    176,
-    74,
-    200,
-    0
-   ],
-   "white": [
-    176,
-    74,
-    200,
-    255
-   ]
-  },
-  "M_TabLit": {
-   "textures": [
-    {
-     "texture": "MenuBtnBase_00^t.bflim"
-    }
-   ],
-   "black": [
-    226,
-    124,
-    250,
-    0
-   ],
-   "white": [
-    226,
-    124,
-    250,
-    255
-   ]
-  },
   "M_Cloth0": {
    "textures": [
     {
@@ -3178,90 +3140,38 @@
      "type": "null",
      "name": "N_Tab",
      "size": [
-      190,
-      70
+      30,
+      240
      ],
      "translate": [
-      372,
-      318
+      335,
+      330
      ],
      "influence_alpha": true,
      "children": [
       {
-       "type": "picture",
-       "name": "P_Tab",
+       "type": "parts",
+       "name": "L_BtnMenu_03",
        "size": [
-        190,
-        70
+        358,
+        180
        ],
        "translate": [
         0,
         0
        ],
-       "material": "M_Tab"
-      },
-      {
-       "type": "picture",
-       "name": "P_TabLit",
-       "size": [
-        190,
-        70
-       ],
-       "translate": [
-        0,
-        0
-       ],
-       "material": "M_TabLit",
-       "visible": false
-      },
-      {
-       "type": "text",
-       "name": "T_Tab",
-       "size": [
-        180,
-        56
-       ],
-       "translate": [
-        0,
-        2
-       ],
-       "font": "CKingMain.bffnt",
-       "font_size": [
-        36,
-        40
-       ],
-       "text": "",
-       "capacity": 12,
-       "text_position": [
-        "center",
-        "center"
-       ],
-       "line_alignment": "center",
-       "text_material": {
-        "black": [
-         36,
-         40,
-         60,
-         255
-        ],
-        "white": [
-         255,
-         255,
-         255,
-         255
-        ]
-       }
+       "part": "BtnMenu_00"
       },
       {
        "type": "null",
        "name": "N_TabCursor",
        "size": [
-        206,
-        86
+        314,
+        110
        ],
        "translate": [
         0,
-        0
+        -22
        ],
        "influence_alpha": true,
        "children": [
@@ -3269,8 +3179,8 @@
          "type": "window",
          "name": "W_TabCursor",
          "size": [
-          206,
-          86
+          314,
+          110
          ],
          "frame_size": 36,
          "frames": [
@@ -3284,6 +3194,10 @@
        ],
        "visible": false
       }
+     ],
+     "scale": [
+      0.8,
+      0.8
      ]
     }
    ]
