@@ -158,8 +158,8 @@ drawing, or a picture of your own: put `heros-clothes.png`, `heat-tunic.png` or 
 with transparency) in the story system's data folder under `heat-tunic/pictures/` (with the Mod
 Manager: `ModManager/Data/story-notebook/heat-tunic/pictures/`) and restart. The Heat Tunic is the hero's clothes in red (shown with the
 **Link's appearance** colours, not saved as his look); the Pajamas are the game's own island clothes,
-and once the menu is closed the room is made again where Link stands to change into them or out of
-them. The worn outfit and the items are kept in the save's story record,
+and Link changes into them or out of them as soon as the menu is closed (no reload: the boat and
+everything around him stay as they are). The worn outfit and the items are kept in the save's story record,
 saved when the game saves.
 
 Switching it on takes effect after a restart: the items, the chieftain's message hook

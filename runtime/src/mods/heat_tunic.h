@@ -10,8 +10,8 @@
 // their own on the Items page (heat_outfit_row.h): the Hero's Clothes, the Heat Tunic and the Pajamas (his Outset
 // Island clothes). A on one puts it on: the
 // Heat Tunic is the hero's clothes in red (link_appearance's colours), the Pajamas are the game's own
-// island clothes (daPy_lk_c::playerInit sees the hero's clothes bit cleared while Link is made, and the
-// room is reloaded where he stands). Needs the story system (the Story Notebook package and a game
+// island clothes (the player's casual flag, which the game sets in daPy_lk_c::playerInit and reads when it
+// draws Link: changed as soon as the menu closes, with no reload). Needs the story system (the Story Notebook package and a game
 // translated with --mod-hooks): its items, its message hooks and its save record.
 //
 // What a save keeps: the items (story_items) and the outfit worn (story_mail_book.h kRecordHeatTunic),
