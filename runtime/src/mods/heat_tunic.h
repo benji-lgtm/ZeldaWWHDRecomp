@@ -75,7 +75,7 @@ struct OutfitInfo {
     const char* id;    // the item's id (story_items, mod kMod)
     const char* name;  // its name on the Gear tab
     const char* description;  // lines of 40 characters at most (the get message's box wraps longer ones)
-    const char* put_on;  // the notice when it goes on
+    const char* put_on;  // the log line when it goes on
 };
 inline constexpr const char* kMod = "heat-tunic";
 inline const OutfitInfo& info(Outfit o) {

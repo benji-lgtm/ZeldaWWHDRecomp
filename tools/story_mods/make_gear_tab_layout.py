@@ -7,9 +7,9 @@ A fourth tab (GEAR) right of the game's BOTTLES tab, and its page over the Items
 places: the outfits Link has, room for more), the swords and shields (the game's Collection icons), and the
 mod items (a grid of twelve), with the selected thing's name and description at the bottom. The description
 holds no art of the game: the tab is the game's own tab part (BtnMenu_00, coloured and labelled at run
-time), and the cursor, the selection disc and the sword and shield icons name
-the game's own textures (the item screen's archives Cursor_00, BtnItemIcon_00 and
-BtnCollectIcon_00, attached at run time: story_lyt_screen Client::game_archives); the outfits' and items'
+time), and the cursor, the selection disc, the yellow glow, the rows' grey bands and the sword and shield
+icons name the game's own textures (the item screen's archives Cursor_00, BtnItemIcon_00, BtnCollectIcon_00
+and MenuItem_00, attached at run time: story_lyt_screen Client::game_archives); the outfits' and items'
 pictures are slots of our own ("fill" textures, transparent) the port writes at run time. Pane names are the
 contract with runtime/src/mods/gear_tab.cpp (and its places with gear_tab.h's grid).
 """
@@ -23,6 +23,7 @@ ITEM_COLS, ITEM_ROWS = 4, 3
 ICON = 128                 # the picture slots' texture size (RGBA8)
 STEP = 104                 # between places
 ICON_SIZE, DISC_SIZE, CURSOR_SIZE = 88, 104, 104
+GLOW_SIZE = 96             # the yellow glow behind what Link wears (the game's 138 behind its 128 icons)
 LEFT_X = -520              # the first place of the left rows
 CLOTHES_Y, SWORDS_Y, SHIELDS_Y = 150, -5, -160
 ITEMS_X, ITEMS_Y = 128, 150  # the items' first place (top left)
@@ -34,17 +35,17 @@ PANEL = (20, -42, 1196, 568)  # the page: centre x, y, width, height (the Items 
 INFO_Y = -250              # the name and description
 
 T_CURSOR = "Crsor_00^t.bflim"          # Cursor_00: the menus' corner brackets
-T_DISC = "ItemNow_00^t.bflim"          # BtnItemIcon_00: the round selection disc
+T_DISC = "ItemNow_00^t.bflim"          # BtnItemIcon_00: the round glow (the game's equipped item, P_ItemNow_00)
+T_BAND = "ItemBackBase_00^t.bflim"     # MenuItem_00: the Items page's grey bands (W_ItemBase_00's frame)
 SWORD_ICONS = ["CollectIcon118_0%d^l.bflim" % i for i in range(4)]   # BtnCollectIcon_00: Hero's Sword, Master Sword x3
 SHIELD_ICONS = ["CollectIcon118_04^l.bflim", "CollectIcon118_05^l.bflim"]  # Hero's Shield, Mirror Shield
-GAME_ARCHIVES = ["Cursor_00", "BtnItemIcon_00", "BtnMenu_00", "BtnCollectIcon_00"]
+GAME_ARCHIVES = ["Cursor_00", "BtnItemIcon_00", "BtnMenu_00", "BtnCollectIcon_00", "MenuItem_00"]
 
 WHITE, OUTLINE = [255, 255, 255, 255], [36, 40, 60, 255]
 INK = [88, 66, 36, 255]               # the titles' brown
-WORN = [255, 225, 0, 255]             # the mark under what Link wears: the menu's yellow
-PAPER, PAPER_EDGE = [234, 230, 210, 255], [205, 198, 168, 255]
+WORN = [255, 225, 0, 255]             # the glow behind what Link wears: P_ItemNow_00's yellow
+PAPER, PAPER_EDGE = [216, 220, 200, 255], [205, 198, 168, 255]  # the Items page's paper
 PAPER_LIGHT = [250, 246, 232, 255]    # the titles' outline: barely there on the paper
-EMPTY = [200, 194, 170, 255]          # an empty place
 
 
 def pic(name, xy, size, material, **kw):
@@ -70,18 +71,25 @@ def text(name, xy, size, font_size, capacity, colour, align="center", **kw):
 
 
 def place(prefix, i, xy, icon_material, worn=False):
-    kids = [pic("P_%sDisc%d" % (prefix, i), [0, 0], [DISC_SIZE, DISC_SIZE], "M_Disc", visible=False),
-            pic("P_%sEmpty%d" % (prefix, i), [0, 0], [ICON_SIZE * 0.7, ICON_SIZE * 0.7], "M_Empty"),
-            pic("P_%sIcon%d" % (prefix, i), [0, 0], [ICON_SIZE, ICON_SIZE], icon_material, visible=False)]
+    kids = [pic("P_%sDisc%d" % (prefix, i), [0, 0], [DISC_SIZE, DISC_SIZE], "M_Disc", visible=False)]
     if worn:
-        kids.append(pic("P_%sWorn%d" % (prefix, i), [0, -DISC_SIZE / 2 + 6], [18, 18], "M_Worn", visible=False))
+        kids.append(pic("P_%sWorn%d" % (prefix, i), [0, 0], [GLOW_SIZE, GLOW_SIZE], "M_Worn", visible=False))
+    kids.append(pic("P_%sIcon%d" % (prefix, i), [0, 0], [ICON_SIZE, ICON_SIZE], icon_material, visible=False))
     kids.append(text("T_%sCount%d" % (prefix, i), [26, -30], [60, 30], [22, 24], 4, WHITE, visible=False))
     return null("N_%s%d" % (prefix, i), xy, [DISC_SIZE, DISC_SIZE], kids)
 
 
+def band(name, x0, x1, y, height):
+    """the game's grey band (W_ItemBase_00: a horizontal window, its one frame the pointed end, mirrored) from the
+    place at x0 to the one at x1"""
+    cap = round(142 * height / 414)  # the game's frame width for its height
+    return {"type": "window", "name": name, "size": [x1 - x0 + DISC_SIZE + cap, height], "translate": [(x0 + x1) / 2, y],
+            "frame_size": [cap, cap, height, height], "window_flags": 0x0B, "frames": [{"material": "M_Band"}], "content": {}}
+
+
 def description():
     textures = {"Paper_00": {"fill": {"color": PAPER, "border": PAPER_EDGE, "border_width": 1}, "width": 256, "height": 128, "format": "rgba8"},
-                "Empty_00": {"fill": {"color": EMPTY}, "width": 8, "height": 8, "format": "rgba8"}}
+}
     for i in range(CLOTHES):
         textures["GearCloth%d_00" % i] = {"fill": {"color": [0, 0, 0, 0]}, "width": ICON, "height": ICON, "format": "rgba8"}
     for i in range(ITEM_COLS * ITEM_ROWS):
@@ -89,9 +97,10 @@ def description():
     materials = {
         "M_Cursor": {"textures": [{"texture": T_CURSOR}], "black": [42, 20, 6, 0], "white": WHITE},
         "M_Disc": {"textures": [{"texture": T_DISC}], "black": [255, 255, 255, 0], "white": WHITE},
-        "M_Worn": {"textures": [{"texture": T_DISC}], "black": WORN[:3] + [0], "white": WORN},
+        "M_Worn": {"textures": [{"texture": T_DISC}], "black": [0, 0, 0, 0], "white": WORN},
+        # the band's texture: 0 on its edge, 1 inside; the colours as the game's Items page shows them
+        "M_Band": {"textures": [{"texture": T_BAND}], "black": [215, 212, 184, 0], "white": [192, 197, 187, 255]},
         "M_Paper": {"textures": [{"texture": "Paper_00"}]},
-        "M_Empty": {"textures": [{"texture": "Empty_00"}]},
     }
     for i in range(CLOTHES):
         materials["M_Cloth%d" % i] = {"textures": [{"texture": "GearCloth%d_00" % i}]}
@@ -105,7 +114,12 @@ def description():
     def row(prefix, count, y, material, worn=False):
         return [place(prefix, i, [LEFT_X + i * STEP, y], material % i, worn) for i in range(count)]
 
+    item_x1 = ITEMS_X + (ITEM_COLS - 1) * STEP * 1.1
     page = [pic("P_Paper", [PANEL[0], PANEL[1]], [PANEL[2], PANEL[3]], "M_Paper"),
+            band("W_ClothesBand", LEFT_X, LEFT_X + (CLOTHES - 1) * STEP, CLOTHES_Y, 124),
+            band("W_SwordsBand", LEFT_X, LEFT_X + (SWORDS - 1) * STEP, SWORDS_Y, 124),
+            band("W_ShieldsBand", LEFT_X, LEFT_X + (SHIELDS - 1) * STEP, SHIELDS_Y, 124),
+            band("W_ItemsBand", ITEMS_X, item_x1, CLOTHES_Y - (ITEM_ROWS - 1) * STEP * 0.75, round((ITEM_ROWS - 1) * STEP * 1.5 + 124)),
             text("T_ClothesTitle", [LEFT_X - 40 + 150, CLOTHES_Y + HEADER_DY], [300, 34], [26, 28], 24, INK, "left"),
             text("T_SwordsTitle", [LEFT_X - 40 + 150, SWORDS_Y + HEADER_DY], [300, 34], [26, 28], 24, INK, "left"),
             text("T_ShieldsTitle", [LEFT_X - 40 + 150, SHIELDS_Y + HEADER_DY], [300, 34], [26, 28], 24, INK, "left"),

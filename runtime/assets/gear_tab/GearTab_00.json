@@ -8,9 +8,9 @@
   "Paper_00": {
    "fill": {
     "color": [
-     234,
-     230,
-     210,
+     216,
+     220,
+     200,
      255
     ],
     "border": [
@@ -23,19 +23,6 @@
    },
    "width": 256,
    "height": 128,
-   "format": "rgba8"
-  },
-  "Empty_00": {
-   "fill": {
-    "color": [
-     200,
-     194,
-     170,
-     255
-    ]
-   },
-   "width": 8,
-   "height": 8,
    "format": "rgba8"
   },
   "GearCloth0_00": {
@@ -306,8 +293,8 @@
     }
    ],
    "black": [
-    255,
-    225,
+    0,
+    0,
     0,
     0
    ],
@@ -318,17 +305,29 @@
     255
    ]
   },
+  "M_Band": {
+   "textures": [
+    {
+     "texture": "ItemBackBase_00^t.bflim"
+    }
+   ],
+   "black": [
+    215,
+    212,
+    184,
+    0
+   ],
+   "white": [
+    192,
+    197,
+    187,
+    255
+   ]
+  },
   "M_Paper": {
    "textures": [
     {
      "texture": "Paper_00"
-    }
-   ]
-  },
-  "M_Empty": {
-   "textures": [
-    {
-     "texture": "Empty_00"
     }
    ]
   },
@@ -535,6 +534,106 @@
        "material": "M_Paper"
       },
       {
+       "type": "window",
+       "name": "W_ClothesBand",
+       "size": [
+        563,
+        124
+       ],
+       "translate": [
+        -312.0,
+        150
+       ],
+       "frame_size": [
+        43,
+        43,
+        124,
+        124
+       ],
+       "window_flags": 11,
+       "frames": [
+        {
+         "material": "M_Band"
+        }
+       ],
+       "content": {}
+      },
+      {
+       "type": "window",
+       "name": "W_SwordsBand",
+       "size": [
+        459,
+        124
+       ],
+       "translate": [
+        -364.0,
+        -5
+       ],
+       "frame_size": [
+        43,
+        43,
+        124,
+        124
+       ],
+       "window_flags": 11,
+       "frames": [
+        {
+         "material": "M_Band"
+        }
+       ],
+       "content": {}
+      },
+      {
+       "type": "window",
+       "name": "W_ShieldsBand",
+       "size": [
+        251,
+        124
+       ],
+       "translate": [
+        -468.0,
+        -160
+       ],
+       "frame_size": [
+        43,
+        43,
+        124,
+        124
+       ],
+       "window_flags": 11,
+       "frames": [
+        {
+         "material": "M_Band"
+        }
+       ],
+       "content": {}
+      },
+      {
+       "type": "window",
+       "name": "W_ItemsBand",
+       "size": [
+        597.2,
+        436
+       ],
+       "translate": [
+        299.6,
+        -6.0
+       ],
+       "frame_size": [
+        150,
+        150,
+        436,
+        436
+       ],
+       "window_flags": 11,
+       "frames": [
+        {
+         "material": "M_Band"
+        }
+       ],
+       "content": {}
+      },
+      {
        "type": "text",
        "name": "T_ClothesTitle",
        "size": [
@@ -715,16 +814,17 @@
         },
         {
          "type": "picture",
-         "name": "P_ClothEmpty0",
+         "name": "P_ClothWorn0",
          "size": [
-          61.599999999999994,
-          61.599999999999994
+          96,
+          96
          ],
          "translate": [
           0,
           0
          ],
-         "material": "M_Empty"
+         "material": "M_Worn",
+         "visible": false
         },
         {
          "type": "picture",
@@ -738,20 +838,6 @@
           0
          ],
          "material": "M_Cloth0",
-         "visible": false
-        },
-        {
-         "type": "picture",
-         "name": "P_ClothWorn0",
-         "size": [
-          18,
-          18
-         ],
-         "translate": [
-          0,
-          -46.0
-         ],
-         "material": "M_Worn",
          "visible": false
         },
         {
@@ -824,16 +910,17 @@
         },
         {
          "type": "picture",
-         "name": "P_ClothEmpty1",
+         "name": "P_ClothWorn1",
          "size": [
-          61.599999999999994,
-          61.599999999999994
+          96,
+          96
          ],
          "translate": [
           0,
           0
          ],
-         "material": "M_Empty"
+         "material": "M_Worn",
+         "visible": false
         },
         {
          "type": "picture",
@@ -847,20 +934,6 @@
           0
          ],
          "material": "M_Cloth1",
-         "visible": false
-        },
-        {
-         "type": "picture",
-         "name": "P_ClothWorn1",
-         "size": [
-          18,
-          18
-         ],
-         "translate": [
-          0,
-          -46.0
-         ],
-         "material": "M_Worn",
          "visible": false
         },
         {
@@ -933,16 +1006,17 @@
         },
         {
          "type": "picture",
-         "name": "P_ClothEmpty2",
+         "name": "P_ClothWorn2",
          "size": [
-          61.599999999999994,
-          61.599999999999994
+          96,
+          96
          ],
          "translate": [
           0,
           0
          ],
-         "material": "M_Empty"
+         "material": "M_Worn",
+         "visible": false
         },
         {
          "type": "picture",
@@ -956,20 +1030,6 @@
           0
          ],
          "material": "M_Cloth2",
-         "visible": false
-        },
-        {
-         "type": "picture",
-         "name": "P_ClothWorn2",
-         "size": [
-          18,
-          18
-         ],
-         "translate": [
-          0,
-          -46.0
-         ],
-         "material": "M_Worn",
          "visible": false
         },
         {
@@ -1042,16 +1102,17 @@
         },
         {
          "type": "picture",
-         "name": "P_ClothEmpty3",
+         "name": "P_ClothWorn3",
          "size": [
-          61.599999999999994,
-          61.599999999999994
+          96,
+          96
          ],
          "translate": [
           0,
           0
          ],
-         "material": "M_Empty"
+         "material": "M_Worn",
+         "visible": false
         },
         {
          "type": "picture",
@@ -1065,20 +1126,6 @@
           0
          ],
          "material": "M_Cloth3",
-         "visible": false
-        },
-        {
-         "type": "picture",
-         "name": "P_ClothWorn3",
-         "size": [
-          18,
-          18
-         ],
-         "translate": [
-          0,
-          -46.0
-         ],
-         "material": "M_Worn",
          "visible": false
         },
         {
@@ -1151,16 +1198,17 @@
         },
         {
          "type": "picture",
-         "name": "P_ClothEmpty4",
+         "name": "P_ClothWorn4",
          "size": [
-          61.599999999999994,
-          61.599999999999994
+          96,
+          96
          ],
          "translate": [
           0,
           0
          ],
-         "material": "M_Empty"
+         "material": "M_Worn",
+         "visible": false
         },
         {
          "type": "picture",
@@ -1174,20 +1222,6 @@
           0
          ],
          "material": "M_Cloth4",
-         "visible": false
-        },
-        {
-         "type": "picture",
-         "name": "P_ClothWorn4",
-         "size": [
-          18,
-          18
-         ],
-         "translate": [
-          0,
-          -46.0
-         ],
-         "material": "M_Worn",
          "visible": false
         },
         {
@@ -1260,16 +1294,17 @@
         },
         {
          "type": "picture",
-         "name": "P_SwordEmpty0",
+         "name": "P_SwordWorn0",
          "size": [
-          61.599999999999994,
-          61.599999999999994
+          96,
+          96
          ],
          "translate": [
           0,
           0
          ],
-         "material": "M_Empty"
+         "material": "M_Worn",
+         "visible": false
         },
         {
          "type": "picture",
@@ -1283,20 +1318,6 @@
           0
          ],
          "material": "M_Sword0",
-         "visible": false
-        },
-        {
-         "type": "picture",
-         "name": "P_SwordWorn0",
-         "size": [
-          18,
-          18
-         ],
-         "translate": [
-          0,
-          -46.0
-         ],
-         "material": "M_Worn",
          "visible": false
         },
         {
@@ -1369,16 +1390,17 @@
         },
         {
          "type": "picture",
-         "name": "P_SwordEmpty1",
+         "name": "P_SwordWorn1",
          "size": [
-          61.599999999999994,
-          61.599999999999994
+          96,
+          96
          ],
          "translate": [
           0,
           0
          ],
-         "material": "M_Empty"
+         "material": "M_Worn",
+         "visible": false
         },
         {
          "type": "picture",
@@ -1392,20 +1414,6 @@
           0
          ],
          "material": "M_Sword1",
-         "visible": false
-        },
-        {
-         "type": "picture",
-         "name": "P_SwordWorn1",
-         "size": [
-          18,
-          18
-         ],
-         "translate": [
-          0,
-          -46.0
-         ],
-         "material": "M_Worn",
          "visible": false
         },
         {
@@ -1478,16 +1486,17 @@
         },
         {
          "type": "picture",
-         "name": "P_SwordEmpty2",
+         "name": "P_SwordWorn2",
          "size": [
-          61.599999999999994,
-          61.599999999999994
+          96,
+          96
          ],
          "translate": [
           0,
           0
          ],
-         "material": "M_Empty"
+         "material": "M_Worn",
+         "visible": false
         },
         {
          "type": "picture",
@@ -1501,20 +1510,6 @@
           0
          ],
          "material": "M_Sword2",
-         "visible": false
-        },
-        {
-         "type": "picture",
-         "name": "P_SwordWorn2",
-         "size": [
-          18,
-          18
-         ],
-         "translate": [
-          0,
-          -46.0
-         ],
-         "material": "M_Worn",
          "visible": false
         },
         {
@@ -1587,16 +1582,17 @@
         },
         {
          "type": "picture",
-         "name": "P_SwordEmpty3",
+         "name": "P_SwordWorn3",
          "size": [
-          61.599999999999994,
-          61.599999999999994
+          96,
+          96
          ],
          "translate": [
           0,
           0
          ],
-         "material": "M_Empty"
+         "material": "M_Worn",
+         "visible": false
         },
         {
          "type": "picture",
@@ -1610,20 +1606,6 @@
           0
          ],
          "material": "M_Sword3",
-         "visible": false
-        },
-        {
-         "type": "picture",
-         "name": "P_SwordWorn3",
-         "size": [
-          18,
-          18
-         ],
-         "translate": [
-          0,
-          -46.0
-         ],
-         "material": "M_Worn",
          "visible": false
         },
         {
@@ -1696,16 +1678,17 @@
         },
         {
          "type": "picture",
-         "name": "P_ShieldEmpty0",
+         "name": "P_ShieldWorn0",
          "size": [
-          61.599999999999994,
-          61.599999999999994
+          96,
+          96
          ],
          "translate": [
           0,
           0
          ],
-         "material": "M_Empty"
+         "material": "M_Worn",
+         "visible": false
         },
         {
          "type": "picture",
@@ -1719,20 +1702,6 @@
           0
          ],
          "material": "M_Shield0",
-         "visible": false
-        },
-        {
-         "type": "picture",
-         "name": "P_ShieldWorn0",
-         "size": [
-          18,
-          18
-         ],
-         "translate": [
-          0,
-          -46.0
-         ],
-         "material": "M_Worn",
          "visible": false
         },
         {
@@ -1805,16 +1774,17 @@
         },
         {
          "type": "picture",
-         "name": "P_ShieldEmpty1",
+         "name": "P_ShieldWorn1",
          "size": [
-          61.599999999999994,
-          61.599999999999994
+          96,
+          96
          ],
          "translate": [
           0,
           0
          ],
-         "material": "M_Empty"
+         "material": "M_Worn",
+         "visible": false
         },
         {
          "type": "picture",
@@ -1828,20 +1798,6 @@
           0
          ],
          "material": "M_Shield1",
-         "visible": false
-        },
-        {
-         "type": "picture",
-         "name": "P_ShieldWorn1",
-         "size": [
-          18,
-          18
-         ],
-         "translate": [
-          0,
-          -46.0
-         ],
-         "material": "M_Worn",
          "visible": false
         },
         {
@@ -1911,19 +1867,6 @@
          ],
          "material": "M_Disc",
          "visible": false
-        },
-        {
-         "type": "picture",
-         "name": "P_ItemEmpty0",
-         "size": [
-          61.599999999999994,
-          61.599999999999994
-         ],
-         "translate": [
-          0,
-          0
-         ],
-         "material": "M_Empty"
         },
         {
          "type": "picture",
@@ -2009,19 +1952,6 @@
         },
         {
          "type": "picture",
-         "name": "P_ItemEmpty1",
-         "size": [
-          61.599999999999994,
-          61.599999999999994
-         ],
-         "translate": [
-          0,
-          0
-         ],
-         "material": "M_Empty"
-        },
-        {
-         "type": "picture",
          "name": "P_ItemIcon1",
          "size": [
           88,
@@ -2101,19 +2031,6 @@
          ],
          "material": "M_Disc",
          "visible": false
-        },
-        {
-         "type": "picture",
-         "name": "P_ItemEmpty2",
-         "size": [
-          61.599999999999994,
-          61.599999999999994
-         ],
-         "translate": [
-          0,
-          0
-         ],
-         "material": "M_Empty"
         },
         {
          "type": "picture",
@@ -2199,19 +2116,6 @@
         },
         {
          "type": "picture",
-         "name": "P_ItemEmpty3",
-         "size": [
-          61.599999999999994,
-          61.599999999999994
-         ],
-         "translate": [
-          0,
-          0
-         ],
-         "material": "M_Empty"
-        },
-        {
-         "type": "picture",
          "name": "P_ItemIcon3",
          "size": [
           88,
@@ -2291,19 +2195,6 @@
          ],
          "material": "M_Disc",
          "visible": false
-        },
-        {
-         "type": "picture",
-         "name": "P_ItemEmpty4",
-         "size": [
-          61.599999999999994,
-          61.599999999999994
-         ],
-         "translate": [
-          0,
-          0
-         ],
-         "material": "M_Empty"
         },
         {
          "type": "picture",
@@ -2389,19 +2280,6 @@
         },
         {
          "type": "picture",
-         "name": "P_ItemEmpty5",
-         "size": [
-          61.599999999999994,
-          61.599999999999994
-         ],
-         "translate": [
-          0,
-          0
-         ],
-         "material": "M_Empty"
-        },
-        {
-         "type": "picture",
          "name": "P_ItemIcon5",
          "size": [
           88,
@@ -2481,19 +2359,6 @@
          ],
          "material": "M_Disc",
          "visible": false
-        },
-        {
-         "type": "picture",
-         "name": "P_ItemEmpty6",
-         "size": [
-          61.599999999999994,
-          61.599999999999994
-         ],
-         "translate": [
-          0,
-          0
-         ],
-         "material": "M_Empty"
         },
         {
          "type": "picture",
@@ -2579,19 +2444,6 @@
         },
         {
          "type": "picture",
-         "name": "P_ItemEmpty7",
-         "size": [
-          61.599999999999994,
-          61.599999999999994
-         ],
-         "translate": [
-          0,
-          0
-         ],
-         "material": "M_Empty"
-        },
-        {
-         "type": "picture",
          "name": "P_ItemIcon7",
          "size": [
           88,
@@ -2671,19 +2523,6 @@
          ],
          "material": "M_Disc",
          "visible": false
-        },
-        {
-         "type": "picture",
-         "name": "P_ItemEmpty8",
-         "size": [
-          61.599999999999994,
-          61.599999999999994
-         ],
-         "translate": [
-          0,
-          0
-         ],
-         "material": "M_Empty"
         },
         {
          "type": "picture",
@@ -2769,19 +2608,6 @@
         },
         {
          "type": "picture",
-         "name": "P_ItemEmpty9",
-         "size": [
-          61.599999999999994,
-          61.599999999999994
-         ],
-         "translate": [
-          0,
-          0
-         ],
-         "material": "M_Empty"
-        },
-        {
-         "type": "picture",
          "name": "P_ItemIcon9",
          "size": [
           88,
@@ -2864,19 +2690,6 @@
         },
         {
          "type": "picture",
-         "name": "P_ItemEmpty10",
-         "size": [
-          61.599999999999994,
-          61.599999999999994
-         ],
-         "translate": [
-          0,
-          0
-         ],
-         "material": "M_Empty"
-        },
-        {
-         "type": "picture",
          "name": "P_ItemIcon10",
          "size": [
           88,
@@ -2956,19 +2769,6 @@
          ],
          "material": "M_Disc",
          "visible": false
-        },
-        {
-         "type": "picture",
-         "name": "P_ItemEmpty11",
-         "size": [
-          61.599999999999994,
-          61.599999999999994
-         ],
-         "translate": [
-          0,
-          0
-         ],
-         "material": "M_Empty"
         },
         {
          "type": "picture",

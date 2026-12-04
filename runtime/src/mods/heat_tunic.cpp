@@ -91,7 +91,6 @@ void put_on(Outfit o) {
     if (!wear(book, o)) return LOG("[heat] the outfit could not be kept (no room in the save's story record)");
     g_worn = uint8_t(o);
     LOG("[heat] %s", info(o).put_on);
-    ss::notice(info(o).put_on);
 }
 }  // namespace
 

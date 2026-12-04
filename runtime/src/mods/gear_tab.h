@@ -3,7 +3,7 @@
 // tools/story_mods/make_gear_tab_layout.py). The page shows, in the manner of the Ocarina of Time remakes'
 // equipment screen:
 //   Clothes  five places: the outfits Link has (the Heat tunic mod, heat_tunic.h), room for more; A puts one on
-//            (Link changes when the menu closes)
+//            (Link changes when the menu closes; the one worn has the game's yellow glow)
 //   Swords   the Hero's Sword and the Master Sword's three powers (the save's collection bits); the one he
 //            carries marked
 //   Shields  the Hero's Shield and the Mirror Shield, the same way
@@ -12,9 +12,10 @@
 // with the selected thing's name and description at the bottom.
 //
 // The game's tabs are its focus elements L_BtnMenu_00..02 (ITEMS, MAP, BOTTLES); Right on BOTTLES (which has
-// nothing to its right) puts the cursor on GEAR. There Left gives the cursor back to BOTTLES, A or Down opens
-// the page, B closes the menu as the game's tabs do. On the page the cross (or the stick) moves, Up from the
-// top row or B goes back to the tab. While the tab or the page has the cursor the game sees an idle
+// nothing to its right) puts the cursor on GEAR; as on the game's tabs the page shown doesn't change until A
+// opens the Gear page (then Down from the tab goes back into it; before, Down goes into the Items page, from
+// BOTTLES). Left or B gives the cursor back to BOTTLES and the Items page. On the page the cross (or the stick)
+// moves, Up from the top row or B goes back to the tab. While the tab or the page has the cursor the game sees an idle
 // controller (+ still closes the menu) and its own cursor isn't drawn.
 #pragma once
 #include <cstdint>

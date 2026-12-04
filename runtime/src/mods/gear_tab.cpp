@@ -64,6 +64,8 @@ story_lyt_screen::Id g_id = -1;
 bool g_configured = false;
 Page g_page;
 std::atomic<Mode> g_mode{Mode::Off};
+std::atomic<bool> g_open{false};            // the Gear page is the page shown (A on GEAR), the cursor on it or the tab
+int g_pop_slot = -1, g_pop = 0;             // the outfit just put on, and the frames left of its pop
 std::atomic<bool> g_swallow_stick{false};   // the stick, until it is back in the middle, after we let go
 std::atomic<uint32_t> g_swallow{0};         // buttons held when we let go: the game gets them once released
 uint32_t g_prev = 0;
@@ -315,13 +317,15 @@ bool frame(Cpu* c, uint32_t) {
         g_texts_set = true;
     }
     {
-        const float k = mode == Mode::Off ? kTabScale : kTabScale * 1.08f;  // the tab with the cursor stands out, as the game's
-        story_lyt_screen::set_translate(pane(c, "N_Tab"), 335, mode == Mode::Off ? kTabY : kTabY - 16);  // ... and drops a little
+        const bool open = g_open.load(std::memory_order_relaxed);
+        const float k = open ? kTabScale * 1.08f : kTabScale;  // the tab of the page shown stands out, as the game's
+        story_lyt_screen::set_translate(pane(c, "N_Tab"), 335, open ? kTabY - 16 : kTabY);  // ... and drops a little
         if (const uint32_t t = pane(c, "N_Tab")) st32(t + kPaneScale, f32_as_u32(k)), st32(t + kPaneScale + 4, f32_as_u32(k));
     }
     show(c, "N_TabCursor", mode == Mode::Tab);
-    show(c, "N_Page", mode != Mode::Off);
-    if (mode == Mode::Off) return true;  // the tab alone, beside the game's
+    const bool open = g_open.load(std::memory_order_relaxed);
+    show(c, "N_Page", open);
+    if (!open) return true;  // the tab alone, beside the game's
     const Cell at = g_page.at();
     const bool page = mode == Mode::Page;
     // the clothes
@@ -329,8 +333,14 @@ bool frame(Cpu* c, uint32_t) {
     for (int i = 0; i < kClothes; i++) {
         const uint16_t key = cloth_key(i);
         const bool has = key && icon_into("GearCloth%d_00^l.bflim", i, key, g_cloth_key[i]);
-        showf(c, "P_ClothIcon%d", i, has), showf(c, "P_ClothEmpty%d", i, !has);
+        showf(c, "P_ClothIcon%d", i, has);
         showf(c, "P_ClothWorn%d", i, has && worn == i);
+        char nm[16];
+        snprintf(nm, sizeof nm, "N_Cloth%d", i);
+        if (const uint32_t n = pane(c, nm)) {  // the outfit just put on pops, as the game's icons do when chosen
+            const float k = i == g_pop_slot && g_pop > 0 ? 1.0f + 0.25f * std::sin(3.14159f * g_pop / 10.0f) : 1.0f;
+            st32(n + kPaneScale, f32_as_u32(k)), st32(n + kPaneScale + 4, f32_as_u32(k));
+        }
         showf(c, "P_ClothDisc%d", i, page && at.area() == Area::Clothes && at.index() == i);
     }
     // the swords and shields: the save's collection bits, the one carried marked
@@ -338,13 +348,13 @@ bool frame(Cpu* c, uint32_t) {
     const uint8_t sword = save_u8(kSelectSword), shield = save_u8(kSelectShield);
     for (int i = 0; i < kSwords; i++) {
         const bool has = swords >> i & 1;
-        showf(c, "P_SwordIcon%d", i, has), showf(c, "P_SwordEmpty%d", i, !has);
+        showf(c, "P_SwordIcon%d", i, has);
         showf(c, "P_SwordWorn%d", i, has && sword == kSwordItems[i]);
         showf(c, "P_SwordDisc%d", i, page && at.area() == Area::Swords && at.index() == i);
     }
     for (int i = 0; i < kShields; i++) {
         const bool has = shields >> i & 1;
-        showf(c, "P_ShieldIcon%d", i, has), showf(c, "P_ShieldEmpty%d", i, !has);
+        showf(c, "P_ShieldIcon%d", i, has);
         showf(c, "P_ShieldWorn%d", i, has && shield == kShieldItems[i]);
         showf(c, "P_ShieldDisc%d", i, page && at.area() == Area::Shields && at.index() == i);
     }
@@ -352,7 +362,7 @@ bool frame(Cpu* c, uint32_t) {
     for (int i = 0; i < kItems; i++) {
         const uint16_t key = size_t(i) < g_items.size() ? g_items[i] : 0;
         const bool has = key && icon_into("GearItem%d_00^l.bflim", i, key, g_item_key[i]);
-        showf(c, "P_ItemIcon%d", i, has), showf(c, "P_ItemEmpty%d", i, !has);
+        showf(c, "P_ItemIcon%d", i, has);
         showf(c, "P_ItemDisc%d", i, page && at.area() == Area::Items && at.index() == i);
         const unsigned n = key ? story_items::count(key) : 0;
         char tn[24];
@@ -360,6 +370,7 @@ bool frame(Cpu* c, uint32_t) {
         show(c, tn, has && n > 1);
         if (has && n > 1) text(c, tn, std::to_string(n));
     }
+    if (g_pop > 0) g_pop--;
     // the cursor and what it is on
     show(c, "N_Cursor", page);
     std::string name, desc;
@@ -381,7 +392,8 @@ void act(Cpu* c, const Cell& at) {
     case Area::Clothes:
         if (!cloth_key(i) || heat_tunic::worn_now() == heat_tunic::Outfit(i)) return sound(c, "SE_MENU_CANCEL");
         heat_tunic::request_wear(heat_tunic::Outfit(i));
-        sound(c, "SE_MENU_DECIDE");
+        sound(c, "SE_MENU_ITEM_SET");  // the game's sound when an item goes on a button
+        g_pop_slot = i, g_pop = 10;
         LOG("[gear] %s chosen", heat_tunic::info(heat_tunic::Outfit(i)).name);
         return;
     case Area::Swords: case Area::Shields: return sound(c, "SE_MENU_CANCEL");  // shown, not chosen: the game changes them
@@ -405,7 +417,7 @@ void put(Cpu* c, const Cell& at, int button) {
     if (story_items::act(key, story_items::Action::Assign, -1) && story_items::act(key, story_items::Action::Assign, button)) {
         LOG("[gear] item %04X on %s", key, button == 0 ? "X" : "Y");
         if (g_after_assign) g_after_assign(c);
-        sound(c, "SE_MENU_DECIDE");
+        sound(c, "SE_MENU_ITEM_SET");
     } else {
         LOG("[gear] item %04X not put on a button: %s", key, story_items::reason().c_str());
         sound(c, "SE_MENU_CANCEL");
@@ -413,7 +425,7 @@ void put(Cpu* c, const Cell& at, int button) {
 }
 
 void let_go(const input::PadState& p) {
-    g_mode = Mode::Off;
+    g_mode = Mode::Off, g_open = false;
     g_swallow.store(p.buttons, std::memory_order_relaxed);  // the button that let go never reaches the game
     g_swallow_stick = true;
 }
@@ -443,7 +455,7 @@ bool configure(const std::filesystem::path& cache_dir) {
     client.owner = "the Gear tab";
     client.order = -2;                 // below the bag's pages and the notebook
     client.draw_hides_cursor = false;  // the game's cursor stays while it is on the game's own
-    client.game_archives = {"Cursor_00", "BtnItemIcon_00", "BtnMenu_00", "BtnCollectIcon_00"};
+    client.game_archives = {"Cursor_00", "BtnItemIcon_00", "BtnMenu_00", "BtnCollectIcon_00", "MenuItem_00"};
     client.anims = {{"Breathe", "G_Cursor", 0}};
     client.built = built;
     client.frame = frame;
@@ -470,7 +482,7 @@ void pad(input::PadState& p, Cpu* c) {
     const Menu m = read_menu();
     Mode mode = g_mode.load(std::memory_order_relaxed);
     if (mode != Mode::Off && !m.items_page) {  // the menu closed (or a state load): we let go
-        g_mode = Mode::Off;
+        g_mode = Mode::Off, g_open = false;
         LOG("[gear] the item menu's Items page went: the Gear tab lets go");
         return;
     }
@@ -485,7 +497,7 @@ void pad(input::PadState& p, Cpu* c) {
         }
         // Right on BOTTLES (nothing to its right): the cursor on GEAR
         if (m.items_page && m.still && m.on_last_tab && (pressed & kRight) && !(pressed & ~kRight)) {
-            g_mode = Mode::Tab;
+            g_mode = Mode::Tab, g_open = false;  // only the cursor: A opens the page, as on the game's tabs
             g_items = grid_items();
             sound(c, "SE_MENU_CURSOR");
             LOG("[gear] the cursor is on the Gear tab");
@@ -494,7 +506,7 @@ void pad(input::PadState& p, Cpu* c) {
         return;
     }
     if (pressed & kPlus) {  // + closes the menu, as on the game's tabs
-        g_mode = Mode::Off;
+        g_mode = Mode::Off, g_open = false;
         return;
     }
     if (mode == Mode::Tab) {
@@ -502,12 +514,21 @@ void pad(input::PadState& p, Cpu* c) {
             let_go(p);
             sound(c, "SE_MENU_CURSOR");
             LOG("[gear] the cursor is back on the game's tabs");
-        } else if (pressed & (kA | kDown)) {
-            g_items = grid_items();
-            g_page.reset();
+        } else if ((pressed & kA) || ((pressed & kDown) && g_open.load(std::memory_order_relaxed))) {
+            if (!g_open.load(std::memory_order_relaxed)) {
+                g_items = grid_items();
+                g_page.reset();
+                g_open = true;
+                sound(c, "SE_MENU_TAB_SWITCH");
+                LOG("[gear] the Gear page opens (%zu mod items)", g_items.size());
+            } else {
+                sound(c, "SE_MENU_CURSOR");
+            }
             g_mode = Mode::Page;
-            sound(c, "SE_MENU_DECIDE");
-            LOG("[gear] the Gear page opens (%zu mod items)", g_items.size());
+        } else if (pressed & kDown) {  // GEAR only had the cursor: down into the Items page, from BOTTLES as the game goes
+            g_mode = Mode::Off;
+            LOG("[gear] the cursor goes down into the Items page");
+            return;  // the game gets the press
         }
     } else {
         const Step s = g_page.input(pressed);
@@ -540,7 +561,7 @@ void mute(input::PadState& p) {
 void set_after_assign(void (*after)(Cpu*)) { g_after_assign = after; }
 
 void state_loaded() {
-    g_mode = Mode::Off, g_page.reset();
+    g_mode = Mode::Off, g_open = false, g_page.reset(), g_pop = 0;
     for (uint16_t& k : g_cloth_key) k = 0;
     for (uint16_t& k : g_item_key) k = 0;
     g_name_shown.clear(), g_desc_shown.clear(), g_texts_set = false;
