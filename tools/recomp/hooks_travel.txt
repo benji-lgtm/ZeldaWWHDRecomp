@@ -17,5 +17,3 @@
 0205A608  # daAuction_c lot taken (entry): lot 4 (Tingle's Compass) is taken when the save owns the Compass
 02059A44  # daAuction_c gives the won lot: lot 4 marks the Compass get
 0254DA38  # execItemGet(itemNo): the auction's Compass item grants Tingle's Compass, not a dungeon compass
-022B48D0  # daNpc_P1_c::talkAction: Gonzo's first line when he hands over the Swift Sail (step 0 -> +0x7D4)
-022B205C  # daNpc_P1_c::getNextMsgNo(this, set): Gonzo's monologue in order, then the end (-1)

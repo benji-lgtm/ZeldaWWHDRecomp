@@ -95,9 +95,9 @@ int main() {
         for (Screen sc : {Screen::kMenu, Screen::kList}) assert(!compose(box(Shop{sc}, 0xFF)).empty());
     }
 
-    // Gonzo's words: each a box of at most 3 lines of at most 42 characters, valid game text
-    for (const char* line : kGonzoLines) {
-        const std::string t = line;
+    // the King of Red Lions' gift line: one box of at most 3 lines of at most 42 characters, valid game text
+    {
+        const std::string t = kGiftLine;
         size_t lines = 1, width = 0, widest = 0;
         for (char ch : t) ch == '\n' ? (lines++, width = 0) : (widest = std::max(widest, ++width));
         assert(lines <= 3 && widest <= 42);
