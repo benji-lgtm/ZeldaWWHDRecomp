@@ -1,0 +1,21 @@
+# Travel and Tingle overhaul (runtime/src/mods/travel_tingle.cpp, docs/travel-tingle.md). With each mod off,
+# every hook runs only the original code.
+@0259B9F0 # magic meter move (0259B698): `add r0, r7, r0`, r0 = pending magic change: Magic efficiency scales spending
+025F50E8  # message manager getMessage: our text for an armed message number (KoRL line, gift, Tingle's shop)
+0273A2E8  # MSBT text(msbt, index): the armed replacement while it is shown
+02477A24  # daShip_c::execute: free deciphering (KoRL line) and the Swift Sail gift are ordered in a free moment
+024731BC  # daShip_c::checkForceMessage: the game's own forced line goes first (read only)
+024749DC  # daShip_c::procTalk_init: our talk shows the carrier line 0x5DF with his words; charts deciphered then
+@02479748 # daShip_c::execute: after a shot, the reload wait (r6 = 29): Quick-Load shortens it
+@0247970C # daShip_c::execute: the cannonball's speedF / speed.y are set (r20 = ball): Quick-Load scales them
+@020C6270 # bomb explode init: blast radius (f1 = 200, r27 = bomb): Heavy Shells widens it for the cannonball
+@020C7D4C # bomb explode (second path): the same (r30 = bomb)
+@023C7274 # gunboat (Oship) bomb hit: stb of its new health (r6): Heavy Shells takes one more
+@0211E150 # Big Octo eye hit: r9 = AT bits: Heavy Shells lets bombs take its 2-damage path
+022EB24C  # daTc (Tingle, Tingle Tower) getMsg: his "bring me a chart" opens the shop instead
+022EB35C  # daTc next message (this, u32* msg): the shop's screens and purchases (0xF show *msg, 0x10 end)
+0205A608  # daAuction_c lot taken (entry): lot 4 (Tingle's Compass) is taken when the save owns the Compass
+02059A44  # daAuction_c gives the won lot: lot 4 marks the Compass get
+0254DA38  # execItemGet(itemNo): the auction's Compass item grants Tingle's Compass, not a dungeon compass
+022B48D0  # daNpc_P1_c::talkAction: Gonzo's first line when he hands over the Swift Sail (step 0 -> +0x7D4)
+022B205C  # daNpc_P1_c::getNextMsgNo(this, set): Gonzo's monologue in order, then the end (-1)

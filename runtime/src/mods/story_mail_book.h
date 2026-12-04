@@ -61,6 +61,9 @@ inline constexpr uint8_t kRecordLongName = 27;
 // Link's appearance for the save file (link_appearance.h): key i the record's byte i (link_appearance::encode), key
 // 0x100 its length
 inline constexpr uint8_t kRecordAppearance = 28;
+// (29: map pins, runtime/src/mods/map_pins.h)
+// Tingle's shop upgrades (travel_tingle_rules.h): key 0, value the Upgrade bits
+inline constexpr uint8_t kRecordTingleShop = 30;
 
 inline constexpr uint16_t kItemNotebook = 1;  // the story notebook
 

@@ -2,6 +2,7 @@
 #include "mods/game_progress_host.h"
 #include "mods/player_models.h"
 #include "mods/achievements_host.h"
+#include "mods/travel_tingle.h"
 #include "interp.h"
 #include "interp_prerun_cams.h"
 #include "dsweep.h"
@@ -2140,6 +2141,7 @@ extern "C" void hook_0203593C(Cpu* c) {
         test_aids::logic_step(g_logic_steps);
         mods::play_context_step();  // once per full logic step (the context buttons' reading)
         game_progress::service(c);  // built-in Game progress: the count of the save in play (off: nothing read)
+        travel_tingle::service(c);   // the travel and Tingle mods: which save file is played
         achievements::service(c);   // built-in Achievements: the check once a second, the pop-up (off: nothing read)
     }
     if (!enabled()) {

@@ -2,6 +2,7 @@
 #include "packages.h"
 #include "mods.h"
 #include "climb.h"
+#include "travel_tingle.h"
 #include "game_progress_host.h"
 #include "achievements_host.h"
 #include "../overlay/hostui.h"
@@ -69,6 +70,22 @@ const Entry catalogue[] = {
     {"auto-wind", "Automatic wind", "Gameplay",
      "Makes the normal sail behave like the Swift Sail: the wind always blows the way the boat is heading.",
      "WWHD_MOD_AUTO_WIND", auto_wind, set_auto_wind},
+    {"swift-sail-gift", "Swift Sail from Tetra's pirates", "Gameplay",
+     "At the second Forsaken Fortress, after the crew's rescue scene, Gonzo gives Link the Swift Sail from Tetra. A save "
+     "file past that point without it gets it the next time Link boards the boat. The Windfall auction offers Tingle's Compass instead.",
+     "WWHD_MOD_SWIFT_SAIL_GIFT", travel_tingle::swift_sail_gift, travel_tingle::set_swift_sail_gift},
+    {"free-decipher", "Free Triforce Chart deciphering", "Gameplay",
+     "The King of Red Lions translates every Triforce Chart Link has the next time he boards the boat. No Rupees, no "
+     "visit to Tingle; the chart screen, the salvage light and the shard's chest work as after Tingle's deciphering.",
+     "WWHD_MOD_FREE_DECIPHER", travel_tingle::free_decipher, travel_tingle::set_free_decipher},
+    {"tingle-shop", "Tingle's upgrade shop", "Gameplay",
+     "Talk to Tingle at Tingle Tower to buy upgrades: Quick-Load and Heavy Shells for the boat's cannon, Magic "
+     "efficiency (half the magic spent) and Tingle's Compass. Kept per save file.",
+     "WWHD_MOD_TINGLE_SHOP", travel_tingle::tingle_shop, travel_tingle::set_tingle_shop},
+    {"tingle-compass", "Tingle's Compass ping", "Gameplay",
+     "Once you own Tingle's Compass (Tingle's shop or the Windfall auction), a pink ring flashes at the top of the "
+     "screen near a Heart Piece you have not collected, faster as you get closer.",
+     "WWHD_MOD_TINGLE_COMPASS", travel_tingle::tingle_compass, travel_tingle::set_tingle_compass},
     {"jump-anywhere", "Jump anywhere", "Gameplay",
      "Jump from standing or running with a button (default L), optionally once more in the air. "
      "Can also turn off the automatic jumps off ledges.",

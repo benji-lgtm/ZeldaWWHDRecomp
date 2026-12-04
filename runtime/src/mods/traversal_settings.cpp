@@ -15,6 +15,7 @@
 //   WWHD_MOD_LEAF_RISE=1       Deku Leaf: wave to rise (WWHD_MOD_LEAF_HEIGHT=100 its height, percent)
 #include "mods.h"
 #include "traversal.h"
+#include "travel_tingle.h"
 
 #include <algorithm>
 #include <atomic>
@@ -111,3 +112,21 @@ float traversal_anim_factor(uint32_t proc) {
 }
 
 }  // namespace mods
+
+// ---- the travel and Tingle overhaul's switches (travel_tingle.h; kept here so the manager tests link them) ----
+namespace travel_tingle {
+namespace {
+std::atomic<bool> g_swift_gift{mods::env_on("WWHD_MOD_SWIFT_SAIL_GIFT")};
+std::atomic<bool> g_decipher{mods::env_on("WWHD_MOD_FREE_DECIPHER")};
+std::atomic<bool> g_shop{mods::env_on("WWHD_MOD_TINGLE_SHOP")};
+std::atomic<bool> g_compass{mods::env_on("WWHD_MOD_TINGLE_COMPASS")};
+}  // namespace
+bool swift_sail_gift() { return g_swift_gift.load(std::memory_order_relaxed); }
+void set_swift_sail_gift(bool on) { g_swift_gift = on; }
+bool free_decipher() { return g_decipher.load(std::memory_order_relaxed); }
+void set_free_decipher(bool on) { g_decipher = on; }
+bool tingle_shop() { return g_shop.load(std::memory_order_relaxed); }
+void set_tingle_shop(bool on) { g_shop = on; }
+bool tingle_compass() { return g_compass.load(std::memory_order_relaxed); }
+void set_tingle_compass(bool on) { g_compass = on; }
+}  // namespace travel_tingle
