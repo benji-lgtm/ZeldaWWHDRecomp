@@ -808,6 +808,12 @@ no_dump:
             last_pass = g_passes;
         }
     }
+    // the realistic sea (great_sea_sea_ocean.h) draws its own surface: the cel crest sprites would sit on it
+    // as flat white shapes (split view keeps them, for the cel half). The draw only paints the sprites; the
+    // sea fog it switches to is switched back inside it.
+    if (great_sea::mode() == great_sea::Mode::GreatSea && great_sea::ocean_mode_env().strength >= 0.5f &&
+        !great_sea::ocean_mode_env().split)
+        return;
     f_02582500_orig(c);
 }
 
@@ -1815,13 +1821,32 @@ bool fx_sea_scroll(uint32_t pk, bool blended, float t, float& y) {
 
 // daSea_packet_c::CalcFlatInter: wave strength (+0x130, 0 = flat near islands, 1 = open sea)
 // test aid: WWHD_SEA_WAVES=1 forces full waves everywhere (to check the wave blending on Outset)
+// The realistic sea (great_sea_sea_ocean.h) raises the swell: the flat factor scales the 65x65 height table that
+// both the sea mesh and daSea_calcWave (boat, actors, Link swimming) read, so the surface really rises and falls and
+// everything rides it; 0 near islands stays 0 (landings keep still water). The game's own value is put back before
+// each call (it eases from it), so the gain never compounds. WWHD_GREAT_SEA_SWELL=x sets the gain (1 = the game's).
 extern "C" void hook_0246BD4C(Cpu* c) {
     static const bool force = getenv("WWHD_SEA_WAVES") != nullptr;
+    static const float gain = [] {
+        const great_sea::OceanMode m = great_sea::ocean_mode_env();
+        const char* e = getenv("WWHD_GREAT_SEA_SWELL");
+        if (e) return std::clamp(float(atof(e)), 0.0f, 8.0f);
+        return m.strength >= 0.5f && !m.split ? 2.0f : 1.0f;  // (x3 sinks the camera into the troughs)
+    }();
+    static uint32_t scaled_pk = 0;
+    static float game_flat = 0;
     uint32_t pk = c->r[3];
+    if (pk == scaled_pk) stf32(pk + 0x130, game_flat);
     f_0246BD4C_orig(c);
     if (force) {
         stf32(pk + 0x130, 1.0f);  // flat inter
         stf32(pk + 0xF0 + 0x24, 1.0f);  // daSea_WaveInfo::mCurScale (eases to the area's wave height)
+    }
+    scaled_pk = 0;
+    if (gain != 1.0f && great_sea::mode() == great_sea::Mode::GreatSea) {
+        game_flat = float(ldf32(pk + 0x130));
+        stf32(pk + 0x130, game_flat * gain);
+        scaled_pk = pk;
     }
 }
 

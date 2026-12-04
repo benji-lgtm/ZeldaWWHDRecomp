@@ -711,7 +711,7 @@ inline const char* shader_glsl_prefix() {
            "layout(set=0,binding=0) uniform sampler2D sceneImg;\n"
            "layout(set=0,binding=1) uniform sampler2D depthImg;\n"
            "layout(set=0,binding=2) uniform GX { vec4 k0; vec4 k1; vec4 k2; vec4 e0; vec4 e1; vec4 e2; vec4 e3; vec4 e4; vec4 e5;"
-           " vec4 e6; vec4 e7; vec4 e8; vec4 e9; vec4 e10; vec4 e11; } gx;\n"
+           " vec4 e6; vec4 e7; vec4 e8; vec4 e9; vec4 e10; vec4 e11; vec4 e12; } gx;\n"
            "layout(location=0) out vec4 result;\n"
            "layout(push_constant) uniform PC { vec4 v0; vec4 v1; vec4 v2; vec4 v3; vec4 v4; vec4 v5; vec4 v6; vec4 v7; } pc;\n"
            // the scene and depth from shared code (great_sea_sea.h): globals here, so the parameter is a placeholder
@@ -779,7 +779,7 @@ void main() {
         }
         s.s2.w = gss_shafts(sum, uv, s, aspect);
     }
-    GSSea sea = GSSea(gx.e0, gx.e1, gx.e2, gx.e3, gx.e4, gx.e5, gx.e6, gx.e7, gx.e8, gx.e9, gx.e10, gx.e11);  // the sea block (great_sea_sea.h)
+    GSSea sea = GSSea(gx.e0, gx.e1, gx.e2, gx.e3, gx.e4, gx.e5, gx.e6, gx.e7, gx.e8, gx.e9, gx.e10, gx.e11, gx.e12);  // the sea block (great_sea_sea.h)
     vec4 fTag = vec4(0.0);
     vec4 fDepth = vec4(1.0);
     if (tags && p.v3.w > 0.0 && gs_tag(c.a) == 2) {  // foam: four diagonal neighbours of open water

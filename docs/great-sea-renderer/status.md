@@ -350,6 +350,51 @@ glint boost halved. `WWHD_GREAT_SEA_GLINT` still scales the theme (0: the plain 
 Dragon Roost with the game's own moon low ahead (the moon there was high behind the camera, so the path was
 forced ahead instead), storms at sea, `WWHD_GREAT_SEA_GLINT=0` / `2` visually.
 
+## Realistic sea prototype (tenth session)
+
+- **What**: `great_sea_sea_ocean.h`, row 12 of SeaUniforms, off by default. `WWHD_GREAT_SEA_OCEAN=1` replaces the cel
+  sea's shading on open water (shore body, reflect, waves, glint) with a procedural ocean evaluated where the view ray
+  meets the game's own water (so the game's swell keeps the shape and the boat floats as before); `=split` draws the
+  cel sea on the left half and the realistic sea on the right (one frame, for comparisons). Shore foam, the wake and
+  the weather still run on top. Metal and Vulkan share the shader text (the GLSL compiles); only Metal was looked at.
+- **How**: 5 smooth swells (1500 down to 390 units) and 9 octaves of gradient noise (260 down to about 3 units), all
+  on the integer lattice of the sea period, each swell a whole number of cycles and each octave a whole number of
+  drift periods per clock wrap (no seam at either wrap; host test). Octaves smaller than a few pixels (measured along
+  the view at grazing angles, against moire) fade out and their slope widens the GGX sun path instead. The body takes
+  the game's own water colour (a little deeper and more saturated), turquoise subsurface in the crests, a capped
+  Fresnel reflection of a sky gradient from the horizon colour (not the sky on screen: it slid off the edge as the
+  camera tilted and the water near the horizon flickered), islands mirrored by the existing march, sparse thin broken
+  foam wisps. The game's cel crest sprites (dKankyo_wave_Packet, hook 02582500) are hidden at full strength.
+- **Steady at any pitch**: the realistic sea covers the game's whole swell (a 200-unit band around sea level, not the
+  cel sea's 20: crests and troughs used to fall back to the cel sea and its sparkles underneath); the body's game
+  colour loses the cel pattern (the plainest water within ~240 units on the same row, taken off as a shift); the
+  crest height behind the whitecaps never fades with distance or angle, so they stay put in the world. About +0.3 ms
+  over the cel sea at 1x (machine under load).
+- **Play-test feedback** (Dragon Roost, sailing): sharp sines folded the whole sea like an accordion, high-contrast
+  reflections read as oil, foam contour lines looked bad, a navy body looked like dark watercolour; all reworked as
+  above. The surface still does not rise and fall: this pass shades the game's mesh, which is nearly flat near islands.
+- **Captures** (slot 2 Outset beach, `--profile sunset` + `WWHD_GREAT_SEA_SUN_AHEAD=7` for golden hour: the game
+  keeps the quest log's clock, so the sky stays day): bright azure close to the cel sea with soft moving ripples; the
+  night / storm previews only darken it.
+- **GPU time** (Metal, 1x, Outset beach, machine under heavy load from other builds): pass 1.10-1.23 ms cel,
+  1.17-1.20 ms realistic. About +0.1 ms, within the noise.
+- **Real swell** (`interp_fx.cpp`, hook on daSea_packet_c::CalcFlatInter): the realistic sea doubles the game's wave
+  strength factor, which scales the 65x65 height table that both the sea mesh and daSea_calcWave read, so the open sea
+  really rises and falls (about +-45 units in the game, +-90 here) and Link and the boat ride it; near islands the
+  factor stays 0 (landings keep still water). `WWHD_GREAT_SEA_SWELL=x` sets the gain (1 = the game's; x3 sank the
+  camera into the troughs). The open sea also showed the game's own long white wave lines through the body colour:
+  the plain-water taps now also look above and below and pick the bluest water, never brighter. Thin lines and a
+  pale band right under the camera remain; the clean fix is the game's own water colour (its sea colour function
+  025602F0 gives 0 86 255 / 177 255 255 by day) instead of the pixels. About +0.9 ms over the cel sea at 1x
+  (machine under load): the 12 extra scene taps.
+- **For a full version**: real height (our own tessellated ocean mesh following the game's wave field, kept flat
+  at landings); the swell from the game's own wave field (daSea_packet_c's 65x65 height table, +0x20C,
+  grid origin +0x1FC/+0x200, strength CalcFlatInter +0x130) uploaded per frame, so the shaded swell and the boat's
+  motion agree; the game's wind direction instead of the fixed one; shorelines (depth-based shallows, breaking
+  foam bands); storms (rougher spectrum, darker body, whitecaps) and night (moonlight path, the game's night sky in
+  the reflection); a sailing capture for the wake (no state with the boat exists yet); Vulkan captures; timing
+  at 2x and on the Steam Deck.
+
 ## Remaining issues
 
 **Renderer bugs**: none known.

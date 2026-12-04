@@ -121,6 +121,8 @@ they pass. The game's flutter stays on top. Flags, sails and palms already follo
 - A gather over a 16-tap golden-angle disc of the scene copy; a neighbour counts where its own blur reaches the
   pixel, so a sharp subject never smears over a soft background.
 - Letterbox, off unless `WWHD_GREAT_SEA_LETTERBOX=1`: bars easing in to 2.39:1 during events, under the HUD.
+- `WWHD_GREAT_SEA_OCEAN=0..1|split` (default 0): the realistic sea prototype instead of the cel sea on open water
+  (`split`: cel left, realistic right). `great_sea_sea_ocean.h`.
 - `WWHD_GREAT_SEA_CINEMA=0..2` (default 1; 0 off, 2 twice the blur); `WWHD_GREAT_SEA_CINEMA_FORCE=1` acts as if an
   event ran (captures, tuning).
 
