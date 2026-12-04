@@ -293,14 +293,14 @@ add_custom_command(OUTPUT ${WWHD_STORY_BAG_LAYOUT}
   DEPENDS ${CMAKE_SOURCE_DIR}/runtime/assets/story_bag/StoryBag_00.json ${CMAKE_SOURCE_DIR}/cmake/EmbedBytes.cmake
   COMMENT "Delivery Bag page layout" VERBATIM)
 list(APPEND RUNTIME_SOURCES ${WWHD_STORY_BAG_LAYOUT})
-# the Heat tunic's outfit row on the Items page (tools/story_mods/make_outfit_row_layout.py), compiled in
-set(WWHD_HEAT_OUTFITS_LAYOUT ${CMAKE_BINARY_DIR}/generated/heat_outfits_layout.cpp)
-add_custom_command(OUTPUT ${WWHD_HEAT_OUTFITS_LAYOUT}
-  COMMAND ${CMAKE_COMMAND} -DIN=${CMAKE_SOURCE_DIR}/runtime/assets/heat_tunic/HeatOutfits_00.json -DOUT=${WWHD_HEAT_OUTFITS_LAYOUT}
-          -DSYMBOL=wwhd_heat_outfits_layout -P ${CMAKE_SOURCE_DIR}/cmake/EmbedBytes.cmake
-  DEPENDS ${CMAKE_SOURCE_DIR}/runtime/assets/heat_tunic/HeatOutfits_00.json ${CMAKE_SOURCE_DIR}/cmake/EmbedBytes.cmake
-  COMMENT "Heat tunic outfit row layout" VERBATIM)
-list(APPEND RUNTIME_SOURCES ${WWHD_HEAT_OUTFITS_LAYOUT})
+# the item menu's Gear tab (tools/story_mods/make_gear_tab_layout.py), compiled in
+set(WWHD_GEAR_TAB_LAYOUT ${CMAKE_BINARY_DIR}/generated/gear_tab_layout.cpp)
+add_custom_command(OUTPUT ${WWHD_GEAR_TAB_LAYOUT}
+  COMMAND ${CMAKE_COMMAND} -DIN=${CMAKE_SOURCE_DIR}/runtime/assets/gear_tab/GearTab_00.json -DOUT=${WWHD_GEAR_TAB_LAYOUT}
+          -DSYMBOL=wwhd_gear_tab_layout -P ${CMAKE_SOURCE_DIR}/cmake/EmbedBytes.cmake
+  DEPENDS ${CMAKE_SOURCE_DIR}/runtime/assets/gear_tab/GearTab_00.json ${CMAKE_SOURCE_DIR}/cmake/EmbedBytes.cmake
+  COMMENT "Gear tab layout" VERBATIM)
+list(APPEND RUNTIME_SOURCES ${WWHD_GEAR_TAB_LAYOUT})
 list(APPEND RUNTIME_SOURCES runtime/src/platform/touch_pad.cpp runtime/src/platform/touch_options.cpp)  # Android on-screen controls (no-op elsewhere; the options also feed the swipe camera)
 if(APPLE)
   list(APPEND RUNTIME_SOURCES runtime/src/platform/https.mm)

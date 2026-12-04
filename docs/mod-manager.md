@@ -149,11 +149,10 @@ clothes, in red. It is made at startup from your own game files (`Common/Object/
 turned red by `tools/story_mods/tinted_item_model.py`) into the mod's cache; nothing from the game
 comes with the port. Without the guest build tools the get shows the item's caption instead.
 
-Link's clothes sit in a row at the bottom left of the item menu's **Items** page, below the bottles:
+Link's clothes are on the item menu's **Gear** tab (see "The Gear tab" below):
 **Hero's Clothes**, **Heat Tunic** and **Pajamas**, his Outset Island clothes (the first and last come
-once the game has given him the hero's clothes). Down from an item with nothing below it puts the
-cursor on the row; Left and Right choose, A puts the outfit on (a yellow dot marks the one he wears),
-B or Up gives the cursor back. They are never in the Delivery Bag. Each outfit shows the mod's own
+once the game has given him the hero's clothes). A puts the outfit on (a yellow dot marks the one he
+wears). They are never in the Delivery Bag. Each outfit shows the mod's own
 drawing, or a picture of your own: put `heros-clothes.png`, `heat-tunic.png` or `pajamas.png` (any size,
 with transparency) in the story system's data folder under `heat-tunic/pictures/` (with the Mod
 Manager: `ModManager/Data/story-notebook/heat-tunic/pictures/`) and restart. The Heat Tunic is the hero's clothes in red (shown with the
@@ -167,6 +166,24 @@ Switching it on takes effect after a restart: the items, the chieftain's message
 bit cleared only while Link is made) are set up at startup, with the story system (the Story
 Notebook package and a game translated for code mods). `WWHD_MOD_HEAT_TUNIC=1` switches it on at
 startup; the log has `[heat]` lines.
+
+### The Gear tab
+
+With the story system, the item menu has a fourth tab, **GEAR**, right of BOTTLES: on the tabs,
+Right from BOTTLES puts the cursor on it, and A (or Down) opens its page over the Items page, laid
+out like the equipment screen of the Ocarina of Time remakes:
+
+- **Clothes**: five places for the outfits Link has (the Heat tunic mod's three, room for more);
+  A puts one on and Link changes when the menu closes.
+- **Swords** and **Shields**: the Hero's Sword and the Master Sword's three powers, the Hero's Shield
+  and the Mirror Shield, with the game's own icons; the ones Link carries are marked. They are shown,
+  not chosen: the game changes them in the story.
+- **Items**: the mod items Link has (up to twelve shown), A uses one (or tells about it), X / Y put
+  it on that button.
+
+The selected thing's name and description show at the bottom. Up from the top row or B goes back to
+the tab, Left from the tab back to BOTTLES, + closes the menu. The log has `[gear]` lines
+(`WWHD_GEAR_TRACE=1`: the cursor's moves).
 
 ### Camera-directed items (prototype)
 

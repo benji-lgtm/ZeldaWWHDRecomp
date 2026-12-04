@@ -1,0 +1,453 @@
+// The item menu's Gear tab (gear_tab.h): the layout, the game's focus, the save's gear and the input.
+#include "gear_tab.h"
+
+#include <atomic>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "game_look.h"
+#include "game_progress_host.h"
+#include "guest_addr.h"
+#include "guest_png.h"
+#include "heat_tunic.h"
+#include "lyt_build.h"
+#include "ppc.h"
+#include "runtime.h"
+#include "story_items.h"
+#include "story_lyt_screen.h"
+#include "story_lyt_text.h"
+#include "story_notebook_art.h"
+#include "story_notebook_game.h"
+
+// the layout description (runtime/assets/gear_tab/GearTab_00.json, embedded by cmake/EmbedBytes.cmake)
+extern const unsigned char wwhd_gear_tab_layout[];
+extern const unsigned long wwhd_gear_tab_layout_size;
+
+namespace gear_tab {
+namespace {
+
+constexpr const char* kLayout = "GearTab_00";
+constexpr uint32_t kIconSize = 128;  // the layout's picture slots
+// the places (tools/story_mods/make_gear_tab_layout.py), layout units from the screen's centre (y up)
+constexpr float kLeftX = -520, kStep = 104, kRowY[3] = {150, -5, -160};
+constexpr float kItemsX = 128, kItemStepX = 104 * 1.1f, kItemStepY = 104 * 1.5f;
+// the in-game UI and its item menu (game_settings_page.cpp): the state Menu with the Items page's window
+const uint32_t kIngameUi = GD(0x101F8344), kStateMenu = GD(0x1049ECB0);
+const uint32_t kEvents = GD(0x101F4FF0);  // the menus' event manager (its focus +0x70)
+constexpr uint32_t kUiCurrentState = 0x18, kUiPendingState = 0x14, kUiItemScreen = 0x17C, kMenuWindowMode = 0x54;
+// an element's neighbours: +0x38 + 4 * direction; 7 is Right (a trace of the tabs: ITEMS and MAP link 7,
+// BOTTLES doesn't)
+constexpr uint32_t kLinks = 0x38, kLinkRight = 7;
+constexpr const char* kLastTab = "L_BtnMenu_02";  // BOTTLES
+// the save (dSv_player_c, cheats.cpp): the swords and shields carried (item numbers) and had (collection bits)
+constexpr uint32_t kSelectSword = 0x0E, kSelectShield = 0x0F, kCollectSwords = 0xB4, kCollectShields = 0xB5;
+constexpr uint8_t kSwordItems[kSwords] = {0x38, 0x39, 0x3A, 0x3E}, kShieldItems[kShields] = {0x3B, 0x3C};
+struct Named { const char* name; const char* description; };
+constexpr Named kSwordNames[kSwords] = {
+    {"Hero's Sword", "The sword Link took up on Outset Island. B swings it."},
+    {"Master Sword", "The Blade of Evil's Bane, its power still asleep."},
+    {"Master Sword", "The Blade of Evil's Bane, half of its power awake."},
+    {"Master Sword", "The Blade of Evil's Bane, its full power awake."}};
+constexpr Named kShieldNames[kShields] = {
+    {"Hero's Shield", "Link's family shield. R holds it up."},
+    {"Mirror Shield", "A shield that throws light back where it came from."}};
+
+enum class Mode { Off, Tab, Page };
+
+story_lyt_screen::Id g_id = -1;
+bool g_configured = false;
+Page g_page;
+std::atomic<Mode> g_mode{Mode::Off};
+std::atomic<bool> g_swallow_stick{false};   // the stick, until it is back in the middle, after we let go
+std::atomic<uint32_t> g_swallow{0};         // buttons held when we let go: the game gets them once released
+uint32_t g_prev = 0;
+void (*g_after_assign)(Cpu*) = nullptr;
+// what the page shows (game thread)
+std::vector<uint16_t> g_items;              // the mod items, in the grid's order
+uint16_t g_cloth_key[kClothes] = {}, g_item_key[kItems] = {};  // the item each picture slot holds (0: none written)
+std::string g_name_shown, g_desc_shown;
+bool g_texts_set = false;
+
+bool trace() {
+    static const bool on = [] { const char* e = getenv("WWHD_GEAR_TRACE"); return e && *e == '1'; }();
+    return on;
+}
+bool object(uint32_t p, uint32_t size) { return (p & 3) == 0 && p >= mem::kMem2Start && p <= mem::kMem2End - size; }
+
+// the focused element's part: the first "L_" pane up its pane's ancestry (L_BtnMenu_02, ...)
+std::string part_name(uint32_t receiver) {
+    for (uint32_t pane = ld32(receiver + 0x18), depth = 0; pane && game_look::guest_pointer(pane) && depth < 24; pane = ld32(pane + 0xC), ++depth) {
+        std::string name = game_look::pane_name(pane);
+        if (name.rfind("L_", 0) == 0) return name;
+    }
+    return std::string();
+}
+
+struct Menu {
+    bool items_page = false, still = false, on_last_tab = false;
+};
+Menu read_menu() {
+    Menu m;
+    const uint32_t ui = ld32(kIngameUi);
+    if (!object(ui, 0x24C)) return m;
+    const uint32_t current = ld32(ui + kUiCurrentState);
+    const uint32_t descriptor = object(current, 12) ? ld32(current + 8) : ld32(ui + kUiPendingState);
+    const uint32_t items = ld32(ui + kUiItemScreen);
+    const uint32_t window = object(items, 0x58) ? ld32(items + kMenuWindowMode) : ~0u;
+    m.items_page = descriptor == kStateMenu && window >= 3 && window != ~0u;
+    if (!m.items_page) return m;
+    m.still = object(items, 0x97) && ld8(items + 0x95) && !ld8(items + 0x96);
+    const uint32_t events = ld32(kEvents);
+    if (!object(events, 0xE4)) return m;
+    const uint32_t r = ld32(events + 0x70);
+    if (!object(r, 0x60) || ld32(r + 0xC) != events) return m;
+    static uint32_t last = 0;
+    static bool last_tab = false;
+    if (r != last) last = r, last_tab = part_name(r) == kLastTab && ld32(r + kLinks + 4 * kLinkRight) == 0;
+    m.on_last_tab = last_tab;
+    return m;
+}
+
+void sound(Cpu* c, const char* label) {
+    const story_notebook::GameUi& ui = story_notebook::game_ui();
+    if (!c || !ui.sound) return;
+    Cpu call = *c;
+    ui.sound(&call, label);
+}
+
+uint32_t pane(Cpu* c, const char* name) { return story_lyt_screen::pane(c, g_id, name); }
+void show(Cpu* c, const char* name, bool on) { story_lyt_screen::set_visible(pane(c, name), on); }
+void showf(Cpu* c, const char* fmt, int i, bool on) {
+    char name[32];
+    snprintf(name, sizeof name, fmt, i);
+    show(c, name, on);
+}
+void text(Cpu* c, const char* name, const std::string& t) {
+    if (const uint32_t p = pane(c, name)) story_lyt_text::set_text(c, p, t);
+}
+
+// an item's picture in a slot texture (once per item); false if it can't be shown
+bool icon_into(const char* fmt, int slot, uint16_t key, uint16_t& written) {
+    if (written == key) return true;
+    const std::optional<story_items::Item> it = story_items::find(key);
+    if (!it) return false;
+    char file[40];
+    snprintf(file, sizeof file, fmt, slot);
+    try {
+        const std::filesystem::path path(it->icon_path);
+        const guestmods::hud::Pixels px = guestmods::hud::load_png(path.parent_path(), path.filename().string());
+        std::vector<uint8_t> rgba = heat_tunic::fit_icon(px.width, px.height, px.rgba, int(kIconSize));
+        if (px.width < kIconSize && px.height < kIconSize) {  // a small picture (the mod's own drawing): grown
+            story_notebook::art::Bitmap b;
+            b.width = int(px.width), b.height = int(px.height), b.rgba = px.rgba;
+            rgba = story_notebook::art::resized(b, int(kIconSize), int(kIconSize)).rgba;
+        }
+        if (rgba.empty() || !story_lyt_screen::set_texture_pixels(g_id, file, rgba.data(), kIconSize, kIconSize)) {
+            LOG("[gear] %s: its picture not written into %s", it->name.c_str(), file);
+            return false;
+        }
+    } catch (const std::exception& e) {
+        LOG("[gear] %s: its picture can't be read: %s", it->name.c_str(), e.what());
+        return false;
+    }
+    written = key;
+    return true;
+}
+
+uint16_t cloth_key(int i) {
+    if (i >= int(heat_tunic::Outfit::kCount) || !heat_tunic::enabled() || !heat_tunic::owns(heat_tunic::Outfit(i))) return 0;
+    return story_items::item_key(heat_tunic::kMod, heat_tunic::info(heat_tunic::Outfit(i)).id);
+}
+// the mod items for the grid: the ones Link has, the outfits left out (they have their row)
+std::vector<uint16_t> grid_items() {
+    std::vector<uint16_t> out;
+    for (uint16_t k : story_items::owned()) {
+        const std::optional<story_items::Item> it = story_items::find(k);
+        static const bool all = getenv("WWHD_GEAR_TEST_ALL") != nullptr;  // test aid: the outfits in the grid too
+        if (it && (it->pages || all) && out.size() < size_t(kItems)) out.push_back(k);  // shortcut: twelve shown, no paging yet; add pages when a mod set needs more
+    }
+    return out;
+}
+uint8_t save_u8(uint32_t off) {
+    const uint32_t save = game_progress::save_address();
+    return save ? ld8(save + off) : 0;
+}
+
+// the selected place's name and description
+void describe(const Cell& at, std::string& name, std::string& desc) {
+    name.clear(), desc.clear();
+    const int i = at.index();
+    switch (at.area()) {
+    case Area::Clothes:
+        if (cloth_key(i)) name = heat_tunic::info(heat_tunic::Outfit(i)).name, desc = heat_tunic::info(heat_tunic::Outfit(i)).description;
+        break;
+    case Area::Swords:
+        if (save_u8(kCollectSwords) >> i & 1) name = kSwordNames[i].name, desc = kSwordNames[i].description;
+        break;
+    case Area::Shields:
+        if (save_u8(kCollectShields) >> i & 1) name = kShieldNames[i].name, desc = kShieldNames[i].description;
+        break;
+    case Area::Items:
+        if (size_t(i) < g_items.size())
+            if (const std::optional<story_items::Item> it = story_items::find(g_items[i])) name = it->name, desc = it->description;
+        break;
+    }
+}
+
+Cell place_of(const Cell& at, float& x, float& y) {
+    if (at.area() == Area::Items) x = kItemsX + (at.col - kItemCol) * kItemStepX, y = kRowY[0] - at.row * kItemStepY;
+    else x = kLeftX + at.col * kStep, y = kRowY[at.row];
+    return at;
+}
+
+void built(Cpu* c, uint32_t) {
+    for (uint16_t& k : g_cloth_key) k = 0;  // a new archive in memory: its slots are empty
+    for (uint16_t& k : g_item_key) k = 0;
+    g_name_shown.clear(), g_desc_shown.clear(), g_texts_set = false;
+    if (const uint32_t p = pane(c, "T_Name")) story_lyt_text::set_capacity(c, p, 48);
+    if (const uint32_t p = pane(c, "T_Desc")) story_lyt_text::set_capacity(c, p, 160);
+    story_lyt_screen::play(c, g_id, "Breathe");
+}
+
+bool frame(Cpu* c, uint32_t) {
+    const Mode mode = g_mode.load(std::memory_order_relaxed);
+    if (!read_menu().items_page) return false;
+    if (!g_texts_set) {
+        text(c, "T_Tab", "GEAR"), text(c, "T_ClothesTitle", "Clothes"), text(c, "T_SwordsTitle", "Swords");
+        text(c, "T_ShieldsTitle", "Shields"), text(c, "T_ItemsTitle", "Items");
+        g_texts_set = true;
+    }
+    show(c, "P_TabLit", mode != Mode::Off);
+    show(c, "N_TabCursor", mode == Mode::Tab);
+    show(c, "N_Page", mode != Mode::Off);
+    if (mode == Mode::Off) return true;  // the tab alone, beside the game's
+    const Cell at = g_page.at();
+    const bool page = mode == Mode::Page;
+    // the clothes
+    const int worn = heat_tunic::enabled() ? int(heat_tunic::worn_now()) : -1;
+    for (int i = 0; i < kClothes; i++) {
+        const uint16_t key = cloth_key(i);
+        const bool has = key && icon_into("GearCloth%d_00^l.bflim", i, key, g_cloth_key[i]);
+        showf(c, "P_ClothIcon%d", i, has), showf(c, "P_ClothEmpty%d", i, !has);
+        showf(c, "P_ClothWorn%d", i, has && worn == i);
+        showf(c, "P_ClothDisc%d", i, page && at.area() == Area::Clothes && at.index() == i);
+    }
+    // the swords and shields: the save's collection bits, the one carried marked
+    const uint8_t swords = save_u8(kCollectSwords), shields = save_u8(kCollectShields);
+    const uint8_t sword = save_u8(kSelectSword), shield = save_u8(kSelectShield);
+    for (int i = 0; i < kSwords; i++) {
+        const bool has = swords >> i & 1;
+        showf(c, "P_SwordIcon%d", i, has), showf(c, "P_SwordEmpty%d", i, !has);
+        showf(c, "P_SwordWorn%d", i, has && sword == kSwordItems[i]);
+        showf(c, "P_SwordDisc%d", i, page && at.area() == Area::Swords && at.index() == i);
+    }
+    for (int i = 0; i < kShields; i++) {
+        const bool has = shields >> i & 1;
+        showf(c, "P_ShieldIcon%d", i, has), showf(c, "P_ShieldEmpty%d", i, !has);
+        showf(c, "P_ShieldWorn%d", i, has && shield == kShieldItems[i]);
+        showf(c, "P_ShieldDisc%d", i, page && at.area() == Area::Shields && at.index() == i);
+    }
+    // the mod items
+    for (int i = 0; i < kItems; i++) {
+        const uint16_t key = size_t(i) < g_items.size() ? g_items[i] : 0;
+        const bool has = key && icon_into("GearItem%d_00^l.bflim", i, key, g_item_key[i]);
+        showf(c, "P_ItemIcon%d", i, has), showf(c, "P_ItemEmpty%d", i, !has);
+        showf(c, "P_ItemDisc%d", i, page && at.area() == Area::Items && at.index() == i);
+        const unsigned n = key ? story_items::count(key) : 0;
+        char tn[24];
+        snprintf(tn, sizeof tn, "T_ItemCount%d", i);
+        show(c, tn, has && n > 1);
+        if (has && n > 1) text(c, tn, std::to_string(n));
+    }
+    // the cursor and what it is on
+    show(c, "N_Cursor", page);
+    std::string name, desc;
+    if (page) {
+        float x, y;
+        place_of(at, x, y);
+        story_lyt_screen::set_translate(pane(c, "N_Cursor"), x, y);
+        describe(at, name, desc);
+    }
+    if (name != g_name_shown) text(c, "T_Name", name), g_name_shown = name;
+    if (desc != g_desc_shown) text(c, "T_Desc", desc), g_desc_shown = desc;
+    show(c, "T_Name", !name.empty()), show(c, "T_Desc", !desc.empty());
+    return true;
+}
+
+void act(Cpu* c, const Cell& at) {
+    const int i = at.index();
+    switch (at.area()) {
+    case Area::Clothes:
+        if (!cloth_key(i) || heat_tunic::worn_now() == heat_tunic::Outfit(i)) return sound(c, "SE_MENU_CANCEL");
+        heat_tunic::request_wear(heat_tunic::Outfit(i));
+        sound(c, "SE_MENU_DECIDE");
+        LOG("[gear] %s chosen", heat_tunic::info(heat_tunic::Outfit(i)).name);
+        return;
+    case Area::Swords: case Area::Shields: return sound(c, "SE_MENU_CANCEL");  // shown, not chosen: the game changes them
+    case Area::Items: {
+        if (size_t(i) >= g_items.size()) return sound(c, "SE_MENU_CANCEL");
+        const uint16_t key = g_items[i];
+        const std::optional<story_items::Item> it = story_items::find(key);
+        const story_items::Action a = it && it->usable() ? story_items::Action::Use : story_items::Action::Info;
+        if (!story_items::act(key, a)) LOG("[gear] item %04X: %s", key, story_items::reason().c_str()), sound(c, "SE_MENU_CANCEL");
+        else sound(c, "SE_MENU_DECIDE"), LOG("[gear] item %04X: %s", key, a == story_items::Action::Use ? "used" : "told about");
+        return;
+    }
+    }
+}
+
+void put(Cpu* c, const Cell& at, int button) {
+    const int i = at.index();
+    if (size_t(i) >= g_items.size()) return sound(c, "SE_MENU_CANCEL");
+    const uint16_t key = g_items[i];
+    // one button at a time, as the game moves its own items between X, Y and R (story_bag.cpp)
+    if (story_items::act(key, story_items::Action::Assign, -1) && story_items::act(key, story_items::Action::Assign, button)) {
+        LOG("[gear] item %04X on %s", key, button == 0 ? "X" : "Y");
+        if (g_after_assign) g_after_assign(c);
+        sound(c, "SE_MENU_DECIDE");
+    } else {
+        LOG("[gear] item %04X not put on a button: %s", key, story_items::reason().c_str());
+        sound(c, "SE_MENU_CANCEL");
+    }
+}
+
+void let_go(const input::PadState& p) {
+    g_mode = Mode::Off;
+    g_swallow.store(p.buttons, std::memory_order_relaxed);  // the button that let go never reaches the game
+    g_swallow_stick = true;
+}
+
+}  // namespace
+
+bool configure(const std::filesystem::path& cache_dir) {
+    if (g_configured) return true;
+    std::error_code ec;
+    std::filesystem::create_directories(cache_dir, ec);
+    const std::filesystem::path desc = cache_dir / (std::string(kLayout) + ".json");
+    {
+        const std::string want(reinterpret_cast<const char*>(wwhd_gear_tab_layout), wwhd_gear_tab_layout_size);
+        std::string have;
+        if (std::ifstream f(desc, std::ios::binary); f) have.assign(std::istreambuf_iterator<char>(f), {});
+        if (have != want) {
+            std::ofstream out(desc, std::ios::binary | std::ios::trunc);
+            out.write(want.data(), std::streamsize(want.size()));
+            if (!out) return LOG("[gear] can't write %s: no Gear tab", desc.string().c_str()), false;
+        }
+    }
+    const std::string archive = lyt_build::build_cached(desc, cache_dir);
+    if (archive.empty()) return LOG("[gear] the layout %s can't be built: no Gear tab", kLayout), false;
+    story_lyt_screen::Client client;
+    client.layout = kLayout;
+    client.archive = archive;
+    client.owner = "the Gear tab";
+    client.order = -2;                 // below the bag's pages and the notebook
+    client.draw_hides_cursor = false;  // the game's cursor stays while it is on the game's own
+    client.game_archives = {"Cursor_00", "BtnItemIcon_00", "BtnMenu_00", "BtnCollectIcon_00"};
+    client.anims = {{"Breathe", "G_Cursor", 0}};
+    client.built = built;
+    client.frame = frame;
+    client.covers = [] { return g_mode.load(std::memory_order_relaxed) != Mode::Off; };
+    g_id = story_lyt_screen::add_client(std::move(client));
+    if (g_id < 0) return false;
+    g_configured = true;
+    LOG("[gear] the Gear tab: layout %s (%s)", kLayout, archive.c_str());
+    return true;
+}
+
+bool configured() { return g_configured; }
+
+void pad(input::PadState& p, Cpu* c) {
+    if (!g_configured) return;
+    // the left stick counts as the D-pad (the game moves its menu cursor with either)
+    uint32_t held = p.buttons;
+    if (p.ly < -0.5f) held |= kDown;
+    if (p.ly > 0.5f) held |= kUp;
+    if (p.lx < -0.5f) held |= kLeft;
+    if (p.lx > 0.5f) held |= kRight;
+    const uint32_t pressed = held & ~g_prev;
+    g_prev = held;
+    const Menu m = read_menu();
+    Mode mode = g_mode.load(std::memory_order_relaxed);
+    if (mode != Mode::Off && !m.items_page) {  // the menu closed (or a state load): we let go
+        g_mode = Mode::Off;
+        LOG("[gear] the item menu's Items page went: the Gear tab lets go");
+        return;
+    }
+    if (mode == Mode::Off) {
+        if (const uint32_t s = g_swallow.load(std::memory_order_relaxed)) {
+            g_swallow.store(s & p.buttons, std::memory_order_relaxed);
+            p.buttons &= ~s;
+        }
+        if (g_swallow_stick.load(std::memory_order_relaxed)) {
+            if (std::abs(p.lx) < 0.3f && std::abs(p.ly) < 0.3f) g_swallow_stick = false;
+            else p.lx = p.ly = 0;
+        }
+        // Right on BOTTLES (nothing to its right): the cursor on GEAR
+        if (m.items_page && m.still && m.on_last_tab && (pressed & kRight) && !(pressed & ~kRight)) {
+            g_mode = Mode::Tab;
+            g_items = grid_items();
+            sound(c, "SE_MENU_CURSOR");
+            LOG("[gear] the cursor is on the Gear tab");
+            p = input::PadState{};
+        }
+        return;
+    }
+    if (pressed & kPlus) {  // + closes the menu, as on the game's tabs
+        g_mode = Mode::Off;
+        return;
+    }
+    if (mode == Mode::Tab) {
+        if (pressed & (kLeft | kB)) {
+            let_go(p);
+            sound(c, "SE_MENU_CURSOR");
+            LOG("[gear] the cursor is back on the game's tabs");
+        } else if (pressed & (kA | kDown)) {
+            g_items = grid_items();
+            g_page.reset();
+            g_mode = Mode::Page;
+            sound(c, "SE_MENU_DECIDE");
+            LOG("[gear] the Gear page opens (%zu mod items)", g_items.size());
+        }
+    } else {
+        const Step s = g_page.input(pressed);
+        switch (s.kind) {
+        case Step::Kind::Moved:
+            sound(c, "SE_MENU_CURSOR");
+            if (trace()) LOG("[gear] cursor at %d,%d", g_page.at().col, g_page.at().row);
+            break;
+        case Step::Kind::ToTab: g_mode = Mode::Tab, sound(c, "SE_MENU_CURSOR"); break;
+        case Step::Kind::Act: act(c, g_page.at()); break;
+        case Step::Kind::PutX: put(c, g_page.at(), 0); break;
+        case Step::Kind::PutY: put(c, g_page.at(), 1); break;
+        case Step::Kind::Blocked: case Step::Kind::None: break;
+        }
+    }
+    p = input::PadState{};  // the game sees an idle controller while the tab or page has the cursor
+}
+
+void mute(input::PadState& p) {
+    if (g_mode.load(std::memory_order_relaxed) != Mode::Off) {
+        const bool plus = (p.buttons & kPlus) != 0;
+        p = input::PadState{};
+        if (plus) p.buttons = kPlus;
+        return;
+    }
+    if (const uint32_t s = g_swallow.load(std::memory_order_relaxed)) p.buttons &= ~s;
+    if (g_swallow_stick.load(std::memory_order_relaxed)) p.lx = p.ly = 0;
+}
+
+void set_after_assign(void (*after)(Cpu*)) { g_after_assign = after; }
+
+void state_loaded() {
+    g_mode = Mode::Off, g_page.reset();
+    for (uint16_t& k : g_cloth_key) k = 0;
+    for (uint16_t& k : g_item_key) k = 0;
+    g_name_shown.clear(), g_desc_shown.clear(), g_texts_set = false;
+}
+
+}  // namespace gear_tab

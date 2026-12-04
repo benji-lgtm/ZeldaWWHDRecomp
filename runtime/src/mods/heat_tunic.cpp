@@ -115,19 +115,19 @@ void declare(const std::string& dir) {
         const OutfitInfo& o = info(Outfit(i));
         story_notebook::ManifestItem m;
         m.id = o.id, m.name = o.name, m.description = o.description, m.icon = std::string(o.id) + ".png";
-        m.pages = false;  // never in the Delivery Bag: the outfits have their own row on the Items page (heat_outfit_row.cpp)
+        m.pages = false;  // never in the Delivery Bag: the outfits have their own row on the Gear tab (gear_tab.cpp)
         if (Outfit(i) == Outfit::kHeat) m.held_model = kMod, m.hold_up = true;  // Link holds it up when he gets it
         std::vector<uint8_t> px;
         if (std::filesystem::exists(root / "pictures" / m.icon, ec)) {  // the player's own picture for it
             try {
                 const guestmods::hud::Pixels own = guestmods::hud::load_png(root / "pictures", m.icon);
-                px = fit_icon(own.width, own.height, own.rgba, kRowIcon);  // the row's size: sharp there
+                px = fit_icon(own.width, own.height, own.rgba, kRowIcon);  // the Gear tab's size: sharp there
                 LOG("[heat] %s: the picture pictures/%s (%ux%u)", o.name, m.icon.c_str(), own.width, own.height);
             } catch (const std::exception& e) { LOG("[heat] %s: pictures/%s is not used: %s", o.name, m.icon.c_str(), e.what()); }
         }
         const int size = px.empty() ? kIcon : kRowIcon;
         if (px.empty()) px = icon(Outfit(i));
-        std::vector<uint8_t> png;  // with alpha: the row draws the picture's own shape
+        std::vector<uint8_t> png;  // with alpha: the Gear tab draws the picture's own shape
         std::string why;
         if (!screenshot::encode_png_rgba(size, size, px.data(), png) || !write_file(root / m.icon, png) ||
             !story_items::define(kMod, root.string(), m, why))
@@ -135,7 +135,7 @@ void declare(const std::string& dir) {
     }
     story_items::note_import(), story_notebook::note_import(), story_mail::note_import();
     g_declared = true;
-    LOG("[heat] the outfits are items (their row on the Items page)");
+    LOG("[heat] the outfits are items (their row on the Gear tab)");
 }
 
 void install(void (*original)(Cpu*, uint32_t), void (*replace)(uint32_t, void (*)(Cpu*))) {
@@ -191,7 +191,7 @@ void service(Cpu* c) {
     const story_mail::Book book = story_store::book();
     Outfit o = worn(book);
     if (!owns(o)) o = Outfit::kHero;
-    const uint8_t asked = g_wear_request.exchange(0, std::memory_order_relaxed);  // the outfit row's A
+    const uint8_t asked = g_wear_request.exchange(0, std::memory_order_relaxed);  // the Gear tab's A
     for (uint8_t i = 0; i < uint8_t(Outfit::kCount); i++)
         if ((story_items::used(kMod, info(Outfit(i)).id) > 0 || asked == i + 1) && Outfit(i) != o && owns(Outfit(i))) {
             put_on(Outfit(i));
