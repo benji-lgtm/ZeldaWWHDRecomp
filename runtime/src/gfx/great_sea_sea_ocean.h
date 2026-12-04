@@ -16,6 +16,7 @@
 #pragma once
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -42,9 +43,14 @@ inline OceanMode ocean_mode_env() {
     return m;
 }
 
-// row 12 (s12): x, y unused, z 1 = split (realistic on the right half only), w strength (0 = the cel sea)
+// the game's own sea colours this frame, 0xRRGGBB (-1 = not seen yet): its sea colour function (025602F0),
+// called after the sea's material setup (interp_fx.cpp); [0] the water, [1] its wave lines
+inline std::atomic<int32_t> g_sea_colour[2] = {-1, -1};
+// row 12 (s12): x the game's water colour (0xRRGGBB as a float, exact; -1 unknown), y unused, z 1 = split (realistic
+// on the right half only), w strength (0 = the cel sea)
 inline void build_sea_ocean(const SeaInputs& in, float row[4], OceanMode m) {
-    row[0] = row[1] = 0.0f;
+    row[0] = float(g_sea_colour[0].load(std::memory_order_relaxed));
+    row[1] = 0.0f;
     row[2] = m.split ? 1.0f : 0.0f;
     row[3] = in.camValid && std::isfinite(m.strength) ? std::clamp(m.strength, 0.0f, 1.0f) : 0.0f;
 }
@@ -246,30 +252,21 @@ vec3 gs_sea_ocean(vec3 c, GS p, GSSea s, GSSeaPx q, float amount, GS_TEXP) {
     float sunOn = s.s3.y;                                    // sun up and clear (0 at night, under storm clouds)
     float amb = 0.06 + 0.94 * day;
     // the body keeps the game's own water colour (its azure, and its time of day and weather), a little deeper
-    // and more saturated, lit by the waves; GSO_DEEP only where the game's colour is missing (c is the hazed
-    // colour gs_sea was given: the cel steps are skipped on full open water)
-    // ... without the cel sea's own pattern (its long white wave lines, pale patches): the bluest water (most blue
-    // over red: the lines mix towards a pale cyan, shadows halve it) a little way to each side and above and below,
-    // never brighter (effects like swim rings stay), taken off as a shift (~80 world units apart, at least a few px)
-    vec4 e0 = GS_SCENE(q.uv);
-    vec3 r0 = (gs_flags(p) & 2) != 0 ? max(e0.xyz, vec3(0.0)) : gs_lin(e0.xyz);
-    vec3 plain = r0;
-    float best = r0.z - r0.x;
-    float du = clamp(80.0 / Fx, 6.0, 480.0) / sz.x;
-    float dv = clamp(80.0 * abs(q.d.y) / Fx, 6.0, 480.0) / sz.y;
-    for (int i = -3; i <= 3; i++) {
-        for (int j = 0; j < 2; j++) {
-            vec2 u = q.uv + (j == 0 ? vec2(float(i) * du, 0.0) : vec2(0.0, float(i) * dv));
-            if (i == 0 || u.x <= 0.0 || u.x >= 1.0 || u.y <= 0.0 || u.y >= 1.0) continue;
-            vec4 e = GS_SCENE(u);
-            vec3 r = (gs_flags(p) & 2) != 0 ? max(e.xyz, vec3(0.0)) : gs_lin(e.xyz);
-            bool water = q.tags ? gs_tag(e.w) == 2 : r.z - r.x > 0.03;
-            if (water && r.z - r.x > best && gs_luma(r) <= gs_luma(r0)) { best = r.z - r.x; plain = r; }
-        }
+    // and more saturated, lit by the waves; GSO_DEEP only where the game's colour is missing. The colour comes
+    // from the game's sea colour function, not the pixels: those carry the cel sea's own pattern (its long wave
+    // lines, white by day and cyan at night)
+    vec3 cw = c;
+    float hazeK = 0.5;  // (half: the game's colour in the pixels carries its haze already)
+    if (s.s12.x >= 0.0) {
+        float R = floor(s.s12.x / 65536.0), G = floor((s.s12.x - R * 65536.0) / 256.0);
+        // what the game's material makes of it on plain water (fitted to its own output by day and by night:
+        // 004CFF -> 006FB7, 000C20 -> 002A48; shortcut: two points, refit if sunset or storms look off)
+        vec3 dif = vec3(R, G, s.s12.x - R * 65536.0 - G * 256.0);
+        cw = gs_lin(clamp((dif * vec3(1.0, 1.08, 0.5) + vec3(0.0, 29.0, 56.0)) / 255.0, 0.0, 1.0));
+        hazeK = 1.0;
     }
-    c = max(c - max(r0 - plain, vec3(0.0)) * (1.0 - q.haze), vec3(0.0));
-    float cl = gs_luma(c);
-    vec3 game = max(vec3(cl) + (c - vec3(cl)) * 1.15, vec3(0.0)) * GSO_GAME_DEPTH;
+    float cl = gs_luma(cw);
+    vec3 game = max(vec3(cl) + (cw - vec3(cl)) * 1.15, vec3(0.0)) * GSO_GAME_DEPTH;
     vec3 base = mix(GSO_DEEP * amb, game, GSO_GAME_TINT * gs_ss(0.002, 0.02, cl));
     vec3 body = base * (0.8 + 0.4 * max(dot(n, sunL), 0.0) * sunOn) * mix(vec3(1.0), vec3(1.15, 0.95, 0.8), s.s3.w * 0.5);
     // subsurface: wave tops glow turquoise, most when looking towards a low sun (light through the crest)
@@ -319,7 +316,7 @@ vec3 gs_sea_ocean(vec3 c, GS p, GSSea s, GSSeaPx q, float amount, GS_TEXP) {
     foam = max(foam, 0.05 * cover * (1.0 - lineF));                              // far away: the streaks' average
     vec3 fc = vec3(0.92, 0.96, 1.0) * (amb * 0.35 + 0.65 * q.sunCol * max(sunL.y, 0.15) * sunOn + 0.1);
     o = mix(o, fc, clamp(foam * GSO_FOAM, 0.0, 1.0));
-    o = mix(o, p.v2.xyz, q.haze * GSO_HAZE * 0.5);  // (half: the game's colour in the body carries its haze already)
+    o = mix(o, p.v2.xyz, q.haze * GSO_HAZE * hazeK);
     return mix(c, o, clamp(amount * q.open, 0.0, 1.0));
 }
 )sea";

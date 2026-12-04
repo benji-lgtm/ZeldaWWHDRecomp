@@ -104,8 +104,9 @@ vec3 gs_sea_wake(vec3 c, GS p, GSSea s, GSSeaPx q, GS_TEXP) {
                       0.45 * gss_noise(q.P / 8.0 - vec2(q.t * 1.9, q.t * 1.4), 1024.0);
             foam = gs_ss(-0.04, 0.04, cov * (0.85 + GSW_HULL_MOVING * mv) - n) * GSW_HULL;
         }
-        // the game's own wake: a whitish pixel with whitish water around it (an isolated sparkle has none)
-        firm = w0 * gs_ss(1.5, 2.5, whiteN);
+        // the game's own wake: a whitish pixel with whitish water around it (an isolated sparkle has none); not
+        // under the realistic sea (great_sea_sea_ocean.h): the cel sea's own white wave lines look the same
+        firm = w0 * gs_ss(1.5, 2.5, whiteN) * (s.s12.w > 0.0 && !(s.s12.z > 0.0 && q.uv.x < 0.5) ? 0.0 : 1.0);
     }
     // the trail: a V behind the stern, broken by world-anchored noise, shorter and thinner as the boat slows
     if (speed > 0.02) {

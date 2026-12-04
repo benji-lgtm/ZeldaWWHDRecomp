@@ -1219,6 +1219,9 @@ struct PipelineVariant {
   // setup's sweeps, not taken from or counted as warm-up. A miss the lane has no room for (or with
   // WWHD_VK_ASYNC_PIPELINES=0, or in the setup's preparation) returns declined_pipeline(), unstored.
   bool background = false;
+  // the realistic sea (great_sea_sea_ocean.h): a see-through model's colour 0 alpha fades the water tag under it by
+  // its opacity (as metal_draw.mm); background only
+  bool untag = false;
 };
 // pipeline()'s answer to a background request it did not admit (never stored, never drawn with)
 Pipeline& declined_pipeline_storage() {
@@ -1252,6 +1255,8 @@ Pipeline &pipeline(const uint32_t *r, vk::Shader *vs, vk::Shader *ps,
   PipelineKey key = pipeline_key(r, vs, ps, fs, topology, colors, depth, clearMask, covSlot);
   const uint32_t tag = g_recipeSink ? 0 : variant.tag;
   if (tag) key.ps ^= 0x9E3779B97F4A7C15ull * tag;  // the tagged variant: a pipeline of its own
+  const bool untag = variant.untag && !g_recipeSink;
+  if (untag) key.ps ^= 0xD6E8FEB86659FD93ull;
   // the setup's model sweep: every pipeline a swept archive's models use is filed under that archive (once each)
   if (!covSlot && !variant.background && pipeline_groups::sweeping() && !pipeline_groups::sweeping_new_only()) {
     static std::unordered_set<uint64_t> noted;
@@ -1634,6 +1639,12 @@ Pipeline &pipeline(const uint32_t *r, vk::Shader *vs, vk::Shader *ps,
   }
   if (covSlot && covSlot < ncolor) cb[covSlot] = coverage_blend(cb[0]);  // (60 fps (generated): hud_coverage.h)
   if (tag && !(tag & (kJewelTag | kShadowTag)) && ncolor) cb[0].colorWriteMask |= VK_COLOR_COMPONENT_A_BIT;  // (Great Sea: the tag is the alpha; the jewel and shadow write none)
+  if (untag && ncolor && cb[0].blendEnable) {
+    cb[0].colorWriteMask |= VK_COLOR_COMPONENT_A_BIT;
+    cb[0].alphaBlendOp = VK_BLEND_OP_ADD;
+    cb[0].srcAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
+    cb[0].dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+  }
   VkPipelineColorBlendStateCreateInfo bs{
       VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
   bs.attachmentCount = ncolor;
@@ -5081,6 +5092,13 @@ void draw(const uint32_t *r, uint32_t prim, uint32_t count, uint32_t indexType,
         logged = true;
       }
     }
+  // the realistic sea: a see-through model (the sail) fades the water tag under it (as metal_draw.mm)
+  if (!gsTag && !gsSoftTag && !batch && !fast && !partialPipeline && !covSlot && !replay && !backdropReplay &&
+      !aoPrivateReplay && pp->pipeline && !pp->pendingCompile && ps && colors[0] && great_sea::tags_active() &&
+      colors[0]->addr == great_sea::scene_target() && ((r[REGADDR::CB_COLOR_CONTROL] >> 8) & 1) &&
+      great_sea::ocean_mode_env().strength > 0.0f &&
+      (great_sea_material(ps) == great_sea::Material::World || great_sea_material(ps) == great_sea::Material::Actor))
+    if (Pipeline* t = background_ready(PipelineVariant{.background = true, .untag = true})) pp = t;
   // the draw's own pipeline, exactly as without the pass subset
   auto &own = *pp;
   // Pass subset (take_pass_subset): colour slots taken over from the open pass, written by nothing. Only
