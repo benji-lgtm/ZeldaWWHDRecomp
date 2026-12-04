@@ -248,22 +248,26 @@ vec3 gs_sea_ocean(vec3 c, GS p, GSSea s, GSSeaPx q, float amount, GS_TEXP) {
     // the body keeps the game's own water colour (its azure, and its time of day and weather), a little deeper
     // and more saturated, lit by the waves; GSO_DEEP only where the game's colour is missing (c is the hazed
     // colour gs_sea was given: the cel steps are skipped on full open water)
-    // ... without the cel sea's own pattern (white crinkles, pale patches, its sparkles): the plainest water a
-    // little way to each side on this row (one depth, one haze; not darker than shadows), taken off as a shift
+    // ... without the cel sea's own pattern (its long white wave lines, pale patches): the bluest water (most blue
+    // over red: the lines mix towards a pale cyan, shadows halve it) a little way to each side and above and below,
+    // never brighter (effects like swim rings stay), taken off as a shift (~80 world units apart, at least a few px)
     vec4 e0 = GS_SCENE(q.uv);
     vec3 r0 = (gs_flags(p) & 2) != 0 ? max(e0.xyz, vec3(0.0)) : gs_lin(e0.xyz);
     vec3 plain = r0;
-    float l0 = gs_luma(r0);
-    float du = clamp(80.0 / Fx, 6.0, 160.0) / sz.x;  // ~80 world units apart
+    float best = r0.z - r0.x;
+    float du = clamp(80.0 / Fx, 6.0, 480.0) / sz.x;
+    float dv = clamp(80.0 * abs(q.d.y) / Fx, 6.0, 480.0) / sz.y;
     for (int i = -3; i <= 3; i++) {
-        vec2 u = q.uv + vec2(float(i) * du, 0.0);
-        if (i == 0 || u.x <= 0.0 || u.x >= 1.0) continue;
-        vec4 e = GS_SCENE(u);
-        vec3 r = (gs_flags(p) & 2) != 0 ? max(e.xyz, vec3(0.0)) : gs_lin(e.xyz);
-        bool water = q.tags ? gs_tag(e.w) == 2 : r.z - r.x > 0.03;
-        if (water && gs_luma(r) > 0.6 * l0) plain = min(plain, r);
+        for (int j = 0; j < 2; j++) {
+            vec2 u = q.uv + (j == 0 ? vec2(float(i) * du, 0.0) : vec2(0.0, float(i) * dv));
+            if (i == 0 || u.x <= 0.0 || u.x >= 1.0 || u.y <= 0.0 || u.y >= 1.0) continue;
+            vec4 e = GS_SCENE(u);
+            vec3 r = (gs_flags(p) & 2) != 0 ? max(e.xyz, vec3(0.0)) : gs_lin(e.xyz);
+            bool water = q.tags ? gs_tag(e.w) == 2 : r.z - r.x > 0.03;
+            if (water && r.z - r.x > best && gs_luma(r) <= gs_luma(r0)) { best = r.z - r.x; plain = r; }
+        }
     }
-    c = max(c - (r0 - plain) * (1.0 - q.haze), vec3(0.0));
+    c = max(c - max(r0 - plain, vec3(0.0)) * (1.0 - q.haze), vec3(0.0));
     float cl = gs_luma(c);
     vec3 game = max(vec3(cl) + (c - vec3(cl)) * 1.15, vec3(0.0)) * GSO_GAME_DEPTH;
     vec3 base = mix(GSO_DEEP * amb, game, GSO_GAME_TINT * gs_ss(0.002, 0.02, cl));

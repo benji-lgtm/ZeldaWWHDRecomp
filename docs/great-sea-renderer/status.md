@@ -299,6 +299,15 @@ what each adds and its `WWHD_GREAT_SEA_<THEME>` switch.
   night / storm previews only darken it.
 - **GPU time** (Metal, 1x, Outset beach, machine under heavy load from other builds): pass 1.10-1.23 ms cel,
   1.17-1.20 ms realistic. About +0.1 ms, within the noise.
+- **Real swell** (`interp_fx.cpp`, hook on daSea_packet_c::CalcFlatInter): the realistic sea doubles the game's wave
+  strength factor, which scales the 65x65 height table that both the sea mesh and daSea_calcWave read, so the open sea
+  really rises and falls (about +-45 units in the game, +-90 here) and Link and the boat ride it; near islands the
+  factor stays 0 (landings keep still water). `WWHD_GREAT_SEA_SWELL=x` sets the gain (1 = the game's; x3 sank the
+  camera into the troughs). The open sea also showed the game's own long white wave lines through the body colour:
+  the plain-water taps now also look above and below and pick the bluest water, never brighter. Thin lines and a
+  pale band right under the camera remain; the clean fix is the game's own water colour (its sea colour function
+  025602F0 gives 0 86 255 / 177 255 255 by day) instead of the pixels. About +0.9 ms over the cel sea at 1x
+  (machine under load): the 12 extra scene taps.
 - **For a full version**: real height (our own tessellated ocean mesh following the game's wave field, kept flat
   at landings); the swell from the game's own wave field (daSea_packet_c's 65x65 height table, +0x20C,
   grid origin +0x1FC/+0x200, strength CalcFlatInter +0x130) uploaded per frame, so the shaded swell and the boat's
