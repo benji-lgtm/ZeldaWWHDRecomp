@@ -5,7 +5,7 @@
 //   Clothes  five places: the outfits Link has (the Heat tunic mod, heat_tunic.h), room for more; A puts one on
 //            (Link changes when the menu closes; the one worn has the game's yellow glow)
 //   Swords   the Hero's Sword and the Master Sword's three powers (the save's collection bits); the one he
-//            carries marked
+//            carries glows, A on another he has carries that one (the save's equipment byte; Link's model follows)
 //   Shields  the Hero's Shield and the Mirror Shield, the same way
 //   Items    the mod items Link has (story_items.h) in a grid of twelve; A uses one (or tells about it), X / Y
 //            put it on that button
@@ -14,8 +14,8 @@
 // The game's tabs are its focus elements L_BtnMenu_00..02 (ITEMS, MAP, BOTTLES); Right on BOTTLES (which has
 // nothing to its right) puts the cursor on GEAR; as on the game's tabs the page shown doesn't change until A
 // opens the Gear page (then Down from the tab goes back into it; before, Down goes into the Items page, from
-// BOTTLES). Left or B gives the cursor back to BOTTLES and the Items page. On the page the cross (or the stick)
-// moves, Up from the top row or B goes back to the tab. While the tab or the page has the cursor the game sees an idle
+// BOTTLES). Left gives the cursor back to BOTTLES and the Items page; B (on the tab or the page) closes the menu,
+// as on the game's tabs. On the page the cross (or the stick) moves, Up from the top row goes back to the tab. While the tab or the page has the cursor the game sees an idle
 // controller (+ still closes the menu) and its own cursor isn't drawn.
 #pragma once
 #include <cstdint>

@@ -179,14 +179,13 @@ like the equipment screen of the Ocarina of Time remakes, on the Items page's gr
   A puts one on (with the game's sound for setting an item) and Link changes when the menu closes.
 - **Swords** and **Shields**: the Hero's Sword and the Master Sword's three powers, the Hero's Shield
   and the Mirror Shield, with the game's own icons; the ones Link carries (and the outfit he wears) have the game's
-  yellow glow behind them. They are shown,
-  not chosen: the game changes them in the story.
+  yellow glow behind them. A on another one Link has carries that one instead.
 - **Items**: the mod items Link has (up to twelve shown), A uses one (or tells about it), X / Y put
   it on that button. This grid takes the place of the Delivery Bag's extra pages, which are off while
   the Gear tab is there.
 
-The selected thing's name and description show at the bottom. Up from the top row or B goes back to
-the tab (Down goes back into the page), Left from the tab back to BOTTLES and the Items page, + closes
+The selected thing's name and description show at the bottom. Up from the top row goes back to the
+tab (Down goes back into the page), Left from the tab back to BOTTLES and the Items page, B or + closes
 the menu. The log has `[gear]` lines
 (`WWHD_GEAR_TRACE=1`: the cursor's moves).
 
