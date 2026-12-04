@@ -113,9 +113,11 @@ they pass. The game's flutter stays on top. Flags, sails and palms already follo
 
 ## Cinematic camera (`runtime/src/gfx/great_sea_cinema.h`)
 - While an event runs (a cutscene, a conversation, a get-item scene: the play state's event mode) the picture
-  eases over 0.6 s into a shallow depth of field focused on what the camera looks at (its centre): the far side
-  goes soft (5 px at 720 lines at full), the near side a little less, the sky fully. It eases out when the player
-  has control again. Gentle, so the painted shapes still read.
+  eases over 0.6 s into a shallow depth of field. The focus sits on the farthest of the camera's centre and the
+  event's actors (the talk partner and the two actors the event names), a little behind them: whoever is speaking
+  stays sharp, also when the camera centres on Link and the partner is further away (a Fishman in the water).
+  Only what lies behind them goes soft (3.5 px at 720 lines at full), the sky fully; the foreground stays sharp.
+  A conversation whose partner cannot be found gets no blur. It eases out when the player has control again.
 - A gather over a 16-tap golden-angle disc of the scene copy; a neighbour counts where its own blur reaches the
   pixel, so a sharp subject never smears over a soft background.
 - Letterbox, off unless `WWHD_GREAT_SEA_LETTERBOX=1`: bars easing in to 2.39:1 during events, under the HUD.

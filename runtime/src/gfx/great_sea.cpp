@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <mutex>
 
 namespace great_sea {
 namespace {
@@ -316,6 +317,49 @@ bool frame_uniforms(uint64_t frame, uint32_t guestW, uint32_t guestH, uint32_t p
 }
 
 const SkyUniforms& sky_uniforms() { return R.sky; }
+// the cinematic camera's subjects (great_sea_cinema.h): the event's actors, resolved on the game thread, read per pass
+namespace {
+std::mutex g_subjects_mu;
+float g_subject[kCinemaSubjects][3] = {};
+int g_subjects = 0;
+bool g_cinema_hold = false;
+}
+void cinema_subjects_frame(Cpu* c) {
+    // dEvt_control_c (play + 0x51D0): +0xC2 mMode (1: a conversation), +0xC4 mPt1, +0xC8 mPt2, +0xCC mPtT (the
+    // talk partner, dComIfGp_event_getTalkPartner; story_actors.cpp reads it too)
+    const uint32_t play = GD(0x1046F0B0);
+    const uint8_t mode = ld8(play + 0x5292);
+    static uint32_t ids[kCinemaSubjects] = {}, actors[kCinemaSubjects] = {};
+    float pos[kCinemaSubjects][3];
+    int n = 0;
+    bool partner = false;
+    const uint32_t want[kCinemaSubjects] = {ld32(play + 0x529C), ld32(play + 0x5294), ld32(play + 0x5298)};
+    for (int i = 0; i < kCinemaSubjects && mode; i++) {
+        const uint32_t id = want[i];
+        auto live = [&](uint32_t a) { return (a & 3) == 0 && a >= mem::kMem2Start && a <= mem::kMem2End - 0x400 && ld32(a + 4) == id; };
+        if (!id || id == 0xFFFFFFFFu) continue;
+        if (ids[i] != id || !live(actors[i])) {  // fopAcM_SearchByID only when the actor changes: a lookup, nothing else
+            const Cpu saved = *c;
+            const uint32_t out = c->r[1] - 0x30;
+            st32(out, 0);
+            guest_call(c, GC(0x025D54C4), {id, out});
+            ids[i] = id, actors[i] = ld32(out);
+            *c = saved;
+        }
+        if (!live(actors[i])) continue;
+        for (int k = 0; k < 3; k++) {  // fopAc_ac_c eyePos
+            const uint32_t w = ld32(actors[i] + 0x37C + 4 * k);
+            std::memcpy(&pos[n][k], &w, 4);
+        }
+        if (!std::isfinite(pos[n][0] + pos[n][1] + pos[n][2])) continue;
+        partner |= i == 0;
+        n++;
+    }
+    std::lock_guard<std::mutex> lock(g_subjects_mu);
+    std::memcpy(g_subject, pos, sizeof(float) * 3 * n);
+    g_subjects = n;
+    g_cinema_hold = mode == 1 && !partner;  // shortcut: mode 1 read as a conversation (GameCube dEvtMode_TALK_e)
+}
 // the cinematic camera (great_sea_cinema.h): eased once per frame towards whether an event runs
 // (dComIfGp_event_runCheck: the play state's event mode, as savestate.cpp and the mods read it)
 static void step_cinema_frame() {
@@ -330,6 +374,10 @@ static void step_cinema_frame() {
     const bool event = force || ld8(GD(0x1046F0B0) + 0x5292) != 0;
     step_cinema(state, event, letterbox, dt);
     R.sea.cinema = state.amount, R.sea.bars = state.bars;
+    std::lock_guard<std::mutex> lock(g_subjects_mu);
+    std::memcpy(R.sea.subject, g_subject, sizeof g_subject);
+    R.sea.subjects = force ? 0 : g_subjects;
+    R.sea.cinemaHold = !force && g_cinema_hold;
 }
 void frame_sea(SeaUniforms& out) {
     step_cinema_frame();

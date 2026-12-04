@@ -4,12 +4,13 @@
 //
 // While an event runs (a cutscene, a conversation, a get-item scene: dComIfGp_event_runCheck, the play state's event
 // mode, great_sea.cpp frame_sea) the picture eases into a shallow depth of field focused on what the camera looks at
-// (its centre: the speaker, the item, the scene's subject), as a film camera would: the far side goes soft, the near
-// side a little less, the sky fully. It eases out again when the player has control. In the cel style the blur is
-// gentle (a few pixels at 720 lines), so the painted shapes still read.
+// and on the event's actors (its talk partner and the two it names: dEvt_control_c mPtT, mPt1, mPt2, read on the game
+// thread, great_sea.cpp cinema_subjects_frame): the focus sits on the farthest of them, so the one speaking is never
+// soft (the camera's centre alone is often Link, with the partner further away). Only what lies behind them goes
+// soft, the sky fully; the foreground stays sharp. A conversation whose partner cannot be found gets no blur. It
+// eases out again when the player has control. In the cel style the blur is gentle (a few pixels at 720 lines).
 // The blur is a gather over a golden-angle disc of the scene copy: a neighbour counts where its own blur reaches this
-// pixel, so a sharp subject never smears over a soft background (a soft foreground does not spread over a sharp
-// subject either: a known limit of a single gather).
+// pixel, so a sharp subject never smears over a soft background.
 // Letterbox (off unless WWHD_GREAT_SEA_LETTERBOX=1): bars easing in to 2.39:1 during events, drawn over the scene
 // before the HUD (the message window stays on top).
 // WWHD_GREAT_SEA_CINEMA=0..2 (default 1; 0 = off) scales the blur.
@@ -22,7 +23,9 @@
 namespace great_sea {
 
 constexpr float kCinemaEaseSeconds = 0.6f;  // in and out
-constexpr float kCinemaBlur = 5.0f;         // the far side's blur radius at full (pixels at 720 lines)
+constexpr float kCinemaBlur = 3.5f;         // the far side's blur radius at full (pixels at 720 lines)
+constexpr float kCinemaSubjectMargin = 1.15f;  // the focus this much behind the farthest subject's eyes (its body, a fin)
+constexpr int kCinemaSubjects = 3;          // mPtT (talk partner), mPt1, mPt2
 constexpr float kCinemaBars = 0.5f * (1.0f - (16.0f / 9.0f) / 2.39f);  // each bar's share of the height at 2.39:1
 
 inline float cinema_strength(const char* env) {
@@ -53,19 +56,30 @@ inline void build_cinema(float row[4], const CinemaState& s, float focus, float 
     row[3] = ease(s.bars) * kCinemaBars;
 }
 
+// the focus distance (view depth): the camera's centre (centreDepth) or the farthest event actor in front of the camera,
+// whichever is farther. eye: camera position, fwd: unit view direction, subject: world positions (their eyes)
+inline float cinema_focus(float centreDepth, const float eye[3], const float fwd[3], const float (*subject)[3], int n) {
+    float f = centreDepth;
+    for (int i = 0; i < n; i++) {
+        const float z = (subject[i][0] - eye[0]) * fwd[0] + (subject[i][1] - eye[1]) * fwd[1] + (subject[i][2] - eye[2]) * fwd[2];
+        if (std::isfinite(z) && z > 1.0f) f = std::max(f, z * kCinemaSubjectMargin);
+    }
+    return f;
+}
+
 // host mirror of the shader's blur radius (tests): pixels at 720 lines for a view depth z with focus f, at full
 inline float cinema_coc(float z, float f) {
     auto ss = [](float a, float b, float x) { const float t = std::clamp((x - a) / (b - a), 0.0f, 1.0f); return t * t * (3.0f - 2.0f * t); };
     const float t = (z - f) / std::max(z, 1e-3f);
-    return (t > 0.0f ? ss(0.08f, 0.6f, t) : 0.6f * ss(0.15f, 1.5f, -t)) * kCinemaBlur;
+    return t > 0.0f ? ss(0.08f, 0.6f, t) * kCinemaBlur : 0.0f;
 }
 
 inline const char* cinema_shader() {
     return R"cine(
-// the blur radius in pixels (at this resolution) of a view depth z: none at the focus, full far behind it, less in front
+// the blur radius in pixels (at this resolution) of a view depth z: none up to the focus, full far behind it
 float gsc_coc(float z, GSSea s, float scale) {
     float t = (z - s.s11.y) / max(z, 0.001);
-    float r = t > 0.0 ? gs_ss(0.08, 0.6, t) : 0.6 * gs_ss(0.15, 1.5, -t);
+    float r = t > 0.0 ? gs_ss(0.08, 0.6, t) : 0.0;
     return r * s.s11.z * scale * s.s11.x;
 }
 // the depth of field of an event (c: this pixel, linear); a gather of 16 neighbours, each counted where its own blur
