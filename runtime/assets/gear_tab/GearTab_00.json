@@ -90,6 +90,19 @@
    "height": 128,
    "format": "rgba8"
   },
+  "GearCloth5_00": {
+   "fill": {
+    "color": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "width": 128,
+   "height": 128,
+   "format": "rgba8"
+  },
   "GearItem0_00": {
    "fill": {
     "color": [
@@ -245,6 +258,19 @@
    "width": 128,
    "height": 128,
    "format": "rgba8"
+  },
+  "GearSword2_00": {
+   "fill": {
+    "color": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "width": 128,
+   "height": 128,
+   "format": "rgba8"
   }
  },
  "materials": {
@@ -366,6 +392,13 @@
     }
    ]
   },
+  "M_Cloth5": {
+   "textures": [
+    {
+     "texture": "GearCloth5_00"
+    }
+   ]
+  },
   "M_Item0": {
    "textures": [
     {
@@ -457,24 +490,38 @@
     }
    ]
   },
-  "M_Sword1": {
+  "M_Master0": {
    "textures": [
     {
      "texture": "CollectIcon118_01^l.bflim"
     }
    ]
   },
-  "M_Sword2": {
+  "M_Master1": {
    "textures": [
     {
      "texture": "CollectIcon118_02^l.bflim"
     }
    ]
   },
-  "M_Sword3": {
+  "M_Master2": {
    "textures": [
     {
      "texture": "CollectIcon118_03^l.bflim"
+    }
+   ]
+  },
+  "M_Sword2": {
+   "textures": [
+    {
+     "texture": "GearSword2_00"
+    }
+   ]
+  },
+  "M_Sword1": {
+   "textures": [
+    {
+     "texture": "CollectIcon118_01^l.bflim"
     }
    ]
   },
@@ -537,11 +584,11 @@
        "type": "window",
        "name": "W_ClothesBand",
        "size": [
-        563,
+        627,
         124
        ],
        "translate": [
-        -312.0,
+        -255.0,
         150
        ],
        "frame_size": [
@@ -562,11 +609,11 @@
        "type": "window",
        "name": "W_SwordsBand",
        "size": [
-        459,
+        339,
         124
        ],
        "translate": [
-        -364.0,
+        -399.0,
         -5
        ],
        "frame_size": [
@@ -587,11 +634,11 @@
        "type": "window",
        "name": "W_ShieldsBand",
        "size": [
-        251,
+        243,
         124
        ],
        "translate": [
-        -468.0,
+        -447.0,
         -160
        ],
        "frame_size": [
@@ -612,18 +659,18 @@
        "type": "window",
        "name": "W_ItemsBand",
        "size": [
-        597.2,
-        436
+        536,
+        384
        ],
        "translate": [
-        299.6,
-        -6.0
+        338.0,
+        20.0
        ],
        "frame_size": [
-        150,
-        150,
-        436,
-        436
+        132,
+        132,
+        384,
+        384
        ],
        "window_flags": 11,
        "frames": [
@@ -641,7 +688,7 @@
         34
        ],
        "translate": [
-        -410,
+        -385,
         212
        ],
        "font": "CKingMain.bffnt",
@@ -679,7 +726,7 @@
         34
        ],
        "translate": [
-        -410,
+        -385,
         57
        ],
        "font": "CKingMain.bffnt",
@@ -717,7 +764,7 @@
         34
        ],
        "translate": [
-        -410,
+        -385,
         -98
        ],
        "font": "CKingMain.bffnt",
@@ -755,7 +802,7 @@
         34
        ],
        "translate": [
-        238,
+        298,
         212
        ],
        "font": "CKingMain.bffnt",
@@ -793,7 +840,7 @@
         104
        ],
        "translate": [
-        -520,
+        -495,
         150
        ],
        "influence_alpha": true,
@@ -889,7 +936,7 @@
         104
        ],
        "translate": [
-        -416,
+        -399,
         150
        ],
        "influence_alpha": true,
@@ -985,7 +1032,7 @@
         104
        ],
        "translate": [
-        -312,
+        -303,
         150
        ],
        "influence_alpha": true,
@@ -1081,7 +1128,7 @@
         104
        ],
        "translate": [
-        -208,
+        -207,
         150
        ],
        "influence_alpha": true,
@@ -1177,7 +1224,7 @@
         104
        ],
        "translate": [
-        -104,
+        -111,
         150
        ],
        "influence_alpha": true,
@@ -1267,13 +1314,109 @@
       },
       {
        "type": "null",
+       "name": "N_Cloth5",
+       "size": [
+        104,
+        104
+       ],
+       "translate": [
+        -15,
+        150
+       ],
+       "influence_alpha": true,
+       "children": [
+        {
+         "type": "picture",
+         "name": "P_ClothDisc5",
+         "size": [
+          104,
+          104
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Disc",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ClothWorn5",
+         "size": [
+          96,
+          96
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Worn",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ClothIcon5",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Cloth5",
+         "visible": false
+        },
+        {
+         "type": "text",
+         "name": "T_ClothCount5",
+         "size": [
+          60,
+          30
+         ],
+         "translate": [
+          26,
+          -30
+         ],
+         "font": "CKingMain.bffnt",
+         "font_size": [
+          22,
+          24
+         ],
+         "text": "",
+         "capacity": 4,
+         "text_position": [
+          "center",
+          "center"
+         ],
+         "line_alignment": "center",
+         "text_material": {
+          "black": [
+           36,
+           40,
+           60,
+           255
+          ],
+          "white": [
+           255,
+           255,
+           255,
+           255
+          ]
+         },
+         "visible": false
+        }
+       ]
+      },
+      {
+       "type": "null",
        "name": "N_Sword0",
        "size": [
         104,
         104
        ],
        "translate": [
-        -520,
+        -495,
         -5
        ],
        "influence_alpha": true,
@@ -1369,7 +1512,7 @@
         104
        ],
        "translate": [
-        -416,
+        -399,
         -5
        ],
        "influence_alpha": true,
@@ -1414,6 +1557,48 @@
           0
          ],
          "material": "M_Sword1",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_MasterIcon0",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Master0",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_MasterIcon1",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Master1",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_MasterIcon2",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Master2",
          "visible": false
         },
         {
@@ -1465,7 +1650,7 @@
         104
        ],
        "translate": [
-        -312,
+        -303,
         -5
        ],
        "influence_alpha": true,
@@ -1555,109 +1740,13 @@
       },
       {
        "type": "null",
-       "name": "N_Sword3",
-       "size": [
-        104,
-        104
-       ],
-       "translate": [
-        -208,
-        -5
-       ],
-       "influence_alpha": true,
-       "children": [
-        {
-         "type": "picture",
-         "name": "P_SwordDisc3",
-         "size": [
-          104,
-          104
-         ],
-         "translate": [
-          0,
-          0
-         ],
-         "material": "M_Disc",
-         "visible": false
-        },
-        {
-         "type": "picture",
-         "name": "P_SwordWorn3",
-         "size": [
-          96,
-          96
-         ],
-         "translate": [
-          0,
-          0
-         ],
-         "material": "M_Worn",
-         "visible": false
-        },
-        {
-         "type": "picture",
-         "name": "P_SwordIcon3",
-         "size": [
-          88,
-          88
-         ],
-         "translate": [
-          0,
-          0
-         ],
-         "material": "M_Sword3",
-         "visible": false
-        },
-        {
-         "type": "text",
-         "name": "T_SwordCount3",
-         "size": [
-          60,
-          30
-         ],
-         "translate": [
-          26,
-          -30
-         ],
-         "font": "CKingMain.bffnt",
-         "font_size": [
-          22,
-          24
-         ],
-         "text": "",
-         "capacity": 4,
-         "text_position": [
-          "center",
-          "center"
-         ],
-         "line_alignment": "center",
-         "text_material": {
-          "black": [
-           36,
-           40,
-           60,
-           255
-          ],
-          "white": [
-           255,
-           255,
-           255,
-           255
-          ]
-         },
-         "visible": false
-        }
-       ]
-      },
-      {
-       "type": "null",
        "name": "N_Shield0",
        "size": [
         104,
         104
        ],
        "translate": [
-        -520,
+        -495,
         -160
        ],
        "influence_alpha": true,
@@ -1753,7 +1842,7 @@
         104
        ],
        "translate": [
-        -416,
+        -399,
         -160
        ],
        "influence_alpha": true,
@@ -1849,8 +1938,8 @@
         104
        ],
        "translate": [
-        128.0,
-        150.0
+        188,
+        150
        ],
        "influence_alpha": true,
        "children": [
@@ -1931,8 +2020,8 @@
         104
        ],
        "translate": [
-        242.4,
-        150.0
+        288,
+        150
        ],
        "influence_alpha": true,
        "children": [
@@ -2013,8 +2102,8 @@
         104
        ],
        "translate": [
-        356.8,
-        150.0
+        388,
+        150
        ],
        "influence_alpha": true,
        "children": [
@@ -2095,8 +2184,8 @@
         104
        ],
        "translate": [
-        471.20000000000005,
-        150.0
+        488,
+        150
        ],
        "influence_alpha": true,
        "children": [
@@ -2177,8 +2266,8 @@
         104
        ],
        "translate": [
-        128.0,
-        -6.0
+        188,
+        20
        ],
        "influence_alpha": true,
        "children": [
@@ -2259,8 +2348,8 @@
         104
        ],
        "translate": [
-        242.4,
-        -6.0
+        288,
+        20
        ],
        "influence_alpha": true,
        "children": [
@@ -2341,8 +2430,8 @@
         104
        ],
        "translate": [
-        356.8,
-        -6.0
+        388,
+        20
        ],
        "influence_alpha": true,
        "children": [
@@ -2423,8 +2512,8 @@
         104
        ],
        "translate": [
-        471.20000000000005,
-        -6.0
+        488,
+        20
        ],
        "influence_alpha": true,
        "children": [
@@ -2505,8 +2594,8 @@
         104
        ],
        "translate": [
-        128.0,
-        -162.0
+        188,
+        -110
        ],
        "influence_alpha": true,
        "children": [
@@ -2587,8 +2676,8 @@
         104
        ],
        "translate": [
-        242.4,
-        -162.0
+        288,
+        -110
        ],
        "influence_alpha": true,
        "children": [
@@ -2669,8 +2758,8 @@
         104
        ],
        "translate": [
-        356.8,
-        -162.0
+        388,
+        -110
        ],
        "influence_alpha": true,
        "children": [
@@ -2751,8 +2840,8 @@
         104
        ],
        "translate": [
-        471.20000000000005,
-        -162.0
+        488,
+        -110
        ],
        "influence_alpha": true,
        "children": [
@@ -2909,7 +2998,7 @@
         104
        ],
        "translate": [
-        -520,
+        -495,
         150
        ],
        "influence_alpha": true,

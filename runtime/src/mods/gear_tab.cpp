@@ -35,8 +35,8 @@ namespace {
 constexpr const char* kLayout = "GearTab_00";
 constexpr uint32_t kIconSize = 128;  // the layout's picture slots
 // the places (tools/story_mods/make_gear_tab_layout.py), layout units from the screen's centre (y up)
-constexpr float kLeftX = -520, kStep = 104, kRowY[3] = {150, -5, -160};
-constexpr float kItemsX = 128, kItemStepX = 104 * 1.1f, kItemStepY = 104 * 1.5f;
+constexpr float kLeftX = -495, kStep = 96, kRowY[3] = {150, -5, -160};
+constexpr float kItemsX = 188, kItemStepX = 100, kItemStepY = 130;
 // the in-game UI and its item menu (game_settings_page.cpp): the state Menu with the Items page's window
 const uint32_t kIngameUi = GD(0x101F8344), kStateMenu = GD(0x1049ECB0);
 const uint32_t kEvents = GD(0x101F4FF0);  // the menus' event manager (its focus +0x70)
@@ -47,13 +47,23 @@ constexpr uint32_t kLinks = 0x38, kLinkRight = 7;
 constexpr const char* kLastTab = "L_BtnMenu_02";  // BOTTLES
 // the save (dSv_player_c, cheats.cpp): the swords and shields carried (item numbers) and had (collection bits)
 constexpr uint32_t kSelectSword = 0x0E, kSelectShield = 0x0F, kCollectSwords = 0xB4, kCollectShields = 0xB5;
-constexpr uint8_t kSwordItems[kSwords] = {0x38, 0x39, 0x3A, 0x3E}, kShieldItems[kShields] = {0x3B, 0x3C};
+constexpr uint8_t kHeroSword = 0x38, kMasterSwords[3] = {0x39, 0x3A, 0x3E}, kShieldItems[kShields] = {0x3B, 0x3C};
 struct Named { const char* name; const char* description; };
-constexpr Named kSwordNames[kSwords] = {
-    {"Hero's Sword", "The sword Link took up on Outset Island. B swings it."},
+constexpr Named kHeroSwordName = {"Hero's Sword", "The sword Link took up on Outset Island. B swings it."};
+constexpr Named kMasterNames[3] = {
     {"Master Sword", "The Blade of Evil's Bane, its power still asleep."},
     {"Master Sword", "The Blade of Evil's Bane, half of its power awake."},
     {"Master Sword", "The Blade of Evil's Bane, its full power awake."}};
+// the swords' places: the Hero's Sword, the Master Sword at the power Link has (the save's collection bits 1..3:
+// its highest), a mod's sword (none yet). The power: 0..2, -1 without it
+int master_power(uint8_t collected) { return collected & 8 ? 2 : collected & 4 ? 1 : collected & 2 ? 0 : -1; }
+// a place's sword item for these collection bits (0: none had)
+uint8_t sword_item(int i, uint8_t collected) {
+    if (i == 0) return collected & 1 ? kHeroSword : 0;
+    if (i == 1) return master_power(collected) >= 0 ? kMasterSwords[master_power(collected)] : 0;
+    return 0;  // shortcut: the third place waits for a mod's sword; give it an item and an icon when one exists
+}
+bool is_master(uint8_t item) { return item == kMasterSwords[0] || item == kMasterSwords[1] || item == kMasterSwords[2]; }
 constexpr Named kShieldNames[kShields] = {
     {"Hero's Shield", "Link's family shield. R holds it up."},
     {"Mirror Shield", "A shield that throws light back where it came from."}};
@@ -262,7 +272,9 @@ void describe(const Cell& at, std::string& name, std::string& desc) {
         if (cloth_key(i)) name = heat_tunic::info(heat_tunic::Outfit(i)).name, desc = heat_tunic::info(heat_tunic::Outfit(i)).description;
         break;
     case Area::Swords:
-        if (save_u8(kCollectSwords) >> i & 1) name = kSwordNames[i].name, desc = kSwordNames[i].description;
+        if (!sword_item(i, save_u8(kCollectSwords))) break;
+        if (i == 0) name = kHeroSwordName.name, desc = kHeroSwordName.description;
+        else name = kMasterNames[master_power(save_u8(kCollectSwords))].name, desc = kMasterNames[master_power(save_u8(kCollectSwords))].description;
         break;
     case Area::Shields:
         if (save_u8(kCollectShields) >> i & 1) name = kShieldNames[i].name, desc = kShieldNames[i].description;
@@ -353,10 +365,13 @@ bool frame(Cpu* c, uint32_t) {
     const uint8_t swords = save_u8(kCollectSwords), shields = save_u8(kCollectShields);
     const uint8_t sword = save_u8(kSelectSword), shield = save_u8(kSelectShield);
     for (int i = 0; i < kSwords; i++) {
-        const bool has = swords >> i & 1;
-        showf(c, "P_SwordIcon%d", i, has);
+        const uint8_t item = sword_item(i, swords);
+        const bool has = item != 0;
+        showf(c, "P_SwordIcon%d", i, has && i != 1);
+        if (i == 1)
+            for (int p = 0; p < 3; p++) showf(c, "P_MasterIcon%d", p, has && master_power(swords) == p);  // its power's icon
         pop(c, "N_Sword%d", Cell{i, 1});
-        showf(c, "P_SwordWorn%d", i, has && sword == kSwordItems[i]);
+        showf(c, "P_SwordWorn%d", i, has && (sword == item || (i == 1 && is_master(sword))));
         showf(c, "P_SwordDisc%d", i, page && at.area() == Area::Swords && at.index() == i);
     }
     for (int i = 0; i < kShields; i++) {
@@ -407,14 +422,13 @@ void act(Cpu* c, const Cell& at) {
     case Area::Swords: case Area::Shields: {  // one Link has: carried from now on (the save's equipment byte)
         const bool sword = at.area() == Area::Swords;
         const uint32_t save = game_progress::save_address();
-        const uint8_t item = sword ? kSwordItems[i] : kShieldItems[i];
+        const uint8_t item = !save ? 0 : sword ? sword_item(i, ld8(save + kCollectSwords)) : (ld8(save + kCollectShields) >> i & 1) ? kShieldItems[i] : 0;
         const uint32_t select = sword ? kSelectSword : kSelectShield;
-        if (!save || !(ld8(save + (sword ? kCollectSwords : kCollectShields)) >> i & 1) || ld8(save + select) == item)
-            return sound(c, "SE_MENU_CANCEL");
+        if (!item || ld8(save + select) == item) return sound(c, "SE_MENU_CANCEL");
         st8(save + select, item);
         sound(c, "SE_MENU_ITEM_SET");
         g_pop_at = at, g_pop = 10;
-        LOG("[gear] %s chosen", sword ? kSwordNames[i].name : kShieldNames[i].name);
+        LOG("[gear] %s chosen", sword ? (i == 0 ? kHeroSwordName.name : "Master Sword") : kShieldNames[i].name);
         return;
     }
     case Area::Items: {

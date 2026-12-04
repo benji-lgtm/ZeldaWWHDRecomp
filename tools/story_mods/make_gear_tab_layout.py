@@ -3,7 +3,7 @@
 
 usage: make_gear_tab_layout.py [OUT.json]   (default: runtime/assets/gear_tab/GearTab_00.json)
 
-A fourth tab (GEAR) right of the game's BOTTLES tab, and its page over the Items page: the clothes (five
+A fourth tab (GEAR) right of the game's BOTTLES tab, and its page over the Items page: the clothes (six
 places: the outfits Link has, room for more), the swords and shields (the game's Collection icons), and the
 mod items (a grid of twelve), with the selected thing's name and description at the bottom. The description
 holds no art of the game: the tab is the game's own tab part (BtnMenu_00, coloured and labelled at run
@@ -18,15 +18,16 @@ import os
 import sys
 
 NAME = "GearTab_00"
-CLOTHES, SWORDS, SHIELDS = 5, 4, 2
+CLOTHES, SWORDS, SHIELDS = 6, 3, 2   # swords: the Hero's Sword, the Master Sword (its power's icon), a mod's sword
 ITEM_COLS, ITEM_ROWS = 4, 3
 ICON = 128                 # the picture slots' texture size (RGBA8)
-STEP = 104                 # between places
+STEP = 96                  # between places of the left rows
 ICON_SIZE, DISC_SIZE, CURSOR_SIZE = 88, 104, 104
 GLOW_SIZE = 96             # the yellow glow behind what Link wears (the game's 138 behind its 128 icons)
-LEFT_X = -520              # the first place of the left rows
+LEFT_X = -495              # the first place of the left rows (their bands' points inside the paper)
 CLOTHES_Y, SWORDS_Y, SHIELDS_Y = 150, -5, -160
-ITEMS_X, ITEMS_Y = 128, 150  # the items' first place (top left)
+ITEMS_X, ITEMS_Y = 188, 150  # the items' first place (top left)
+ITEM_STEP_X, ITEM_STEP_Y = 100, 130
 HEADER_DY = 62             # a row's title above its places
 TAB = (335, 330)           # the GEAR tab: the fourth of the four tabs (the game's three are moved to match, gear_tab.cpp)
 TAB_SCALE = 0.8            # all four tabs' scale
@@ -37,7 +38,7 @@ INFO_Y = -250              # the name and description
 T_CURSOR = "Crsor_00^t.bflim"          # Cursor_00: the menus' corner brackets
 T_DISC = "ItemNow_00^t.bflim"          # BtnItemIcon_00: the round glow (the game's equipped item, P_ItemNow_00)
 T_BAND = "ItemBackBase_00^t.bflim"     # MenuItem_00: the Items page's grey bands (W_ItemBase_00's frame)
-SWORD_ICONS = ["CollectIcon118_0%d^l.bflim" % i for i in range(4)]   # BtnCollectIcon_00: Hero's Sword, Master Sword x3
+SWORD_ICONS = ["CollectIcon118_0%d^l.bflim" % i for i in range(4)]   # BtnCollectIcon_00: Hero's Sword, Master Sword's 3 powers
 SHIELD_ICONS = ["CollectIcon118_04^l.bflim", "CollectIcon118_05^l.bflim"]  # Hero's Shield, Mirror Shield
 GAME_ARCHIVES = ["Cursor_00", "BtnItemIcon_00", "BtnMenu_00", "BtnCollectIcon_00", "MenuItem_00"]
 
@@ -106,31 +107,39 @@ def description():
         materials["M_Cloth%d" % i] = {"textures": [{"texture": "GearCloth%d_00" % i}]}
     for i in range(ITEM_COLS * ITEM_ROWS):
         materials["M_Item%d" % i] = {"textures": [{"texture": "GearItem%d_00" % i}]}
-    for i, t in enumerate(SWORD_ICONS):
-        materials["M_Sword%d" % i] = {"textures": [{"texture": t}]}
+    materials["M_Sword0"] = {"textures": [{"texture": SWORD_ICONS[0]}]}
+    for p, t in enumerate(SWORD_ICONS[1:]):
+        materials["M_Master%d" % p] = {"textures": [{"texture": t}]}
+    # the third sword's picture: a slot of our own the port writes (no sword there yet)
+    textures["GearSword2_00"] = {"fill": {"color": [0, 0, 0, 0]}, "width": ICON, "height": ICON, "format": "rgba8"}
+    materials["M_Sword2"] = {"textures": [{"texture": "GearSword2_00"}]}
+    materials["M_Sword1"] = materials["M_Master0"]
     for i, t in enumerate(SHIELD_ICONS):
         materials["M_Shield%d" % i] = {"textures": [{"texture": t}]}
 
     def row(prefix, count, y, material, worn=False):
         return [place(prefix, i, [LEFT_X + i * STEP, y], material % i, worn) for i in range(count)]
 
-    item_x1 = ITEMS_X + (ITEM_COLS - 1) * STEP * 1.1
+    item_x1 = ITEMS_X + (ITEM_COLS - 1) * ITEM_STEP_X
     page = [pic("P_Paper", [PANEL[0], PANEL[1]], [PANEL[2], PANEL[3]], "M_Paper"),
             band("W_ClothesBand", LEFT_X, LEFT_X + (CLOTHES - 1) * STEP, CLOTHES_Y, 124),
             band("W_SwordsBand", LEFT_X, LEFT_X + (SWORDS - 1) * STEP, SWORDS_Y, 124),
             band("W_ShieldsBand", LEFT_X, LEFT_X + (SHIELDS - 1) * STEP, SHIELDS_Y, 124),
-            band("W_ItemsBand", ITEMS_X, item_x1, CLOTHES_Y - (ITEM_ROWS - 1) * STEP * 0.75, round((ITEM_ROWS - 1) * STEP * 1.5 + 124)),
+            band("W_ItemsBand", ITEMS_X, item_x1, CLOTHES_Y - (ITEM_ROWS - 1) * ITEM_STEP_Y / 2, round((ITEM_ROWS - 1) * ITEM_STEP_Y + 124)),
             text("T_ClothesTitle", [LEFT_X - 40 + 150, CLOTHES_Y + HEADER_DY], [300, 34], [26, 28], 24, INK, "left"),
             text("T_SwordsTitle", [LEFT_X - 40 + 150, SWORDS_Y + HEADER_DY], [300, 34], [26, 28], 24, INK, "left"),
             text("T_ShieldsTitle", [LEFT_X - 40 + 150, SHIELDS_Y + HEADER_DY], [300, 34], [26, 28], 24, INK, "left"),
             text("T_ItemsTitle", [ITEMS_X - 40 + 150, CLOTHES_Y + HEADER_DY], [300, 34], [26, 28], 24, INK, "left")]
     page += row("Cloth", CLOTHES, CLOTHES_Y, "M_Cloth%d", worn=True)
     page += row("Sword", SWORDS, SWORDS_Y, "M_Sword%d", worn=True)
+    master = next(p for p in page if p.get("name") == "N_Sword1")  # its three powers' icons, one shown
+    master["children"][-1:-1] = [pic("P_MasterIcon%d" % p, [0, 0], [ICON_SIZE, ICON_SIZE], "M_Master%d" % p, visible=False)
+                                 for p in range(3)]
     page += row("Shield", SHIELDS, SHIELDS_Y, "M_Shield%d", worn=True)
     for r in range(ITEM_ROWS):
         for c in range(ITEM_COLS):
             i = r * ITEM_COLS + c
-            page.append(place("Item", i, [ITEMS_X + c * STEP * 1.1, CLOTHES_Y - r * STEP * 1.5], "M_Item%d" % i))
+            page.append(place("Item", i, [ITEMS_X + c * ITEM_STEP_X, CLOTHES_Y - r * ITEM_STEP_Y], "M_Item%d" % i))
     page += [text("T_Name", [PANEL[0], INFO_Y + 20], [1000, 36], [28, 30], 48, INK),
              text("T_Desc", [PANEL[0], INFO_Y - 22], [1100, 34], [20, 22], 160, INK),
              null("N_Cursor", [LEFT_X, CLOTHES_Y], [CURSOR_SIZE, CURSOR_SIZE], [

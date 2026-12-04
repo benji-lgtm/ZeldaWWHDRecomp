@@ -2,10 +2,11 @@
 // Items page, as a layout of our own (story_lyt_screen.h, GearTab_00, made by
 // tools/story_mods/make_gear_tab_layout.py). The page shows, in the manner of the Ocarina of Time remakes'
 // equipment screen:
-//   Clothes  five places: the outfits Link has (the Heat tunic mod, heat_tunic.h), room for more; A puts one on
+//   Clothes  six places: the outfits Link has (the Heat tunic mod, heat_tunic.h), room for more; A puts one on
 //            (Link changes when the menu closes; the one worn has the game's yellow glow)
-//   Swords   the Hero's Sword and the Master Sword's three powers (the save's collection bits); the one he
-//            carries glows, A on another he has carries that one (the save's equipment byte; Link's model follows)
+//   Swords   the Hero's Sword, the Master Sword (at the power it has: the save's collection bits) and a place
+//            for a mod's sword; the one he carries glows, A on another he has carries that one (the save's
+//            equipment byte; Link's model follows)
 //   Shields  the Hero's Shield and the Mirror Shield, the same way
 //   Items    the mod items Link has (story_items.h) in a grid of twelve; A uses one (or tells about it), X / Y
 //            put it on that button
@@ -27,7 +28,7 @@ struct Cpu;
 
 namespace gear_tab {
 
-inline constexpr int kClothes = 5, kSwords = 4, kShields = 2, kItemCols = 4, kItemRows = 3, kItems = kItemCols * kItemRows;
+inline constexpr int kClothes = 6, kSwords = 3, kShields = 2, kItemCols = 4, kItemRows = 3, kItems = kItemCols * kItemRows;
 inline constexpr uint32_t kA = 0x8000, kB = 0x4000, kX = 0x2000, kY = 0x1000, kPlus = 0x0008, kUp = 0x0200, kDown = 0x0100,
                           kLeft = 0x0800, kRight = 0x0400;
 
@@ -35,7 +36,7 @@ inline constexpr uint32_t kA = 0x8000, kB = 0x4000, kX = 0x2000, kY = 0x1000, kP
 // The page is a grid of three rows: on the left the clothes (row 0), swords (1) and shields (2) from
 // column 0, on the right the items' four columns (columns kItemCol..) of three rows.
 enum class Area { Clothes, Swords, Shields, Items };
-inline constexpr int kItemCol = 5;
+inline constexpr int kItemCol = kClothes;
 inline int row_length(int row) { return row == 0 ? kClothes : row == 1 ? kSwords : kShields; }
 struct Cell {
     int col = 0, row = 0;
