@@ -6,6 +6,7 @@
 #include "map_pins.h"
 #include "heat_tunic.h"
 #include "combat.h"
+#include "enemy_ai.h"
 #include "achievements_host.h"
 #include "../overlay/hostui.h"
 #include <cstdlib>
@@ -67,6 +68,11 @@ const Entry catalogue[] = {
     {"leaf-bombs", "Deku Leaf aims bombs", "Combat",
      "A bomb caught by a Deku Leaf gust flies at the nearest enemy ahead of it.",
      "WWHD_MOD_LEAF_BOMBS", leaf_bombs, set_leaf_bombs},
+    {"enemy-ai", "Smarter enemies", "Combat",
+     "Enemies stand around less and recover sooner. Ordinary sword hits stagger Darknuts and ReDeads for a shorter time, "
+     "and a string of them stops staggering them at all, so they guard and fight back. Spin attacks, parries, items "
+     "and weak points work as before; health and damage are unchanged.",
+     "WWHD_MOD_ENEMY_AI", enemy_ai, set_enemy_ai},
     {"quick-use", "Quick-use locked items", "Gameplay",
      "One press completes item preparation and use against a locked enemy. Items that already use "
      "one press keep their native action; menus and contextual interactions stay native. "
