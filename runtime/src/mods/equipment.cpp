@@ -13,9 +13,12 @@
 // daPy_lk_c::entryDLSetLight and entryHDPacket get ours, with the game shield's matrix.
 #include "equipment.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstdlib>
 #include <cstring>
+#include <unordered_map>
+#include <vector>
 
 #include "../runtime.h"
 #include "../interp.h"
@@ -24,6 +27,8 @@
 #include "guest_addr.h"
 #include "heat_tunic.h"
 #include "link_appearance.h"
+#include "link_masks.h"
+#include "story_resident_walk_clip.h"
 #include "play_context.h"
 #include "story_items.h"
 #include "story_store.h"
@@ -35,6 +40,8 @@ const uint32_t kSetDamagePoint = GC(0x023F51D0);   // daPy_lk_c::setDamagePoint(
 // the save (game_progress::save_address(), dSv_player_c; gear_tab.cpp, cheats.cpp, heat_tunic.cpp)
 constexpr uint32_t kSelectShield = 0x0F, kCollectShields = 0xB5, kItems = 0x3C, kSlots = 21, kEvents = 0x624;
 constexpr uint32_t kLife = 0x02;  // u16, quarters
+// the stages' dSv_memBit_c and the working copy of the stage in play (game_progress.h)
+constexpr uint32_t kStages = 0x380, kStageSize = 0x24, kDungeonItem = 0x21, kStageCopy = 0x778, kStageNo = 0x79C;
 constexpr uint16_t kHeroClothesEvent = 0x2A80;
 
 void (*g_original)(Cpu*, uint32_t) = nullptr;
@@ -64,6 +71,15 @@ Facts facts() {
     f.goron_tunic = heat_tunic::enabled() && heat_tunic::owns(heat_tunic::Outfit::kHeat);
     f.event = [save](uint16_t e) { return event(save, e); };
     f.slot = [save](int s) { return s >= 0 && unsigned(s) < kSlots && ld8(save + kItems + s) != 0xFF; };
+    // the dungeon's boss bit (dSv_memBit_c mDungeonItem bit 3), with the working copy of the stage in play
+    // (game_progress.h gp_stage_byte)
+    f.dungeon = [save](int n) {
+        if (n < 1 || n > 6) return false;
+        const int stage = n + 1;
+        uint8_t v = ld8(save + kStages + stage * kStageSize + kDungeonItem);
+        if (int8_t(ld8(save + kStageNo)) == stage) v |= ld8(save + kStageCopy + kDungeonItem);
+        return (v & 8) != 0;
+    };
     return f;
 }
 // the tunic the game or the Heat tunic has on Link
@@ -173,6 +189,272 @@ void entry_hd_packet(Cpu* c) {
     g_original(c, kEntryHDPacket);
 }
 
+// ---- the permanent upgrades (job 2) ----
+const uint32_t kSingleMoveAnime = GC(0x023E0A04);    // daPy_lk_c::setSingleMoveAnime(link, anm, rate f1, ...)
+const uint32_t kCutTurnChargeAnime = GC(0x023ED9B4);  // its return address in procCutTurnCharge_init
+const uint32_t kArrowShapeMaterial = GC(0x020526A8);  // daArrow_c::setDrawShapeMaterial: the arrow kind's attack set
+constexpr uint32_t kProcOffset = 0x65F0, kSpinCounter = 0x6916;  // daPy_lk_c: mCurProc, mProcVar0 (s16)
+constexpr uint32_t kProcMove = 0x06;
+constexpr uint32_t kArrowKind = 0x71D, kArrowOwnerFlag = 0x3AC, kArrowAtp = 0x4B8 + 0x14;  // daArrow_c; its Cps atp
+Carry g_arrow_carry;
+const uint32_t kMagicGauge = GC(0x0259B698);  // the meter's magic gauge: applies play+0x5B60 (pending magic) to the save
+const uint32_t kPendingMagic = GD(0x1046F0B0) + 0x5B60;  // mItemMagicCount (s16): every user adds to it
+Carry g_magic_carry;
+int16_t g_magic_last = 0;  // what was pending after the gauge's last call (it may wait a step to apply it)
+const uint32_t kIncRopeCnt = GC(0x02476204);  // daShip_c::incRopeCnt(ship, delta, min): the crane's rope
+const uint32_t kCraneUpFrom = GC(0x0247FBC4), kCraneUpTo = GC(0x0247FE54);  // daShip_c::procCraneUp (the pull)
+const uint32_t kSalvageSetMtx = GC(0x02466928);  // daSalvage_c::set_mtx(salvage, model): a light column's matrix
+
+// Hero's Scabbard: the standard spin attack is charged while Link raises his sword (procCutTurnCharge, proc 0x58:
+// its clip 0x18 to frame 9 at rate 0.8, about 10 steps); when the clip ends he holds it ready (0x59) and a release
+// spins. procCutTurnCharge_init starts that clip with daPy_lk_c::setSingleMoveAnime: its rate / 0.7 makes the
+// charge 70% as long, the same clip, effects and sounds. (The Hurricane Spin's own counter, 47 steps in 0x59, and
+// its magic are not touched.)
+void single_move_anime(Cpu* c) {
+    if (c->lr == kCutTurnChargeAnime && ready() && c->r[3] == ld32(kPlayer)) {
+        const float scale = modifier(Mod::kSpinCharge).scale;
+        if (scale > 0 && scale != 1) {
+            c->f[1].ps0 = c->f[1].ps1 = c->f[1].ps0 / scale;
+            LOG("[equip] spin charge: sword raised at rate %.3f", c->f[1].ps0);
+        }
+    }
+    g_original(c, kSingleMoveAnime);
+}
+// Silver Arrows: a regular arrow's attack power (2 in the game) x1.3 with the remainder carried from arrow to
+// arrow; fire, ice and light arrows and the enemies' arrows (+0x3AC) are left alone
+bool boom_trace();
+void arrow_shape_material(Cpu* c) {
+    const uint32_t arrow = c->r[3];
+    g_original(c, kArrowShapeMaterial);
+    if (!ready() || ld8(arrow + kArrowKind) != 0 || ld8(arrow + kArrowOwnerFlag) != 0) return;
+    const int base = ld8(arrow + kArrowAtp);
+    const int atp = std::min(254, g_arrow_carry.apply(base, modifier(Mod::kArrowDamage).scale));
+    if (atp != base) st8(arrow + kArrowAtp, uint8_t(atp));
+    if (boom_trace()) LOG("[equip] arrow: attack power %d -> %d", base, atp);
+}
+
+// Magic Pendant: magic spent (pending decreases) x0.75, the remainder carried, so a per-step drain (the Deku Leaf's
+// 1 each 40 steps) and a per-use cost (arrows, Hurricane Spin) both come to three quarters; refills untouched. The
+// gauge may leave the pending value for a later step, so only what was added since its last call is scaled.
+void magic_gauge(Cpu* c) {
+    int16_t pending = int16_t(ld16(kPendingMagic));
+    if (pending == 0) g_magic_last = 0;
+    const int delta = pending - g_magic_last;
+    if (delta < 0 && ready()) {
+        const int spend = g_magic_carry.apply(-delta, modifier(Mod::kMagicCost).scale);
+        if (spend != -delta) {
+            pending = int16_t(g_magic_last - spend);
+            st16(kPendingMagic, uint16_t(pending));
+        }
+    }
+    g_original(c, kMagicGauge);
+    g_magic_last = int16_t(ld16(kPendingMagic));
+}
+// Mariner's Charm: the salvage pull (procCraneUp reels 1 a step from 125 to 20) at twice the speed; the event, the
+// animations and the chest's arrival are the game's. The crane's other uses (lowering, reeling) are not touched.
+uint32_t g_ship = 0;  // the boat, seen at its crane (test aid)
+constexpr uint32_t kRopeCnt = 0x686;  // daShip_c: the crane rope's length (s16, 0..125)
+void inc_rope_cnt(Cpu* c) {
+    if (c->lr >= kCraneUpFrom && c->lr < kCraneUpTo && int16_t(c->r[4]) == -1 && ready()) {
+        const float scale = modifier(Mod::kSalvageSpeed).scale;
+        if (scale > 1) c->r[4] = uint32_t(int32_t(-std::lround(scale)));
+    }
+    const uint32_t ship = c->r[3];
+    g_ship = ship;
+    const int delta = int16_t(c->r[4]);
+    g_original(c, kIncRopeCnt);
+    if (boom_trace() && delta) LOG("[equip] salvage rope %+d (from %08X): count %d", delta, c->lr, int16_t(ld16(ship + kRopeCnt)));
+}
+// ... and the salvage light columns the game already shows drawn larger (only columns that pass every one of the
+// game's checks are drawn, so nothing new is revealed; a chart's and a plain point's stay told apart as the game
+// tells them)
+void salvage_set_mtx(Cpu* c) {
+    const uint32_t model = c->r[4];
+    g_original(c, kSalvageSetMtx);
+    if (!ready() || model < 0x10000000u || model >= 0x68000000u) return;
+    const ModValue v = modifier(Mod::kSalvageVisibility);
+    if (v.add <= 0) return;
+    for (uint32_t o : {0xBCu, 0xC0u, 0xC4u})
+        st32(model + o, f32_as_u32(u32_as_f32(ld32(model + o)) * kSalvageLightScale));
+}
+
+// ---- the Golden Boomerang ----
+// No enemy takes a boomerang hit as damage: each reads it (dCcD_GObjInf::GetTgHitObj) and only stuns itself. So when an
+// enemy reads a boomerang hit, the Golden Boomerang also runs the enemies' common damage (cc_at_check) for it, as a
+// basic Hero's Sword strike, once per enemy per throw. The stun is the enemy's own, as before; an enemy left with no
+// health stays stunned and the next hit of anything finishes it (only its own code can start its death).
+const uint32_t kAttackCheck = GC(0x025192A8);   // cc_at_check(enemy, dCcU_AtInfo*)
+const uint32_t kGetTgHitObj = GC(0x02516300);   // dCcD_GObjInf::GetTgHitObj(this): the collider that hit this one
+const uint32_t kChkTgHit = GC(0x025162A4);      // dCcD_GObjInf::ChkTgHit(this): was this one hit
+const uint32_t kBoomWait = GC(0x020CF4CC);      // daBoomerang_c::procWait: in Link's hand (between throws)
+constexpr uint16_t kBoomerangName = 0x1B0;      // daBoomerang_c's process name
+constexpr uint32_t kActorName = 0x08, kHealth = 0x3A1, kActorGroup = 0x2DA;  // fopAc_ac_c; fopEn_enemy_c health (s8)
+constexpr uint8_t kGroupEnemy = 2;
+constexpr uint32_t kAtType = 0x10, kAtp = 0x14;  // a collider's attack type and power
+constexpr uint32_t kSwordType = 0x2, kSwordAtp = 2;  // the Hero's Sword's basic strike (its collider, seen in game)
+const uint32_t kActorQueue = GD(0x101F3328);   // g_fopAcTg_Queue: every actor (node +8 next, +0xC actor)
+// the bosses keep their own rules: Helmaroc King, Gohma, Kalle Demos (body, foot, hand), Gohdan, Jalhalla, Molgera,
+// Puppet Ganon, Ganondorf (each kind's create function, its process method table's first entry)
+const uint32_t kBossCreate[] = {GC(0x02069C8C), GC(0x020F4308), GC(0x020B1918), GC(0x020B7FC8), GC(0x020BAD4C), GC(0x020E7DC0),
+                                GC(0x020D6268), GC(0x020FE0B4), GC(0x02080BA4), GC(0x0208F218), GC(0x02157B30)};
+bool is_boss(uint32_t actor) {
+    const uint32_t methods = ld32(actor + 0xF0);  // fopAc_ac_c::sub_method
+    if (!span(methods, 4)) return false;
+    return std::find(std::begin(kBossCreate), std::end(kBossCreate), ld32(methods)) != std::end(kBossCreate);
+}
+std::vector<uint32_t> g_boom_hit;               // enemies this throw has already hurt
+uint32_t g_at_info = 0;                         // a dCcU_AtInfo for the call (guest memory)
+bool boom_trace() { static const bool on = std::getenv("WWHD_TEST_EQUIPMENT_TRACE") != nullptr; return on; }
+// the actor a collider belongs to (its Stts +0x44, the Stts' owner +0x0C)
+uint32_t owner_of(uint32_t obj) {
+    const uint32_t stts = span(obj, 0x48) ? ld32(obj + 0x44) : 0;
+    const uint32_t actor = span(stts, 0x10) ? ld32(stts + 0x0C) : 0;
+    return span(actor, 0x3A4) ? actor : 0;
+}
+// the actor whose memory holds `p` (a collider of its own)
+uint32_t actor_holding(uint32_t p) {
+    uint32_t n = ld32(kActorQueue), best = 0;
+    for (int k = 0; n && k < 4096; k++, n = ld32(n + 8)) {
+        if (n < 0x10000000u || n >= 0x50000000u) break;
+        const uint32_t a = ld32(n + 0xC);
+        if (a && a <= p && p - a < 0x8000 && a > best) best = a;
+    }
+    return span(best, 0x3A4) ? best : 0;
+}
+void boom_wait(Cpu* c) {
+    g_boom_hit.clear();
+    g_original(c, kBoomWait);
+}
+// a collider of an enemy (`self`) was hit by `obj`: the Golden Boomerang's damage, once per enemy per throw
+void golden_hit(Cpu* c, uint32_t self, uint32_t obj) {
+    const uint32_t boom = owner_of(obj);
+    if (!boom || ld16(boom + kActorName) != kBoomerangName || !ready() || modifier(Mod::kBoomerangDamage).add <= 0) return;
+    const uint32_t enemy = actor_holding(self);
+    if (!enemy || ld8(enemy + kActorGroup) != kGroupEnemy || int8_t(ld8(enemy + kHealth)) <= 0 || is_boss(enemy)) return;
+    if (std::find(g_boom_hit.begin(), g_boom_hit.end(), enemy) != g_boom_hit.end()) return;
+    g_boom_hit.push_back(enemy);
+    if (!g_at_info) g_at_info = mem::runtime_alloc(0x20, 16);
+    std::memset(mem::ptr(g_at_info), 0, 0x20);
+    st32(g_at_info, obj);
+    const int before = int8_t(ld8(enemy + kHealth));
+    const uint32_t type = ld32(obj + kAtType);
+    const uint8_t atp = ld8(obj + kAtp);
+    st32(obj + kAtType, kSwordType), st8(obj + kAtp, kSwordAtp);  // the shared damage reads them as a sword strike's
+    Cpu k = *c;
+    guest_call(&k, kAttackCheck, {enemy, g_at_info});
+    st32(obj + kAtType, type), st8(obj + kAtp, atp);
+    if (boom_trace())
+        LOG("[equip] golden boomerang: %03X (create %08X) health %d -> %d", ld16(enemy + kActorName), ld32(ld32(enemy + 0xF0)), before, int(int8_t(ld8(enemy + kHealth))));
+}
+// both ways an enemy reads a hit: dCcD_GObjInf::ChkTgHit (hit flag +0x1C bit 0) and GetTgHitObj (the collider, +0x20)
+void chk_tg_hit(Cpu* c) {
+    const uint32_t self = c->r[3];
+    g_original(c, kChkTgHit);
+    if (c->r[3]) golden_hit(c, self, ld32(self + 0x20));
+}
+void get_tg_hit_obj(Cpu* c) {
+    const uint32_t self = c->r[3];
+    g_original(c, kGetTgHitObj);
+    golden_hit(c, self, c->r[3]);
+}
+
+// ---- the Golden Boomerang's gold and the Silver Arrows' silver ----
+// Link.bfres (found by Link's appearance, link_appearance::game_textures) holds the boomerang's texture and the
+// arrows'. While the upgrade is owned, the texture's FTEX image (and mip) pointer is aimed at a recoloured copy
+// (link_masks::tint over the whole texture: the metal's hue, the texture's own shading); otherwise at the game's own
+// bytes. The copies are host memory, as Link's recoloured textures are: a pointer that is neither (a save state of
+// another session) is put back to the game's own. The arrows' texture is every arrow's (fire, ice and light arrows
+// and enemies' arrows look silver too while owned): the arrow model has one texture.
+struct ItemLook {
+    const char* texture;
+    Id id;
+    uint32_t rgb;
+    uint32_t ftex = 0, game_img = 0, game_mip = 0, img = 0, mip = 0;
+};
+ItemLook g_looks[] = {{"Boomerang", Id::kGoldenBoomerang, 0xF2C230}, {"arrowS3TC", Id::kSilverArrows, 0xDDE3EA}};
+uint32_t g_looks_base = 0;
+
+bool make_copy(ItemLook& l) {
+    const uint32_t s = l.ftex + 4, format = ld32(s + 0x14), size = ld32(s + 0x20), mip_size = ld32(s + 0x28);
+    if ((format & 0xFF) != 0x31 && (format & 0xFF) != 0x33) return false;
+    const uint32_t align = std::max<uint32_t>(ld32(s + 0x38), 0x100);
+    l.img = mem::host_alloc(size, align), l.mip = mip_size ? mem::host_alloc(mip_size, align) : 0;
+    std::memcpy(mem::ptr(l.img), mem::ptr(l.game_img), size);
+    if (mip_size) std::memcpy(mem::ptr(l.mip), mem::ptr(l.game_mip), mip_size);
+    link_masks::Mask m;
+    m.format = format, m.image_size = size, m.mip_size = mip_size;
+    const uint32_t bs = (format & 0xFF) == 0x31 ? 8 : 16, blocks = size / bs + mip_size / bs;
+    m.endpoints.assign(2 * size_t(blocks), uint8_t(link_masks::Part::kTunic));
+    auto commonest = [&] {  // the commonest endpoint colour (RGB565) of the full-size image
+        std::unordered_map<uint16_t, uint32_t> count;
+        for (uint32_t i = 0; i < size / bs; i++) {
+            const uint8_t* b = static_cast<const uint8_t*>(mem::ptr(l.img)) + size_t(i) * bs + (bs - 8);
+            count[uint16_t(b[0] | b[1] << 8)]++, count[uint16_t(b[2] | b[3] << 8)]++;
+        }
+        uint16_t top = 0;
+        uint32_t n = 0;
+        for (const auto& [c, k] : count)
+            if (k > n || (k == n && c < top)) top = c, n = k;
+        return top;
+    };
+    const auto rgb = [](uint16_t c) { return ((c >> 11 & 31) * 255 / 31) << 16 | ((c >> 5 & 63) * 255 / 63) << 8 | (c & 31) * 255 / 31; };
+    const uint16_t top = commonest();
+    const uint32_t r = (top >> 11 & 31) * 255 / 31, g = (top >> 5 & 63) * 255 / 63, b = (top & 31) * 255 / 31;
+    // a richer metal (gold): a grey base of the commonest colour's brightness, so every colour takes the metal's
+    // hue (no hue turned to another) with its shading kept. A paler one (silver): the commonest colour itself, so
+    // every colour's saturation falls with it (a grey base would keep the wood's tan as a blue tint).
+    const uint32_t v = std::max({r, g, b, 1u});
+    const auto sat = [](uint32_t c) {
+        const uint32_t x = std::max({c >> 16 & 255, c >> 8 & 255, c & 255}), n = std::min({c >> 16 & 255, c >> 8 & 255, c & 255});
+        return x ? double(x - n) / x : 0.0;
+    };
+    m.base_rgb[size_t(link_masks::Part::kTunic)] = sat(l.rgb) < sat(rgb(top)) ? rgb(top) : v << 16 | v << 8 | v;
+    link_masks::tint(m, link_masks::Part::kTunic, l.rgb, static_cast<uint8_t*>(mem::ptr(l.img)),
+                     mip_size ? static_cast<uint8_t*>(mem::ptr(l.mip)) : nullptr);
+    LOG("[equip] %s's look made (%ux%u, its commonest colour %06X -> %06X)", l.texture, ld32(s + 4), ld32(s + 8),
+        rgb(top), rgb(commonest()));
+    return true;
+}
+
+void looks_service(const story_mail::Book& b) {
+    bool want = false;
+    for (const ItemLook& l : g_looks) want |= granted(b, l.id) || l.img;
+    if (!want) return;  // nothing owned and nothing shown: Link's textures aren't even looked for
+    link_appearance::want_textures();
+    const std::vector<link_appearance::GameTexture> tex = link_appearance::game_textures();
+    if (tex.empty() || !tex[0].mask) return;
+    const uint32_t base = tex[0].tex - tex[0].mask->ftex;
+    if (base != g_looks_base) {  // Link.bfres found (again): its textures' FTEX objects
+        g_looks_base = base;
+        const uint32_t file_size = ld32(base + 0xC);
+        if (std::memcmp(mem::ptr(base), "FRES", 4) || file_size < 0x60 || file_size > (64u << 20)) return;
+        const story_resident_walk_clip::Bytes file(static_cast<const uint8_t*>(mem::ptr(base)),
+                                                   static_cast<const uint8_t*>(mem::ptr(base)) + file_size);
+        story_resident_walk_clip::Reader r{file};
+        const auto group = r.group(0x24);
+        for (ItemLook& l : g_looks) {
+            const uint64_t at = story_resident_walk_clip::find(group, l.texture);
+            l.ftex = at && r.in(at, 0xC0) && !std::memcmp(&file[at], "FTEX", 4) ? base + uint32_t(at) : 0;
+            const uint64_t data = l.ftex ? r.rel(at + 0xB0) : 0, mips = l.ftex ? r.rel(at + 0xB4) : 0;
+            l.game_img = data ? base + uint32_t(data) : 0, l.game_mip = mips ? base + uint32_t(mips) : 0;
+            l.img = l.mip = 0;  // (a copy of another file's bytes is not used again)
+            if (!l.game_img) l.ftex = 0;
+        }
+    }
+    for (ItemLook& l : g_looks) {
+        if (!l.ftex) continue;
+        const uint32_t s = l.ftex + 4, now = ld32(s + 0x24);
+        const bool owned = granted(b, l.id);
+        if (owned && !l.img && !make_copy(l)) { l.ftex = 0; continue; }
+        const uint32_t img = owned ? l.img : l.game_img, mip = owned ? l.mip : l.game_mip;
+        if (now == img) continue;
+        if (now != l.game_img && now != l.img) LOG("[equip] %s: its texture pointer put back (save state)", l.texture);
+        st32(s + 0x24, img);
+        if (ld32(s + 0x28)) st32(s + 0x2C, mip);
+        LOG("[equip] %s: %s look", l.texture, owned ? "the upgrade's" : "the game's own");
+    }
+}
+
 // daPy_lk_c::setDamagePoint: damage scaled by the worn and owned gear (equipment.h scale_damage)
 void set_damage_point(Cpu* c) {
     if (ready()) {
@@ -186,8 +468,11 @@ void set_damage_point(Cpu* c) {
 }
 
 // ---- test aids (WWHD_TEST_EQUIPMENT_*): grants, a piece put on, an effect, a hit on Link ----
+bool g_aids_done = false;
+std::vector<uint32_t> g_spawned;  // the test aid's enemies (process ids)
+std::vector<int> g_spawned_health;
 void test_aids(Cpu* c) {
-    static bool done = false;
+    bool& done = g_aids_done;
     static int hit_wait = -1;
     static unsigned life_before = 0;
     const uint32_t save = game_progress::save_address();
@@ -211,6 +496,51 @@ void test_aids(Cpu* c) {
         const Entry* e = find(slug);
         LOG("[equip] test grant %s: %s", slug.c_str(), e ? grant_name(grant(e->id, "test")) : "unknown");
         if (e) LOG("[equip] test grant %s again: %s", slug.c_str(), grant_name(grant(e->id, "test", false)));
+    });
+    // WWHD_TEST_EQUIPMENT_X_ITEM=<inventory slot> : that item on all three item buttons (save +0x09; the bow is 12)
+    if (const char* xi = std::getenv("WWHD_TEST_EQUIPMENT_X_ITEM"); xi && save) {
+        const uint32_t slot = std::strtoul(xi, nullptr, 0);
+        for (int b = 0; b < 3; b++) {  // the save's slot and the play's item number (story_item_buttons.cpp)
+            st8(save + 0x09 + b, uint8_t(slot));
+            st8(GD(0x1046F0B0) + 0x5BBB + b, ld8(save + 0x3C + slot));
+        }
+        LOG("[equip] test: item buttons on slot %s (that slot holds %02X); arrows %u / %u", xi, ld8(save + 0x3C + slot), ld8(save + 0x69), ld8(save + 0x6F));
+        if (ld8(save + 0x69) < 10) st8(save + 0x69, std::max<uint8_t>(10, ld8(save + 0x6F)));
+    }
+    // WWHD_TEST_EQUIPMENT_SPAWN=name:params,... : enemies (process name hex, params hex) made 400 units in front of
+    // Link, side by side, in his layer (as story_demo.cpp does); their health is traced every step
+    if (const char* sp = std::getenv("WWHD_TEST_EQUIPMENT_SPAWN"); sp && ld32(kPlayer)) {
+        const uint32_t link = ld32(kPlayer), scratch = mem::fixed_slot(mem::kFixLinkScratch) + 0x40;
+        const float lx = u32_as_f32(ld32(link + 0x314)), ly = u32_as_f32(ld32(link + 0x318)), lz = u32_as_f32(ld32(link + 0x31C));
+        const float yaw = float(int16_t(ld16(link + 0x32A))) * 3.14159265f / 32768.f;
+        int n = 0;
+        for (const char* p = sp; *p;) {
+            char* end = nullptr;
+            const unsigned long name = std::strtoul(p, &end, 16);
+            const unsigned long params = *end == ':' ? std::strtoul(end + 1, &end, 16) : 0xFFFFFFFFul;
+            const float side = float(n++ - 1) * 150.f;
+            const float fx = std::sin(yaw), fz = std::cos(yaw);
+            st32(scratch, f32_as_u32(lx + fx * 400.f + fz * side));
+            st32(scratch + 4, f32_as_u32(ly));
+            st32(scratch + 8, f32_as_u32(lz + fz * 400.f - fx * side));
+            st16(scratch + 12, 0), st16(scratch + 14, uint16_t(int16_t(ld16(link + 0x32A)) + 0x8000)), st16(scratch + 16, 0);
+            for (uint32_t k = 0; k < 3; ++k) st32(scratch + 20 + 4 * k, f32_as_u32(1.f));
+            Cpu k = *c;
+            const uint32_t previous = guest_call(&k, GC(0x025DED64), {});
+            guest_call(&k, GC(0x025DEAB4), {ld32(link + 0x2C)});
+            const uint32_t pid = guest_call(&k, GC(0x025D5834), {uint32_t(name), uint32_t(params), scratch, uint32_t(int8_t(ld8(link + 0x326))),
+                                                                  scratch + 12, scratch + 20, 0xFFFFFFFFu, 0});
+            guest_call(&k, GC(0x025DEAB4), {previous});
+            g_spawned.push_back(pid);
+            LOG("[equip] test spawn %03lX params %08lX: pid %08X", name, params, pid);
+            p = *end == ',' ? end + 1 : end;
+            if (end == p && *p && *p != ',') break;
+        }
+    }
+    each(std::getenv("WWHD_TEST_EQUIPMENT_REVOKE"), [](const std::string& slug) {  // development only
+        const Entry* e = find(slug);
+        story_mail::Book b = story_store::book();
+        LOG("[equip] test revoke %s: %s", slug.c_str(), e && equipment::revoke(b, e->id) ? "taken back" : "not granted");
     });
     each(std::getenv("WWHD_TEST_EQUIPMENT_EQUIP"), [](const std::string& slug) {
         const Entry* e = find(slug);
@@ -239,6 +569,15 @@ void install(void (*original)(Cpu*, uint32_t), void (*replace)(uint32_t, void (*
     if (g_installed) return;
     g_original = original;
     replace(kSetDamagePoint, set_damage_point);
+    replace(kSingleMoveAnime, single_move_anime);
+    replace(kArrowShapeMaterial, arrow_shape_material);
+    replace(kMagicGauge, magic_gauge);
+    replace(kIncRopeCnt, inc_rope_cnt);
+    replace(kSalvageSetMtx, salvage_set_mtx);
+    replace(kGetTgHitObj, get_tg_hit_obj);
+    replace(kChkTgHit, chk_tg_hit);
+    replace(kBoomWait, boom_wait);
+    for (const UpgradeEffect& u : kUpgradeEffects) register_effect(u.id, u.mod, u.value);
     if (!g_shield_archive.empty()) {
         g_area = mem::runtime_alloc(kAreaBytes, 16);
         std::memset(mem::ptr(g_area), 0, kAreaBytes);
@@ -249,10 +588,26 @@ void install(void (*original)(Cpu*, uint32_t), void (*replace)(uint32_t, void (*
     g_installed = true;
 }
 
+// Pegasus Boots: ordinary running only. Not with the iron boots or a heavy load (daPy_lk_c::checkHeavyStateOn's
+// flags +0x3B8 & 0x42000000, a held heavy actor), in an event or a demo, off the ground, or in any procedure but
+// the plain move (rolls, crawling, climbing, swimming, sailing, sidling are their own)
+float run_bonus(uint32_t link) {
+    if (!link || link != ld32(kPlayer) || ld32(link + kProcOffset) != kProcMove || !ready()) return 1;
+    if (ld32(link + 0x3B8) & 0x42000000u) return 1;
+    if (const uint32_t held = ld32(link + 0x65A4); held >= 0x10000000u && held < 0x68000000u &&
+                                                     int16_t(ld16(held + 8)) == 220 && (ld32(held + 0xB0) & 8))
+        return 1;
+    if (ld8(GD(0x1046F0B0) + 0x5292) || ld16(link + 0x420) || !(ld32(link + 0x834) & 0x20)) return 1;
+    return modifier(Mod::kMoveSpeed).scale;
+}
+
 void set_shield_model(const std::string& archive) {
     if (!g_installed && !archive.empty() && archive.size() < kSafe - kName) g_shield_archive = archive;
 }
-void progress_loaded() { g_release = true; }
+void progress_loaded() {
+    g_release = true;
+    g_magic_carry = {}, g_arrow_carry = {}, g_magic_last = 0;
+}
 
 bool ready() { return game_progress::save_address() && story_store::ready(); }
 
@@ -335,6 +690,14 @@ Equip equip(Id id) {
 }
 
 void service(Cpu* c) {
+    // WWHD_TEST_EQUIPMENT_CRANE_UP=1: once the crane's rope is 60 long, the boat's treasure pull (procCraneUp_init), as
+    // when the claw grabs a treasure, to time the pull without a salvage point
+    if (static bool done = false; !done && g_ship && std::getenv("WWHD_TEST_EQUIPMENT_CRANE_UP") && int16_t(ld16(g_ship + kRopeCnt)) >= 60) {
+        done = true;
+        Cpu k = *c;
+        guest_call(&k, GC(0x02475030), {g_ship});
+        LOG("[equip] test: crane pull started at rope %d", int16_t(ld16(g_ship + kRopeCnt)));
+    }
     const uint32_t save = game_progress::save_address();
     if (g_area) {  // the Hylian Shield's model: let go after a Quest Log load, loaded while it is worn
         Cpu k = *c;
@@ -366,7 +729,35 @@ void service(Cpu* c) {
         link_appearance::set_tunic_override(0);
         g_tint_worn = Id::kNone;
     }
+    looks_service(b);
     test_aids(c);
+    for (size_t i = 0; i < g_spawned.size(); ++i) {  // the spawned enemies' health, logged when it changes
+        Cpu k = *c;
+        const uint32_t out = mem::fixed_slot(mem::kFixLinkScratch) + 0x80;
+        st32(out, 0);
+        guest_call(&k, GC(0x025D54C4), {g_spawned[i], out});
+        const uint32_t a = ld32(out);
+        const int h = span(a, 0x3A4) ? int(int8_t(ld8(a + kHealth))) : -999;
+        if (g_spawned_health.size() <= i) g_spawned_health.push_back(-1000);
+        if (h != g_spawned_health[i]) {
+            LOG("[equip] spawned %08X health %d at step %llu", g_spawned[i], h, (unsigned long long)interp::logic_steps());
+            g_spawned_health[i] = h;
+        }
+    }
+    // development: WWHD_TEST_EQUIPMENT_SPEND=N spends 1 magic a step for N steps from the test aids' step on, through
+    // the game's pending counter (as the Deku Leaf, arrows and the Hurricane Spin do)
+    static int spend_left = [] { const char* t = std::getenv("WWHD_TEST_EQUIPMENT_SPEND"); return t ? std::atoi(t) : 0; }();
+    if (spend_left > 0 && g_aids_done) {
+        st16(kPendingMagic, uint16_t(int16_t(ld16(kPendingMagic)) - 1));
+        if (--spend_left == 0) LOG("[equip] test spend done");
+    }
+    // development: WWHD_TEST_EQUIPMENT_TRACE=N logs Link every N steps (procedure, position, run speed, the spin
+    // charge counter, magic) for measuring the upgrades
+    static const int trace = [] { const char* t = std::getenv("WWHD_TEST_EQUIPMENT_TRACE"); return t ? std::atoi(t) : 0; }();
+    if (const uint32_t link = ld32(kPlayer); trace > 0 && link && interp::logic_steps() % uint64_t(trace) == 0)
+        LOG("[equip] trace step %llu proc %02X pos %.1f %.1f speed %.2f spin %d magic %u/%u", (unsigned long long)interp::logic_steps(),
+            ld32(link + kProcOffset), double(u32_as_f32(ld32(link + 0x314))), double(u32_as_f32(ld32(link + 0x31C))),
+            double(u32_as_f32(ld32(link + 0x6A14))), int(int16_t(ld16(link + kSpinCounter))), ld8(save + 0x14), ld8(save + 0x13));
 }
 
 }  // namespace equipment

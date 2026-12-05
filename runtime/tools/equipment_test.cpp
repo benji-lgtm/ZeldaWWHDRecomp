@@ -198,9 +198,11 @@ int main() {
         bool boomerang = false;
         f.event = [](uint16_t e) { return e == 0x2A80; };
         f.slot = [&](int s) { return s == 5 && boomerang; };
+        f.dungeon = [](int) { return true; };  // (the shop conditions of the upgrades: tested below)
         assert(met({Condition::kEvent, 0x2A80}, b, f) && !met({Condition::kEvent, 0x0101}, b, f));
         assert(!can_acquire(b, f, Id::kGoldenBoomerang));
         boomerang = true;
+        assert(!can_acquire(b, f, Id::kGoldenBoomerang) && set_flag(b, Flag::kMerchant, kBombIslandMerchant));
         assert(can_acquire(b, f, Id::kGoldenBoomerang) && grant(b, f, Id::kGoldenBoomerang) == Grant::kGranted);
         assert(!can_acquire(b, f, Id::kGoldenBoomerang));  // already had
         assert(can_acquire(b, f, Id::kDarkHerosTunic));    // needs the Hero's Tunic: owned
@@ -237,6 +239,85 @@ int main() {
             if (e.entry->id == Id::kHylianShield) assert(!e.owned && !e.worn);
         }
         assert(worn == 2 && owned_passives == 1);
+    }
+
+    // the six upgrades (job 2): passives, priced for Zunari's shop (the Mariner's Charm is a quest reward), their
+    // shop conditions; a development revoke takes a granted one back and restores nothing else
+    {
+        Area a;
+        Book b = a.book();
+        Facts f;
+        bool slots[21] = {}, bosses[7] = {};
+        f.slot = [&](int s) { return s >= 0 && s < 21 && slots[s]; };
+        f.dungeon = [&](int n) { return n >= 1 && n <= 6 && bosses[n]; };
+        const Id ups[] = {Id::kHerosScabbard, Id::kPegasusBoots, Id::kGoldenBoomerang, Id::kSilverArrows, Id::kMagicPendant, Id::kMarinersCharm};
+        const uint16_t prices[] = {300, 500, 600, 800, 1000, 0};
+        for (int i = 0; i < 6; ++i) {
+            const Entry* e = find(ups[i]);
+            assert(e && e->category == Category::kPassive && e->price == prices[i] && *e->source);
+            assert(!owns(b, f, ups[i]) && (e->needs.empty() || !can_acquire(b, f, ups[i])));  // a new save: unowned, not offered
+            for (const char* l = e->description; *l;) {  // the game's boxes: 40 characters a line
+                const char* n = std::strchr(l, '\n');
+                const size_t len = n ? size_t(n - l) : std::strlen(l);
+                assert(len <= 40);
+                l += len + (n ? 1 : 0);
+            }
+        }
+        assert(find(Id::kMarinersCharm)->needs.empty());  // a quest reward: the quest decides
+        bosses[kDragonRoostCavern] = true;
+        assert(can_acquire(b, f, Id::kHerosScabbard) && !can_acquire(b, f, Id::kPegasusBoots));
+        bosses[kForbiddenWoods] = true;
+        assert(can_acquire(b, f, Id::kPegasusBoots) && !can_acquire(b, f, Id::kGoldenBoomerang));
+        slots[5] = true;
+        assert(!can_acquire(b, f, Id::kGoldenBoomerang));  // the Bomb Island merchant too
+        assert(set_flag(b, Flag::kMerchant, kBombIslandMerchant) && can_acquire(b, f, Id::kGoldenBoomerang));
+        bosses[kTowerOfTheGods] = true;
+        assert(!can_acquire(b, f, Id::kSilverArrows));  // the Hero's Bow first
+        slots[12] = true;
+        assert(can_acquire(b, f, Id::kSilverArrows));
+        bosses[kForsakenFortress] = true;
+        assert(!can_acquire(b, f, Id::kMagicPendant));
+        assert(set_flag(b, Flag::kMerchant, kMotherChildMerchant) && can_acquire(b, f, Id::kMagicPendant));
+        // granted once; a second grant changes nothing and an effect is counted once
+        Effects fx;
+        fx.add(Id::kPegasusBoots, Mod::kMoveSpeed, {1.15f, 0});
+        assert(grant(b, f, Id::kPegasusBoots) == Grant::kGranted && grant(b, f, Id::kPegasusBoots) == Grant::kAlreadyOwned);
+        const size_t used = b.records() - b.free_records();
+        assert(grant(b, f, Id::kPegasusBoots) == Grant::kAlreadyOwned && b.records() - b.free_records() == used);
+        auto on = [&](Id id) { return active(b, f, Id::kNone, id); };
+        assert(fx.total(Mod::kMoveSpeed, on).scale == 1.15f && !can_acquire(b, f, Id::kPegasusBoots));
+        // the development revoke: back to unowned and neutral; the game's own gear can't be revoked
+        assert(revoke(b, Id::kPegasusBoots) && !owns(b, f, Id::kPegasusBoots) && fx.total(Mod::kMoveSpeed, on).neutral());
+        assert(!revoke(b, Id::kPegasusBoots));
+        f.shields_had = 1;
+        assert(!revoke(b, Id::kHerosShield) && owns(b, f, Id::kHerosShield));
+    }
+
+    // the remainder carried: exact totals, the first use rounded up, nothing compounds
+    {
+        Carry arrows;
+        int total = 0, threes = 0;
+        for (int i = 0; i < 100; ++i) { const int v = arrows.apply(2, 1.3f); assert(v == 2 || v == 3); total += v; threes += v == 3; }
+        assert(total == 260 && threes == 60);
+        Carry magic;
+        assert(magic.apply(1, 0.75f) == 1);  // a 1-magic cost is charged the first time
+        int spent = 1;
+        for (int i = 1; i < 400; ++i) spent += magic.apply(1, 0.75f);
+        assert(spent == 300);
+        Carry light;
+        int l = 0;
+        for (int i = 0; i < 4; ++i) l += light.apply(2, 0.75f);  // the Light Arrow's 2
+        assert(l == 6);
+        Carry same;
+        assert(same.apply(5, 1) == 5 && same.apply(0, 0.75f) == 0);
+        // the registered effects: each upgrade's own, counted once
+        Effects fx;
+        for (const UpgradeEffect& u : kUpgradeEffects) fx.add(u.id, u.mod, u.value);
+        auto all = [](Id) { return true; };
+        assert(fx.total(Mod::kSpinCharge, all).scale == 0.70f && fx.total(Mod::kMoveSpeed, all).scale == 1.15f);
+        assert(fx.total(Mod::kArrowDamage, all).scale == 1.30f && fx.total(Mod::kMagicCost, all).scale == 0.75f);
+        assert(fx.total(Mod::kSalvageSpeed, all).scale == 2.0f && fx.total(Mod::kBoomerangDamage, all).add == 1);
+        assert(fx.total(Mod::kMoveSpeed, [](Id) { return false; }).neutral());
     }
 
     std::puts("equipment_test: ok");
