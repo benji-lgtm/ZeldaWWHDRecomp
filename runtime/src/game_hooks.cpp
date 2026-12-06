@@ -13,6 +13,7 @@
 #include "runtime.h"
 #include "mods/mods.h"
 #include "mods/combat.h"
+#include "mods/naval.h"
 #include "mods/native_actor_profiles.h"
 
 namespace interp {
@@ -138,6 +139,7 @@ void ss_reset() {
     g_link_steps = 0;
     g_state_loaded = true;
     mods::combat_reset();
+    mods::naval_reset();
     g_link = 0;
     g_follow_called = false;
 }
@@ -188,7 +190,9 @@ extern "C" void hook_025DF940(Cpu* c) {
         return;
     }
     mods::combat_before(proc, is_link);
+    mods::naval_before(c, proc, is_link);  // naval enemies: notes their countdowns (mods/naval.cpp)
     f_025DF940_orig(c);
+    mods::naval_after(proc, is_link);   // ...and scales the waits, spaces the shots
     if (mods::combat_after(c, proc, is_link)) {  // flurry rush: Link's attack runs at twice the pace
         c->r[3] = proc;
         f_025DF940_orig(c);

@@ -6,6 +6,7 @@
 #include "map_pins.h"
 #include "heat_tunic.h"
 #include "combat.h"
+#include "naval.h"
 #include "achievements_host.h"
 #include "../overlay/hostui.h"
 #include <cstdlib>
@@ -61,6 +62,11 @@ const Entry catalogue[] = {
      "it: with the sword drawn, Link goes into the game's own parry roll or jump and cuts back. Raising it three times in a second without a parry breaks the guard "
      "for 1.5 seconds.",
      "WWHD_MOD_SHIELD_PARRY", shield_parry, set_shield_parry},
+    {"naval-foes", "Livelier Great Sea", "Combat",
+     "Warships, sea cannons, Gyorgs, Seahats and Octoroks wait less between attacks and aim a little better, while "
+     "their shots are spaced so a salvo can always be sailed through. During the cursed endless night they range "
+     "farther and press harder. Health and damage are unchanged.",
+     "WWHD_MOD_NAVAL_FOES", naval_foes, set_naval_foes},
     {"weapon-breaking", "Stolen weapons break", "Combat",
      "Weapons Link takes from enemies wear with each hit: a Boko stick breaks after 8, the others after 15.",
      "WWHD_MOD_WEAPON_BREAKING", weapon_breaking, set_weapon_breaking},
@@ -94,6 +100,14 @@ const Entry catalogue[] = {
     {"hang-speed", "Faster ledge hanging", "Gameplay",
      "Move along a ledge faster while hanging from it. The animation plays faster.",
      "WWHD_MOD_HANG_SPEED", hang_speed, set_hang_speed},
+    {"boat-handling", "Boat handling", "Gameplay",
+     "The boat's cannon aims half again as fast and the boat turns a quarter faster while you steer, with the "
+     "game's own limits and easing. Story sailing, tornadoes, whirlpools and warps are unchanged.",
+     "WWHD_MOD_BOAT_HANDLING", boat_handling, set_boat_handling},
+    {"cursed-storms", "Cursed storms", "Gameplay",
+     "While Ganondorf's curse holds the Great Sea in endless night, its storm flashes with the game's own lightning "
+     "twice as often. Ordinary nights and the sea after the curse are unchanged.",
+     "WWHD_MOD_CURSED_STORMS", cursed_storms, set_cursed_storms},
     {"sail-speed", "Sailing speed", "Gameplay",
      "Sail faster, with separate multipliers for the normal sail and the Swift Sail.",
      "WWHD_MOD_SAIL_SPEED", sail_speed, set_sail_speed},

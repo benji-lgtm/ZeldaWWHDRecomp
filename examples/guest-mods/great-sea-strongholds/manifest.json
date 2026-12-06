@@ -1,0 +1,1146 @@
+{
+  "format_version": 1,
+  "id": "great-sea-strongholds",
+  "name": "Great Sea strongholds",
+  "version": "0.1.0",
+  "author": "ZeldaWWHDRecomp contributors",
+  "description": "Gives each Eye Reef, and a few lookout platforms, its own defence with the game's own warships, Seahats, Octoroks and Gyorgs: Cyclops Reef stays the introduction; Two Eye has an escort of patrol ships; Three Eye is attacked from every side; Four Eye stacks defences you must take in order; Five Eye joins the sea to its lookout platform; Six Eye is the hardest stronghold. Platforms: a moored picket (Star Island), a patrol (Pawprint), a night watch (Western Fairy), an Octorok shoal (Eastern Fairy), Gyorgs between sub and platform (Bomb Island). Submarines: Fire Keese in Five Star's, a rat hole in Bomb Island's galley. While the curse holds the sea: a fleet and Gyorgs off Greatfish, Poes in Crescent Moon's submarine, an avoidable convoy east of the centre, Gyorgs and Seahats off Outset (never near the Jabun cave). The reefs' and platforms' own cannons, ships, flags and treasure are unchanged. Needs code mods.",
+  "game_id": "wwhd",
+  "kind": "content",
+  "experimental": true,
+  "minimum_manager_version": "1.5.0",
+  "paths": [
+    {
+      "id": "r2-escort",
+      "stage": "sea",
+      "room": 46,
+      "closed": true,
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "z": 287500
+        },
+        {
+          "x": 5303,
+          "y": 0,
+          "z": 285303
+        },
+        {
+          "x": 7500,
+          "y": 0,
+          "z": 280000
+        },
+        {
+          "x": 5303,
+          "y": 0,
+          "z": 274697
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 272500
+        },
+        {
+          "x": -5303,
+          "y": 0,
+          "z": 274697
+        },
+        {
+          "x": -7500,
+          "y": 0,
+          "z": 280000
+        },
+        {
+          "x": -5303,
+          "y": 0,
+          "z": 285303
+        }
+      ]
+    },
+    {
+      "id": "r6-patrol",
+      "stage": "sea",
+      "room": 25,
+      "closed": true,
+      "points": [
+        {
+          "x": 23635,
+          "y": 0,
+          "z": -11223
+        },
+        {
+          "x": 28777,
+          "y": 0,
+          "z": -16365
+        },
+        {
+          "x": 28777,
+          "y": 0,
+          "z": -23635
+        },
+        {
+          "x": 23635,
+          "y": 0,
+          "z": -28777
+        },
+        {
+          "x": 16365,
+          "y": 0,
+          "z": -28777
+        },
+        {
+          "x": 11223,
+          "y": 0,
+          "z": -23635
+        },
+        {
+          "x": 11223,
+          "y": 0,
+          "z": -16365
+        },
+        {
+          "x": 16365,
+          "y": 0,
+          "z": -11223
+        }
+      ]
+    },
+    {
+      "id": "p12-patrol",
+      "stage": "sea",
+      "room": 12,
+      "closed": true,
+      "points": [
+        {
+          "x": 107828,
+          "y": 0,
+          "z": -203828
+        },
+        {
+          "x": 111292,
+          "y": 0,
+          "z": -205828
+        },
+        {
+          "x": 111292,
+          "y": 0,
+          "z": -209828
+        },
+        {
+          "x": 107828,
+          "y": 0,
+          "z": -211828
+        },
+        {
+          "x": 104364,
+          "y": 0,
+          "z": -209828
+        },
+        {
+          "x": 104364,
+          "y": 0,
+          "z": -205828
+        }
+      ]
+    },
+    {
+      "id": "c23-fleet",
+      "stage": "sea",
+      "room": 23,
+      "closed": true,
+      "points": [
+        {
+          "x": -200000,
+          "y": 0,
+          "z": 16000
+        },
+        {
+          "x": -188686,
+          "y": 0,
+          "z": 11314
+        },
+        {
+          "x": -184000,
+          "y": 0,
+          "z": 0
+        },
+        {
+          "x": -188686,
+          "y": 0,
+          "z": -11314
+        },
+        {
+          "x": -200000,
+          "y": 0,
+          "z": -16000
+        },
+        {
+          "x": -211314,
+          "y": 0,
+          "z": -11314
+        },
+        {
+          "x": -216000,
+          "y": 0,
+          "z": 0
+        },
+        {
+          "x": -211314,
+          "y": 0,
+          "z": 11314
+        }
+      ]
+    },
+    {
+      "id": "c26-convoy",
+      "stage": "sea",
+      "room": 26,
+      "closed": true,
+      "points": [
+        {
+          "x": 100000,
+          "y": 0,
+          "z": 22000
+        },
+        {
+          "x": 115556,
+          "y": 0,
+          "z": 15556
+        },
+        {
+          "x": 122000,
+          "y": 0,
+          "z": 0
+        },
+        {
+          "x": 115556,
+          "y": 0,
+          "z": -15556
+        },
+        {
+          "x": 100000,
+          "y": 0,
+          "z": -22000
+        },
+        {
+          "x": 84444,
+          "y": 0,
+          "z": -15556
+        },
+        {
+          "x": 78000,
+          "y": 0,
+          "z": 0
+        },
+        {
+          "x": 84444,
+          "y": 0,
+          "z": 15556
+        }
+      ]
+    }
+  ],
+  "actors": [
+    {
+      "id": "r2-escort-a",
+      "actor": "warship",
+      "parameters": {
+        "variant": "route"
+      },
+      "stage": "sea",
+      "room": 46,
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": 287500
+      },
+      "rotation": {
+        "x": 0,
+        "y": 90,
+        "z": 0
+      },
+      "path": "r2-escort",
+      "defeated_flag": "r2-escort-a.defeated",
+      "drops": []
+    },
+    {
+      "id": "r2-escort-b",
+      "actor": "warship",
+      "parameters": {
+        "variant": "route"
+      },
+      "stage": "sea",
+      "room": 46,
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": 272500
+      },
+      "rotation": {
+        "x": 0,
+        "y": 270,
+        "z": 0
+      },
+      "path": "r2-escort",
+      "defeated_flag": "r2-escort-b.defeated",
+      "drops": []
+    },
+    {
+      "id": "r3-ship-ne",
+      "actor": "warship",
+      "stage": "sea",
+      "room": 22,
+      "position": {
+        "x": -311500,
+        "y": 0,
+        "z": 27500
+      },
+      "rotation": {
+        "x": 0,
+        "y": -133,
+        "z": 0
+      },
+      "defeated_flag": "r3-ship-ne.defeated",
+      "drops": []
+    },
+    {
+      "id": "r3-ship-se",
+      "actor": "warship",
+      "stage": "sea",
+      "room": 22,
+      "position": {
+        "x": -312000,
+        "y": 0,
+        "z": 10500
+      },
+      "rotation": {
+        "x": 0,
+        "y": -42,
+        "z": 0
+      },
+      "defeated_flag": "r3-ship-se.defeated",
+      "drops": []
+    },
+    {
+      "id": "r3-seahat-n",
+      "actor": "peahat",
+      "parameters": {
+        "variant": "seahat"
+      },
+      "stage": "sea",
+      "room": 22,
+      "position": {
+        "x": -320000,
+        "y": 900,
+        "z": 30500
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "defeated_flag": "r3-seahat-n.defeated",
+      "drops": []
+    },
+    {
+      "id": "r3-seahat-e",
+      "actor": "peahat",
+      "parameters": {
+        "variant": "seahat"
+      },
+      "stage": "sea",
+      "room": 22,
+      "position": {
+        "x": -308000,
+        "y": 900,
+        "z": 19500
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "defeated_flag": "r3-seahat-e.defeated",
+      "drops": []
+    },
+    {
+      "id": "r4-ship-w",
+      "actor": "warship",
+      "stage": "sea",
+      "room": 8,
+      "position": {
+        "x": -288500,
+        "y": 0,
+        "z": -214500
+      },
+      "rotation": {
+        "x": 0,
+        "y": 123,
+        "z": 0
+      },
+      "defeated_flag": "r4-ship-w.defeated",
+      "drops": []
+    },
+    {
+      "id": "r4-ship-e",
+      "actor": "warship",
+      "stage": "sea",
+      "room": 8,
+      "position": {
+        "x": -271500,
+        "y": 0,
+        "z": -214500
+      },
+      "rotation": {
+        "x": 0,
+        "y": -123,
+        "z": 0
+      },
+      "defeated_flag": "r4-ship-e.defeated",
+      "drops": []
+    },
+    {
+      "id": "r4-octo-s",
+      "actor": "octorok",
+      "stage": "sea",
+      "room": 8,
+      "position": {
+        "x": -280000,
+        "y": 0,
+        "z": -226000
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "defeated_flag": "r4-octo-s.defeated",
+      "drops": []
+    },
+    {
+      "id": "r4-octo-w",
+      "actor": "octorok",
+      "stage": "sea",
+      "room": 8,
+      "position": {
+        "x": -285500,
+        "y": 0,
+        "z": -220000
+      },
+      "rotation": {
+        "x": 0,
+        "y": 90,
+        "z": 0
+      },
+      "defeated_flag": "r4-octo-w.defeated",
+      "drops": []
+    },
+    {
+      "id": "r4-seahat",
+      "actor": "peahat",
+      "parameters": {
+        "variant": "seahat"
+      },
+      "stage": "sea",
+      "room": 8,
+      "position": {
+        "x": -280000,
+        "y": 900,
+        "z": -210000
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "defeated_flag": "r4-seahat.defeated",
+      "drops": []
+    },
+    {
+      "id": "r5-gyorg",
+      "actor": "gyorg",
+      "parameters": {
+        "variant": "two"
+      },
+      "stage": "sea",
+      "room": 37,
+      "position": {
+        "x": -205000,
+        "y": 0,
+        "z": 192000
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "defeated_flag": "r5-gyorg.defeated",
+      "drops": []
+    },
+    {
+      "id": "r5-ship",
+      "actor": "warship",
+      "stage": "sea",
+      "room": 37,
+      "position": {
+        "x": -197000,
+        "y": 0,
+        "z": 214000
+      },
+      "rotation": {
+        "x": 0,
+        "y": 142,
+        "z": 0
+      },
+      "defeated_flag": "r5-ship.defeated",
+      "drops": []
+    },
+    {
+      "id": "r5-octo-n",
+      "actor": "octorok",
+      "stage": "sea",
+      "room": 37,
+      "position": {
+        "x": -190000,
+        "y": 0,
+        "z": 207200
+      },
+      "rotation": {
+        "x": 0,
+        "y": 180,
+        "z": 0
+      },
+      "defeated_flag": "r5-octo-n.defeated",
+      "drops": []
+    },
+    {
+      "id": "r5-octo-e",
+      "actor": "octorok",
+      "stage": "sea",
+      "room": 37,
+      "position": {
+        "x": -187800,
+        "y": 0,
+        "z": 205000
+      },
+      "rotation": {
+        "x": 0,
+        "y": -90,
+        "z": 0
+      },
+      "defeated_flag": "r5-octo-e.defeated",
+      "drops": []
+    },
+    {
+      "id": "r6-patrol",
+      "actor": "warship",
+      "parameters": {
+        "variant": "route"
+      },
+      "stage": "sea",
+      "room": 25,
+      "position": {
+        "x": 28777,
+        "y": 0,
+        "z": -23635
+      },
+      "rotation": {
+        "x": 0,
+        "y": 180,
+        "z": 0
+      },
+      "path": "r6-patrol",
+      "defeated_flag": "r6-patrol.defeated",
+      "drops": []
+    },
+    {
+      "id": "r6-ship-e",
+      "actor": "warship",
+      "stage": "sea",
+      "room": 25,
+      "position": {
+        "x": 31000,
+        "y": 0,
+        "z": -10000
+      },
+      "rotation": {
+        "x": 0,
+        "y": -132,
+        "z": 0
+      },
+      "defeated_flag": "r6-ship-e.defeated",
+      "drops": []
+    },
+    {
+      "id": "r6-seahat-n",
+      "actor": "peahat",
+      "parameters": {
+        "variant": "seahat"
+      },
+      "stage": "sea",
+      "room": 25,
+      "position": {
+        "x": 22000,
+        "y": 900,
+        "z": -7000
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "defeated_flag": "r6-seahat-n.defeated",
+      "drops": []
+    },
+    {
+      "id": "r6-seahat-w",
+      "actor": "peahat",
+      "parameters": {
+        "variant": "seahat"
+      },
+      "stage": "sea",
+      "room": 25,
+      "position": {
+        "x": 7000,
+        "y": 900,
+        "z": -22000
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "defeated_flag": "r6-seahat-w.defeated",
+      "drops": []
+    },
+    {
+      "id": "r6-gyorg",
+      "actor": "gyorg",
+      "parameters": {
+        "variant": "three"
+      },
+      "stage": "sea",
+      "room": 25,
+      "position": {
+        "x": 20000,
+        "y": 0,
+        "z": -33500
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "defeated_flag": "r6-gyorg.defeated",
+      "drops": []
+    },
+    {
+      "id": "r6-octo-s",
+      "actor": "octorok",
+      "stage": "sea",
+      "room": 25,
+      "position": {
+        "x": 10000,
+        "y": 0,
+        "z": 8000
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "defeated_flag": "r6-octo-s.defeated",
+      "drops": []
+    },
+    {
+      "id": "r6-octo-e",
+      "actor": "octorok",
+      "stage": "sea",
+      "room": 25,
+      "position": {
+        "x": 12000,
+        "y": 0,
+        "z": 10000
+      },
+      "rotation": {
+        "x": 0,
+        "y": -90,
+        "z": 0
+      },
+      "defeated_flag": "r6-octo-e.defeated",
+      "drops": []
+    },
+    {
+      "id": "p2-picket",
+      "actor": "warship",
+      "stage": "sea",
+      "room": 2,
+      "position": {
+        "x": -212263,
+        "y": 0,
+        "z": -287737
+      },
+      "rotation": {
+        "x": 0,
+        "y": 135,
+        "z": 0
+      },
+      "defeated_flag": "p2-picket.defeated",
+      "drops": []
+    },
+    {
+      "id": "p12-patrol",
+      "actor": "warship",
+      "parameters": {
+        "variant": "route"
+      },
+      "stage": "sea",
+      "room": 12,
+      "position": {
+        "x": 107828,
+        "y": 0,
+        "z": -203828
+      },
+      "rotation": {
+        "x": 0,
+        "y": 90,
+        "z": 0
+      },
+      "path": "p12-patrol",
+      "defeated_flag": "p12-patrol.defeated",
+      "drops": []
+    },
+    {
+      "id": "p15-night-a",
+      "actor": "peahat",
+      "parameters": {
+        "variant": "seahat"
+      },
+      "stage": "sea",
+      "room": 15,
+      "position": {
+        "x": -292400,
+        "y": 900,
+        "z": -90000
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "when": {
+        "time": "night"
+      },
+      "defeated_flag": "p15-night-a.defeated",
+      "drops": []
+    },
+    {
+      "id": "p15-night-b",
+      "actor": "peahat",
+      "parameters": {
+        "variant": "seahat"
+      },
+      "stage": "sea",
+      "room": 15,
+      "position": {
+        "x": -297600,
+        "y": 900,
+        "z": -90000
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "when": {
+        "time": "night"
+      },
+      "defeated_flag": "p15-night-b.defeated",
+      "drops": []
+    },
+    {
+      "id": "p19-octo-a",
+      "actor": "octorok",
+      "stage": "sea",
+      "room": 19,
+      "position": {
+        "x": 88200,
+        "y": 0,
+        "z": -100000
+      },
+      "rotation": {
+        "x": 0,
+        "y": 90,
+        "z": 0
+      },
+      "defeated_flag": "p19-octo-a.defeated",
+      "drops": []
+    },
+    {
+      "id": "p19-octo-b",
+      "actor": "octorok",
+      "stage": "sea",
+      "room": 19,
+      "position": {
+        "x": 90000,
+        "y": 0,
+        "z": -101900
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "defeated_flag": "p19-octo-b.defeated",
+      "drops": []
+    },
+    {
+      "id": "p34-gyorg",
+      "actor": "gyorg",
+      "parameters": {
+        "variant": "two"
+      },
+      "stage": "sea",
+      "room": 34,
+      "position": {
+        "x": 203000,
+        "y": 0,
+        "z": 110000
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "defeated_flag": "p34-gyorg.defeated",
+      "drops": []
+    },
+    {
+      "id": "s0-firekeese-a",
+      "actor": "keese",
+      "parameters": {
+        "variant": "fire"
+      },
+      "stage": "Abship",
+      "room": 0,
+      "position": {
+        "x": -300,
+        "y": 0,
+        "z": -1000
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "defeated_flag": "s0-firekeese-a.defeated",
+      "drops": []
+    },
+    {
+      "id": "s0-firekeese-b",
+      "actor": "keese",
+      "parameters": {
+        "variant": "fire"
+      },
+      "stage": "Abship",
+      "room": 0,
+      "position": {
+        "x": 300,
+        "y": 0,
+        "z": -2900
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "defeated_flag": "s0-firekeese-b.defeated",
+      "drops": []
+    },
+    {
+      "id": "s2-rathole",
+      "actor": "rat_hole",
+      "parameters": {
+        "variant": "mixed"
+      },
+      "stage": "Abship",
+      "room": 2,
+      "position": {
+        "x": -500,
+        "y": -1000,
+        "z": -403
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "defeated_flag": "s2-rathole.defeated",
+      "drops": []
+    },
+    {
+      "id": "c23-fleet-a",
+      "actor": "warship",
+      "parameters": {
+        "variant": "route"
+      },
+      "stage": "sea",
+      "room": 23,
+      "position": {
+        "x": -200000,
+        "y": 0,
+        "z": 16000
+      },
+      "rotation": {
+        "x": 0,
+        "y": 90,
+        "z": 0
+      },
+      "path": "c23-fleet",
+      "when": {
+        "cursed": true
+      },
+      "defeated_flag": "c23-fleet-a.defeated",
+      "drops": []
+    },
+    {
+      "id": "c23-fleet-b",
+      "actor": "warship",
+      "parameters": {
+        "variant": "route"
+      },
+      "stage": "sea",
+      "room": 23,
+      "position": {
+        "x": -200000,
+        "y": 0,
+        "z": -16000
+      },
+      "rotation": {
+        "x": 0,
+        "y": 270,
+        "z": 0
+      },
+      "path": "c23-fleet",
+      "when": {
+        "cursed": true
+      },
+      "defeated_flag": "c23-fleet-b.defeated",
+      "drops": []
+    },
+    {
+      "id": "c23-gyorg",
+      "actor": "gyorg",
+      "parameters": {
+        "variant": "two"
+      },
+      "stage": "sea",
+      "room": 23,
+      "position": {
+        "x": -188000,
+        "y": 0,
+        "z": -12000
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "when": {
+        "cursed": true
+      },
+      "defeated_flag": "c23-gyorg.defeated",
+      "drops": []
+    },
+    {
+      "id": "s7-poe-a",
+      "actor": "poe",
+      "stage": "Abship",
+      "room": 7,
+      "position": {
+        "x": -300,
+        "y": -800,
+        "z": -1200
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "defeated_flag": "s7-poe-a.defeated",
+      "drops": [],
+      "when": {
+        "cursed": true
+      }
+    },
+    {
+      "id": "s7-poe-b",
+      "actor": "poe",
+      "stage": "Abship",
+      "room": 7,
+      "position": {
+        "x": 300,
+        "y": -800,
+        "z": -2200
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "defeated_flag": "s7-poe-b.defeated",
+      "drops": [],
+      "when": {
+        "cursed": true
+      }
+    },
+    {
+      "id": "c26-convoy-a",
+      "actor": "warship",
+      "parameters": {
+        "variant": "route"
+      },
+      "stage": "sea",
+      "room": 26,
+      "position": {
+        "x": 100000,
+        "y": 0,
+        "z": 22000
+      },
+      "rotation": {
+        "x": 0,
+        "y": 90,
+        "z": 0
+      },
+      "path": "c26-convoy",
+      "when": {
+        "cursed": true
+      },
+      "defeated_flag": "c26-convoy-a.defeated",
+      "drops": []
+    },
+    {
+      "id": "c26-convoy-b",
+      "actor": "warship",
+      "parameters": {
+        "variant": "route"
+      },
+      "stage": "sea",
+      "room": 26,
+      "position": {
+        "x": 115556,
+        "y": 0,
+        "z": -15556
+      },
+      "rotation": {
+        "x": 0,
+        "y": 90,
+        "z": 0
+      },
+      "path": "c26-convoy",
+      "when": {
+        "cursed": true
+      },
+      "defeated_flag": "c26-convoy-b.defeated",
+      "drops": []
+    },
+    {
+      "id": "c26-convoy-c",
+      "actor": "warship",
+      "parameters": {
+        "variant": "route"
+      },
+      "stage": "sea",
+      "room": 26,
+      "position": {
+        "x": 78000,
+        "y": 0,
+        "z": 0
+      },
+      "rotation": {
+        "x": 0,
+        "y": 90,
+        "z": 0
+      },
+      "path": "c26-convoy",
+      "when": {
+        "cursed": true
+      },
+      "defeated_flag": "c26-convoy-c.defeated",
+      "drops": []
+    },
+    {
+      "id": "c44-gyorg",
+      "actor": "gyorg",
+      "parameters": {
+        "variant": "two"
+      },
+      "stage": "sea",
+      "room": 44,
+      "position": {
+        "x": -178000,
+        "y": 0,
+        "z": 320000
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "when": {
+        "cursed": true
+      },
+      "defeated_flag": "c44-gyorg.defeated",
+      "drops": []
+    },
+    {
+      "id": "c44-seahat-sw",
+      "actor": "peahat",
+      "parameters": {
+        "variant": "seahat"
+      },
+      "stage": "sea",
+      "room": 44,
+      "position": {
+        "x": -215000,
+        "y": 900,
+        "z": 299000
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "when": {
+        "cursed": true
+      },
+      "defeated_flag": "c44-seahat-sw.defeated",
+      "drops": []
+    },
+    {
+      "id": "c44-seahat-se",
+      "actor": "peahat",
+      "parameters": {
+        "variant": "seahat"
+      },
+      "stage": "sea",
+      "room": 44,
+      "position": {
+        "x": -195000,
+        "y": 900,
+        "z": 296000
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "when": {
+        "cursed": true
+      },
+      "defeated_flag": "c44-seahat-se.defeated",
+      "drops": []
+    }
+  ]
+}

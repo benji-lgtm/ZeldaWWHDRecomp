@@ -34,6 +34,7 @@
 #include "story_resident_routes.h"
 #include "guest_addr.h"
 #include "runtime.h"
+#include "naval.h"
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -194,7 +195,7 @@ template<class Condition> bool matches(const Actor&a,const Condition&c){
     return story_notebook::condition_matches(c,
         [&](const std::string&q){return story_notebook::state(a.mod,q);},
         [&](const std::string&i){return story_items::count(a.mod,i);},
-        [&](const std::string&f){return flag(story_store::book(),a.mod,f);},hour>=6&&hour<18);
+        [&](const std::string&f){return flag(story_store::book(),a.mod,f);},hour>=6&&hour<18,c.cursed>=0&&mods::naval_cursed());
 }
 unsigned selected_talk(const Actor&a){for(size_t i=0;i<a.spec.talks.size();++i)if(matches(a,a.spec.talks[i]))return unsigned(i+1);return 0;}
 bool capture_talk(Actor*a,bool restored=false){

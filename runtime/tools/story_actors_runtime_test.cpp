@@ -39,6 +39,7 @@
 #else
 #include <sys/mman.h>
 #endif
+namespace mods { bool naval_cursed(){return false;} }  // the cursed endless night (naval.cpp): never here
 namespace story_chart {
 // a dialogue's chart give: the chart's record, owned once (as story_chart.cpp gives it)
 std::map<std::string,int32_t> given_charts;
