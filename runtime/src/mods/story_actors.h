@@ -76,6 +76,9 @@ void state_loaded();
 // Pure host hydration after mail state clear, before restored guest threads resume.
 void restore_talk_text();
 uint32_t actor_address(Cpu*,const std::string& mod,const std::string& id);
+// A room enemy whose copy is gone (its `when` took it away) gets a new copy, as after a room load: its room
+// makes it at the next game step if its conditions hold. False when it still has a copy, is defeated or unknown.
+bool renew_enemy(const std::string& mod,const std::string& id);
 // World editor (live reload, main game thread): `actors` are all of the mod's actors as the changed manifest
 // declares them; `changed` the ids whose declaration differs. Changed actors are removed from the game and
 // created again from their new spec (in their room, once it is the player's); new actors are created and

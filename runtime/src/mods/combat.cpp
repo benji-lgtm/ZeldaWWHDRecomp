@@ -84,6 +84,7 @@ struct Rec {
     uint32_t objs[kMaxColliders] = {};
     uint64_t seen = 0, stun_from = 0, stun_until = 0;
     uint64_t disarm_until = 0;  // parried: its colliders register without their attack (the swing it resumes is spent)
+    bool spent = false;  // shield parry: the guard went up too early in this swing (no parry until its window closes)
     bool pull = false;  // the Grappling Hook caught it: drawn to Link after each of its steps
 };
 std::unordered_map<uint32_t, Rec> g_recs;  // by actor address (the process id guards reuse); game thread
@@ -330,8 +331,11 @@ bool combat_after(Cpu* c, uint32_t proc, bool is_link) {
         }
         if (g_parry_on.load(std::memory_order_relaxed) && enemy(proc)) {  // its blow lands within the parry lead
             const uint32_t link = ld32(kPlay + GI(0x5B34));
-            if (link && parry_timing(ld8(proc + kParryKind), float(ldf32(proc + kParryCounter)), float(ldf32(proc + kParryFrom)),
-                                     float(ldf32(proc + kParryTo)), float(ldf32(proc + kParryReach)), dist_xz(proc, link))) {
+            const uint8_t kind = ld8(proc + kParryKind);
+            const float counter = float(ldf32(proc + kParryCounter)), from = float(ldf32(proc + kParryFrom)), to = float(ldf32(proc + kParryTo));
+            Rec* rec = find(proc);
+            if (rec && rec->spent && !parry_window(kind, counter, from, to + 1.f, 1e9f, 0.f)) rec->spent = false;  // the swing is over
+            if (link && !(rec && rec->spent) && parry_timing(kind, counter, from, to, float(ldf32(proc + kParryReach)), dist_xz(proc, link))) {
                 g_threat = proc;
                 g_threat_step = s;
             }
@@ -467,6 +471,12 @@ bool combat_after(Cpu* c, uint32_t proc, bool is_link) {
             shock(c, 3);
             g_mash = {};
             trace("shield parry: deflected %08X name %03X, parry move %u", g_threat, ld16(g_threat + kProcName), kind);
+        } else if (Rec* e = lock && enemy(lock) ? find(lock) : nullptr;
+                   e && !e->spent && parry_early(ld8(lock + kParryKind), float(ldf32(lock + kParryCounter)), float(ldf32(lock + kParryFrom)),
+                                                 float(ldf32(lock + kParryTo)), float(ldf32(lock + kParryReach)), dist_xz(lock, proc))) {
+            e->spent = true;  // too early: this swing can no longer be parried
+            trace("shield parry: too early for %08X, swing spent", lock);
+            if (guard_mashed(g_mash, s)) { g_guard_broken_until = s + kGuardBreakSteps; shock(c, 2); }
         } else if (guard_mashed(g_mash, s)) {
             g_guard_broken_until = s + kGuardBreakSteps;
             shock(c, 2);

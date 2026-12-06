@@ -919,7 +919,9 @@ them together; a defeat that happened just before is applied on the next game st
  "defeated_flag": "guard-2.defeated", "drops": [], "defeat_switch": "gate-switch"}
 ```
 
-Stepping on the switch still sets it as well. In the editor, an enemy's Inspector has
+Stepping on the switch still sets it as well. A switch may have `then` (the actions of
+[Dialogue and actions](#dialogue-and-actions), no `lines`): they run once, when the last defeat sets the switch, not when Link
+steps on it. Doors take no `then`. In the editor, an enemy's Inspector has
 **Sets switch when defeated**, and a switch's or door's Inspector lists the enemies that set it.
 
 ### Variants

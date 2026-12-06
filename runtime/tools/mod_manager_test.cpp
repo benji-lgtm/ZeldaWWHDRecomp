@@ -114,6 +114,11 @@ namespace heat_tunic {
 static bool ht_on = false;
 bool enabled() { return ht_on; } void set_enabled(bool b) { ht_on = b; }
 }
+// the built-in Treasure overhaul (mods/treasure.cpp)
+namespace treasure {
+static bool tr_on = false;
+bool enabled() { return tr_on; } void set_enabled(bool b) { tr_on = b; }
+}
 // the built-in Map pins (mods/map_pins.cpp)
 namespace map_pins {
 static bool mp_on = false;
@@ -149,7 +154,7 @@ int main() {
     for(const auto& entry:entries()) env(entry.startup_env,nullptr);
     env("WWHD_MOD_CAMERA_SPEED",nullptr);env("WWHD_MOD_MOUSE_SENS",nullptr);
     env("WWHD_MOD_MOVE_FACTOR",nullptr);env("WWHD_MOD_MOVE_SWIM",nullptr);env("WWHD_MOD_MOVE_STAMINA",nullptr);
-    assert(entries().size()==36);
+    assert(entries().size()==37);
     for(const char* id:{"flurry-rush","hit-stop","weapon-durability","grapple-pull","shield-parry","weapon-breaking","leaf-bombs"})
         assert(find(id) && std::string(find(id)->category)=="Combat" && !find(id)->default_enabled && !find(id)->restart_required);
     assert(mods::jump_anywhere() && mods::no_auto_jump());  // on by default (OoT remake controls)  // with camera-directed-items (#203), quick-use (#196), leaf-rise, instant-text, no-text-pauses, game-progress, achievements, classic-wind-waker and fix-game-bugs

@@ -1,0 +1,3304 @@
+{
+ "name": "GearTab_00",
+ "size": [
+  1280,
+  720
+ ],
+ "textures": {
+  "Paper_00": {
+   "fill": {
+    "color": [
+     216,
+     220,
+     200,
+     255
+    ],
+    "border": [
+     205,
+     198,
+     168,
+     255
+    ],
+    "border_width": 1
+   },
+   "width": 256,
+   "height": 128,
+   "format": "rgba8"
+  },
+  "GearCloth0_00": {
+   "fill": {
+    "color": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "width": 128,
+   "height": 128,
+   "format": "rgba8"
+  },
+  "GearCloth1_00": {
+   "fill": {
+    "color": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "width": 128,
+   "height": 128,
+   "format": "rgba8"
+  },
+  "GearCloth2_00": {
+   "fill": {
+    "color": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "width": 128,
+   "height": 128,
+   "format": "rgba8"
+  },
+  "GearCloth3_00": {
+   "fill": {
+    "color": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "width": 128,
+   "height": 128,
+   "format": "rgba8"
+  },
+  "GearCloth4_00": {
+   "fill": {
+    "color": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "width": 128,
+   "height": 128,
+   "format": "rgba8"
+  },
+  "GearCloth5_00": {
+   "fill": {
+    "color": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "width": 128,
+   "height": 128,
+   "format": "rgba8"
+  },
+  "GearItem0_00": {
+   "fill": {
+    "color": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "width": 128,
+   "height": 128,
+   "format": "rgba8"
+  },
+  "GearItem1_00": {
+   "fill": {
+    "color": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "width": 128,
+   "height": 128,
+   "format": "rgba8"
+  },
+  "GearItem2_00": {
+   "fill": {
+    "color": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "width": 128,
+   "height": 128,
+   "format": "rgba8"
+  },
+  "GearItem3_00": {
+   "fill": {
+    "color": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "width": 128,
+   "height": 128,
+   "format": "rgba8"
+  },
+  "GearItem4_00": {
+   "fill": {
+    "color": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "width": 128,
+   "height": 128,
+   "format": "rgba8"
+  },
+  "GearItem5_00": {
+   "fill": {
+    "color": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "width": 128,
+   "height": 128,
+   "format": "rgba8"
+  },
+  "GearItem6_00": {
+   "fill": {
+    "color": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "width": 128,
+   "height": 128,
+   "format": "rgba8"
+  },
+  "GearItem7_00": {
+   "fill": {
+    "color": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "width": 128,
+   "height": 128,
+   "format": "rgba8"
+  },
+  "GearItem8_00": {
+   "fill": {
+    "color": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "width": 128,
+   "height": 128,
+   "format": "rgba8"
+  },
+  "GearItem9_00": {
+   "fill": {
+    "color": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "width": 128,
+   "height": 128,
+   "format": "rgba8"
+  },
+  "GearItem10_00": {
+   "fill": {
+    "color": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "width": 128,
+   "height": 128,
+   "format": "rgba8"
+  },
+  "GearItem11_00": {
+   "fill": {
+    "color": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "width": 128,
+   "height": 128,
+   "format": "rgba8"
+  },
+  "GearSword2_00": {
+   "fill": {
+    "color": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "width": 128,
+   "height": 128,
+   "format": "rgba8"
+  },
+  "GearShield1_00": {
+   "fill": {
+    "color": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "width": 128,
+   "height": 128,
+   "format": "rgba8"
+  }
+ },
+ "materials": {
+  "M_Cursor": {
+   "textures": [
+    {
+     "texture": "Crsor_00^t.bflim"
+    }
+   ],
+   "black": [
+    42,
+    20,
+    6,
+    0
+   ],
+   "white": [
+    255,
+    255,
+    255,
+    255
+   ]
+  },
+  "M_Disc": {
+   "textures": [
+    {
+     "texture": "ItemNow_00^t.bflim"
+    }
+   ],
+   "black": [
+    255,
+    255,
+    255,
+    0
+   ],
+   "white": [
+    255,
+    255,
+    255,
+    255
+   ]
+  },
+  "M_Worn": {
+   "textures": [
+    {
+     "texture": "ItemNow_00^t.bflim"
+    }
+   ],
+   "black": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "white": [
+    255,
+    225,
+    0,
+    255
+   ]
+  },
+  "M_Band": {
+   "textures": [
+    {
+     "texture": "ItemBackBase_00^t.bflim"
+    }
+   ],
+   "black": [
+    215,
+    212,
+    184,
+    0
+   ],
+   "white": [
+    192,
+    197,
+    187,
+    255
+   ]
+  },
+  "M_Paper": {
+   "textures": [
+    {
+     "texture": "Paper_00"
+    }
+   ]
+  },
+  "M_Cloth0": {
+   "textures": [
+    {
+     "texture": "GearCloth0_00"
+    }
+   ]
+  },
+  "M_Cloth1": {
+   "textures": [
+    {
+     "texture": "GearCloth1_00"
+    }
+   ]
+  },
+  "M_Cloth2": {
+   "textures": [
+    {
+     "texture": "GearCloth2_00"
+    }
+   ]
+  },
+  "M_Cloth3": {
+   "textures": [
+    {
+     "texture": "GearCloth3_00"
+    }
+   ]
+  },
+  "M_Cloth4": {
+   "textures": [
+    {
+     "texture": "GearCloth4_00"
+    }
+   ]
+  },
+  "M_Cloth5": {
+   "textures": [
+    {
+     "texture": "GearCloth5_00"
+    }
+   ]
+  },
+  "M_Item0": {
+   "textures": [
+    {
+     "texture": "GearItem0_00"
+    }
+   ]
+  },
+  "M_Item1": {
+   "textures": [
+    {
+     "texture": "GearItem1_00"
+    }
+   ]
+  },
+  "M_Item2": {
+   "textures": [
+    {
+     "texture": "GearItem2_00"
+    }
+   ]
+  },
+  "M_Item3": {
+   "textures": [
+    {
+     "texture": "GearItem3_00"
+    }
+   ]
+  },
+  "M_Item4": {
+   "textures": [
+    {
+     "texture": "GearItem4_00"
+    }
+   ]
+  },
+  "M_Item5": {
+   "textures": [
+    {
+     "texture": "GearItem5_00"
+    }
+   ]
+  },
+  "M_Item6": {
+   "textures": [
+    {
+     "texture": "GearItem6_00"
+    }
+   ]
+  },
+  "M_Item7": {
+   "textures": [
+    {
+     "texture": "GearItem7_00"
+    }
+   ]
+  },
+  "M_Item8": {
+   "textures": [
+    {
+     "texture": "GearItem8_00"
+    }
+   ]
+  },
+  "M_Item9": {
+   "textures": [
+    {
+     "texture": "GearItem9_00"
+    }
+   ]
+  },
+  "M_Item10": {
+   "textures": [
+    {
+     "texture": "GearItem10_00"
+    }
+   ]
+  },
+  "M_Item11": {
+   "textures": [
+    {
+     "texture": "GearItem11_00"
+    }
+   ]
+  },
+  "M_Sword0": {
+   "textures": [
+    {
+     "texture": "CollectIcon118_00^l.bflim"
+    }
+   ]
+  },
+  "M_Master0": {
+   "textures": [
+    {
+     "texture": "CollectIcon118_01^l.bflim"
+    }
+   ]
+  },
+  "M_Master1": {
+   "textures": [
+    {
+     "texture": "CollectIcon118_02^l.bflim"
+    }
+   ]
+  },
+  "M_Master2": {
+   "textures": [
+    {
+     "texture": "CollectIcon118_03^l.bflim"
+    }
+   ]
+  },
+  "M_Sword2": {
+   "textures": [
+    {
+     "texture": "GearSword2_00"
+    }
+   ]
+  },
+  "M_Sword1": {
+   "textures": [
+    {
+     "texture": "CollectIcon118_01^l.bflim"
+    }
+   ]
+  },
+  "M_Shield0": {
+   "textures": [
+    {
+     "texture": "CollectIcon118_04^l.bflim"
+    }
+   ]
+  },
+  "M_Shield1": {
+   "textures": [
+    {
+     "texture": "GearShield1_00"
+    }
+   ]
+  },
+  "M_Shield2": {
+   "textures": [
+    {
+     "texture": "CollectIcon118_05^l.bflim"
+    }
+   ]
+  }
+ },
+ "panes": [
+  {
+   "type": "null",
+   "name": "N_All",
+   "size": [
+    1280,
+    720
+   ],
+   "translate": [
+    0,
+    0
+   ],
+   "influence_alpha": true,
+   "children": [
+    {
+     "type": "null",
+     "name": "N_Page",
+     "size": [
+      1280,
+      720
+     ],
+     "translate": [
+      0,
+      0
+     ],
+     "influence_alpha": true,
+     "children": [
+      {
+       "type": "picture",
+       "name": "P_Paper",
+       "size": [
+        1196,
+        568
+       ],
+       "translate": [
+        20,
+        -42
+       ],
+       "material": "M_Paper"
+      },
+      {
+       "type": "window",
+       "name": "W_ClothesBand",
+       "size": [
+        627,
+        124
+       ],
+       "translate": [
+        -255.0,
+        150
+       ],
+       "frame_size": [
+        43,
+        43,
+        124,
+        124
+       ],
+       "window_flags": 11,
+       "frames": [
+        {
+         "material": "M_Band"
+        }
+       ],
+       "content": {}
+      },
+      {
+       "type": "window",
+       "name": "W_SwordsBand",
+       "size": [
+        339,
+        124
+       ],
+       "translate": [
+        -399.0,
+        -5
+       ],
+       "frame_size": [
+        43,
+        43,
+        124,
+        124
+       ],
+       "window_flags": 11,
+       "frames": [
+        {
+         "material": "M_Band"
+        }
+       ],
+       "content": {}
+      },
+      {
+       "type": "window",
+       "name": "W_ShieldsBand",
+       "size": [
+        339,
+        124
+       ],
+       "translate": [
+        -399.0,
+        -160
+       ],
+       "frame_size": [
+        43,
+        43,
+        124,
+        124
+       ],
+       "window_flags": 11,
+       "frames": [
+        {
+         "material": "M_Band"
+        }
+       ],
+       "content": {}
+      },
+      {
+       "type": "window",
+       "name": "W_ItemsBand",
+       "size": [
+        536,
+        384
+       ],
+       "translate": [
+        338.0,
+        20.0
+       ],
+       "frame_size": [
+        132,
+        132,
+        384,
+        384
+       ],
+       "window_flags": 11,
+       "frames": [
+        {
+         "material": "M_Band"
+        }
+       ],
+       "content": {}
+      },
+      {
+       "type": "text",
+       "name": "T_ClothesTitle",
+       "size": [
+        300,
+        34
+       ],
+       "translate": [
+        -385,
+        212
+       ],
+       "font": "CKingMain.bffnt",
+       "font_size": [
+        26,
+        28
+       ],
+       "text": "",
+       "capacity": 24,
+       "text_position": [
+        "left",
+        "center"
+       ],
+       "line_alignment": "left",
+       "text_material": {
+        "black": [
+         250,
+         246,
+         232,
+         255
+        ],
+        "white": [
+         88,
+         66,
+         36,
+         255
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "name": "T_SwordsTitle",
+       "size": [
+        300,
+        34
+       ],
+       "translate": [
+        -385,
+        57
+       ],
+       "font": "CKingMain.bffnt",
+       "font_size": [
+        26,
+        28
+       ],
+       "text": "",
+       "capacity": 24,
+       "text_position": [
+        "left",
+        "center"
+       ],
+       "line_alignment": "left",
+       "text_material": {
+        "black": [
+         250,
+         246,
+         232,
+         255
+        ],
+        "white": [
+         88,
+         66,
+         36,
+         255
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "name": "T_ShieldsTitle",
+       "size": [
+        300,
+        34
+       ],
+       "translate": [
+        -385,
+        -98
+       ],
+       "font": "CKingMain.bffnt",
+       "font_size": [
+        26,
+        28
+       ],
+       "text": "",
+       "capacity": 24,
+       "text_position": [
+        "left",
+        "center"
+       ],
+       "line_alignment": "left",
+       "text_material": {
+        "black": [
+         250,
+         246,
+         232,
+         255
+        ],
+        "white": [
+         88,
+         66,
+         36,
+         255
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "name": "T_ItemsTitle",
+       "size": [
+        300,
+        34
+       ],
+       "translate": [
+        298,
+        212
+       ],
+       "font": "CKingMain.bffnt",
+       "font_size": [
+        26,
+        28
+       ],
+       "text": "",
+       "capacity": 24,
+       "text_position": [
+        "left",
+        "center"
+       ],
+       "line_alignment": "left",
+       "text_material": {
+        "black": [
+         250,
+         246,
+         232,
+         255
+        ],
+        "white": [
+         88,
+         66,
+         36,
+         255
+        ]
+       }
+      },
+      {
+       "type": "null",
+       "name": "N_Cloth0",
+       "size": [
+        104,
+        104
+       ],
+       "translate": [
+        -495,
+        150
+       ],
+       "influence_alpha": true,
+       "children": [
+        {
+         "type": "picture",
+         "name": "P_ClothDisc0",
+         "size": [
+          104,
+          104
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Disc",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ClothWorn0",
+         "size": [
+          96,
+          96
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Worn",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ClothIcon0",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Cloth0",
+         "visible": false
+        },
+        {
+         "type": "text",
+         "name": "T_ClothCount0",
+         "size": [
+          60,
+          30
+         ],
+         "translate": [
+          26,
+          -30
+         ],
+         "font": "CKingMain.bffnt",
+         "font_size": [
+          22,
+          24
+         ],
+         "text": "",
+         "capacity": 4,
+         "text_position": [
+          "center",
+          "center"
+         ],
+         "line_alignment": "center",
+         "text_material": {
+          "black": [
+           36,
+           40,
+           60,
+           255
+          ],
+          "white": [
+           255,
+           255,
+           255,
+           255
+          ]
+         },
+         "visible": false
+        }
+       ]
+      },
+      {
+       "type": "null",
+       "name": "N_Cloth1",
+       "size": [
+        104,
+        104
+       ],
+       "translate": [
+        -399,
+        150
+       ],
+       "influence_alpha": true,
+       "children": [
+        {
+         "type": "picture",
+         "name": "P_ClothDisc1",
+         "size": [
+          104,
+          104
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Disc",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ClothWorn1",
+         "size": [
+          96,
+          96
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Worn",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ClothIcon1",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Cloth1",
+         "visible": false
+        },
+        {
+         "type": "text",
+         "name": "T_ClothCount1",
+         "size": [
+          60,
+          30
+         ],
+         "translate": [
+          26,
+          -30
+         ],
+         "font": "CKingMain.bffnt",
+         "font_size": [
+          22,
+          24
+         ],
+         "text": "",
+         "capacity": 4,
+         "text_position": [
+          "center",
+          "center"
+         ],
+         "line_alignment": "center",
+         "text_material": {
+          "black": [
+           36,
+           40,
+           60,
+           255
+          ],
+          "white": [
+           255,
+           255,
+           255,
+           255
+          ]
+         },
+         "visible": false
+        }
+       ]
+      },
+      {
+       "type": "null",
+       "name": "N_Cloth2",
+       "size": [
+        104,
+        104
+       ],
+       "translate": [
+        -303,
+        150
+       ],
+       "influence_alpha": true,
+       "children": [
+        {
+         "type": "picture",
+         "name": "P_ClothDisc2",
+         "size": [
+          104,
+          104
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Disc",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ClothWorn2",
+         "size": [
+          96,
+          96
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Worn",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ClothIcon2",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Cloth2",
+         "visible": false
+        },
+        {
+         "type": "text",
+         "name": "T_ClothCount2",
+         "size": [
+          60,
+          30
+         ],
+         "translate": [
+          26,
+          -30
+         ],
+         "font": "CKingMain.bffnt",
+         "font_size": [
+          22,
+          24
+         ],
+         "text": "",
+         "capacity": 4,
+         "text_position": [
+          "center",
+          "center"
+         ],
+         "line_alignment": "center",
+         "text_material": {
+          "black": [
+           36,
+           40,
+           60,
+           255
+          ],
+          "white": [
+           255,
+           255,
+           255,
+           255
+          ]
+         },
+         "visible": false
+        }
+       ]
+      },
+      {
+       "type": "null",
+       "name": "N_Cloth3",
+       "size": [
+        104,
+        104
+       ],
+       "translate": [
+        -207,
+        150
+       ],
+       "influence_alpha": true,
+       "children": [
+        {
+         "type": "picture",
+         "name": "P_ClothDisc3",
+         "size": [
+          104,
+          104
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Disc",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ClothWorn3",
+         "size": [
+          96,
+          96
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Worn",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ClothIcon3",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Cloth3",
+         "visible": false
+        },
+        {
+         "type": "text",
+         "name": "T_ClothCount3",
+         "size": [
+          60,
+          30
+         ],
+         "translate": [
+          26,
+          -30
+         ],
+         "font": "CKingMain.bffnt",
+         "font_size": [
+          22,
+          24
+         ],
+         "text": "",
+         "capacity": 4,
+         "text_position": [
+          "center",
+          "center"
+         ],
+         "line_alignment": "center",
+         "text_material": {
+          "black": [
+           36,
+           40,
+           60,
+           255
+          ],
+          "white": [
+           255,
+           255,
+           255,
+           255
+          ]
+         },
+         "visible": false
+        }
+       ]
+      },
+      {
+       "type": "null",
+       "name": "N_Cloth4",
+       "size": [
+        104,
+        104
+       ],
+       "translate": [
+        -111,
+        150
+       ],
+       "influence_alpha": true,
+       "children": [
+        {
+         "type": "picture",
+         "name": "P_ClothDisc4",
+         "size": [
+          104,
+          104
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Disc",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ClothWorn4",
+         "size": [
+          96,
+          96
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Worn",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ClothIcon4",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Cloth4",
+         "visible": false
+        },
+        {
+         "type": "text",
+         "name": "T_ClothCount4",
+         "size": [
+          60,
+          30
+         ],
+         "translate": [
+          26,
+          -30
+         ],
+         "font": "CKingMain.bffnt",
+         "font_size": [
+          22,
+          24
+         ],
+         "text": "",
+         "capacity": 4,
+         "text_position": [
+          "center",
+          "center"
+         ],
+         "line_alignment": "center",
+         "text_material": {
+          "black": [
+           36,
+           40,
+           60,
+           255
+          ],
+          "white": [
+           255,
+           255,
+           255,
+           255
+          ]
+         },
+         "visible": false
+        }
+       ]
+      },
+      {
+       "type": "null",
+       "name": "N_Cloth5",
+       "size": [
+        104,
+        104
+       ],
+       "translate": [
+        -15,
+        150
+       ],
+       "influence_alpha": true,
+       "children": [
+        {
+         "type": "picture",
+         "name": "P_ClothDisc5",
+         "size": [
+          104,
+          104
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Disc",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ClothWorn5",
+         "size": [
+          96,
+          96
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Worn",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ClothIcon5",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Cloth5",
+         "visible": false
+        },
+        {
+         "type": "text",
+         "name": "T_ClothCount5",
+         "size": [
+          60,
+          30
+         ],
+         "translate": [
+          26,
+          -30
+         ],
+         "font": "CKingMain.bffnt",
+         "font_size": [
+          22,
+          24
+         ],
+         "text": "",
+         "capacity": 4,
+         "text_position": [
+          "center",
+          "center"
+         ],
+         "line_alignment": "center",
+         "text_material": {
+          "black": [
+           36,
+           40,
+           60,
+           255
+          ],
+          "white": [
+           255,
+           255,
+           255,
+           255
+          ]
+         },
+         "visible": false
+        }
+       ]
+      },
+      {
+       "type": "null",
+       "name": "N_Sword0",
+       "size": [
+        104,
+        104
+       ],
+       "translate": [
+        -495,
+        -5
+       ],
+       "influence_alpha": true,
+       "children": [
+        {
+         "type": "picture",
+         "name": "P_SwordDisc0",
+         "size": [
+          104,
+          104
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Disc",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_SwordWorn0",
+         "size": [
+          96,
+          96
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Worn",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_SwordIcon0",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Sword0",
+         "visible": false
+        },
+        {
+         "type": "text",
+         "name": "T_SwordCount0",
+         "size": [
+          60,
+          30
+         ],
+         "translate": [
+          26,
+          -30
+         ],
+         "font": "CKingMain.bffnt",
+         "font_size": [
+          22,
+          24
+         ],
+         "text": "",
+         "capacity": 4,
+         "text_position": [
+          "center",
+          "center"
+         ],
+         "line_alignment": "center",
+         "text_material": {
+          "black": [
+           36,
+           40,
+           60,
+           255
+          ],
+          "white": [
+           255,
+           255,
+           255,
+           255
+          ]
+         },
+         "visible": false
+        }
+       ]
+      },
+      {
+       "type": "null",
+       "name": "N_Sword1",
+       "size": [
+        104,
+        104
+       ],
+       "translate": [
+        -399,
+        -5
+       ],
+       "influence_alpha": true,
+       "children": [
+        {
+         "type": "picture",
+         "name": "P_SwordDisc1",
+         "size": [
+          104,
+          104
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Disc",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_SwordWorn1",
+         "size": [
+          96,
+          96
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Worn",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_SwordIcon1",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Sword1",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_MasterIcon0",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Master0",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_MasterIcon1",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Master1",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_MasterIcon2",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Master2",
+         "visible": false
+        },
+        {
+         "type": "text",
+         "name": "T_SwordCount1",
+         "size": [
+          60,
+          30
+         ],
+         "translate": [
+          26,
+          -30
+         ],
+         "font": "CKingMain.bffnt",
+         "font_size": [
+          22,
+          24
+         ],
+         "text": "",
+         "capacity": 4,
+         "text_position": [
+          "center",
+          "center"
+         ],
+         "line_alignment": "center",
+         "text_material": {
+          "black": [
+           36,
+           40,
+           60,
+           255
+          ],
+          "white": [
+           255,
+           255,
+           255,
+           255
+          ]
+         },
+         "visible": false
+        }
+       ]
+      },
+      {
+       "type": "null",
+       "name": "N_Sword2",
+       "size": [
+        104,
+        104
+       ],
+       "translate": [
+        -303,
+        -5
+       ],
+       "influence_alpha": true,
+       "children": [
+        {
+         "type": "picture",
+         "name": "P_SwordDisc2",
+         "size": [
+          104,
+          104
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Disc",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_SwordWorn2",
+         "size": [
+          96,
+          96
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Worn",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_SwordIcon2",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Sword2",
+         "visible": false
+        },
+        {
+         "type": "text",
+         "name": "T_SwordCount2",
+         "size": [
+          60,
+          30
+         ],
+         "translate": [
+          26,
+          -30
+         ],
+         "font": "CKingMain.bffnt",
+         "font_size": [
+          22,
+          24
+         ],
+         "text": "",
+         "capacity": 4,
+         "text_position": [
+          "center",
+          "center"
+         ],
+         "line_alignment": "center",
+         "text_material": {
+          "black": [
+           36,
+           40,
+           60,
+           255
+          ],
+          "white": [
+           255,
+           255,
+           255,
+           255
+          ]
+         },
+         "visible": false
+        }
+       ]
+      },
+      {
+       "type": "null",
+       "name": "N_Shield0",
+       "size": [
+        104,
+        104
+       ],
+       "translate": [
+        -495,
+        -160
+       ],
+       "influence_alpha": true,
+       "children": [
+        {
+         "type": "picture",
+         "name": "P_ShieldDisc0",
+         "size": [
+          104,
+          104
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Disc",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ShieldWorn0",
+         "size": [
+          96,
+          96
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Worn",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ShieldIcon0",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Shield0",
+         "visible": false
+        },
+        {
+         "type": "text",
+         "name": "T_ShieldCount0",
+         "size": [
+          60,
+          30
+         ],
+         "translate": [
+          26,
+          -30
+         ],
+         "font": "CKingMain.bffnt",
+         "font_size": [
+          22,
+          24
+         ],
+         "text": "",
+         "capacity": 4,
+         "text_position": [
+          "center",
+          "center"
+         ],
+         "line_alignment": "center",
+         "text_material": {
+          "black": [
+           36,
+           40,
+           60,
+           255
+          ],
+          "white": [
+           255,
+           255,
+           255,
+           255
+          ]
+         },
+         "visible": false
+        }
+       ]
+      },
+      {
+       "type": "null",
+       "name": "N_Shield1",
+       "size": [
+        104,
+        104
+       ],
+       "translate": [
+        -399,
+        -160
+       ],
+       "influence_alpha": true,
+       "children": [
+        {
+         "type": "picture",
+         "name": "P_ShieldDisc1",
+         "size": [
+          104,
+          104
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Disc",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ShieldWorn1",
+         "size": [
+          96,
+          96
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Worn",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ShieldIcon1",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Shield1",
+         "visible": false
+        },
+        {
+         "type": "text",
+         "name": "T_ShieldCount1",
+         "size": [
+          60,
+          30
+         ],
+         "translate": [
+          26,
+          -30
+         ],
+         "font": "CKingMain.bffnt",
+         "font_size": [
+          22,
+          24
+         ],
+         "text": "",
+         "capacity": 4,
+         "text_position": [
+          "center",
+          "center"
+         ],
+         "line_alignment": "center",
+         "text_material": {
+          "black": [
+           36,
+           40,
+           60,
+           255
+          ],
+          "white": [
+           255,
+           255,
+           255,
+           255
+          ]
+         },
+         "visible": false
+        }
+       ]
+      },
+      {
+       "type": "null",
+       "name": "N_Shield2",
+       "size": [
+        104,
+        104
+       ],
+       "translate": [
+        -303,
+        -160
+       ],
+       "influence_alpha": true,
+       "children": [
+        {
+         "type": "picture",
+         "name": "P_ShieldDisc2",
+         "size": [
+          104,
+          104
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Disc",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ShieldWorn2",
+         "size": [
+          96,
+          96
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Worn",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ShieldIcon2",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Shield2",
+         "visible": false
+        },
+        {
+         "type": "text",
+         "name": "T_ShieldCount2",
+         "size": [
+          60,
+          30
+         ],
+         "translate": [
+          26,
+          -30
+         ],
+         "font": "CKingMain.bffnt",
+         "font_size": [
+          22,
+          24
+         ],
+         "text": "",
+         "capacity": 4,
+         "text_position": [
+          "center",
+          "center"
+         ],
+         "line_alignment": "center",
+         "text_material": {
+          "black": [
+           36,
+           40,
+           60,
+           255
+          ],
+          "white": [
+           255,
+           255,
+           255,
+           255
+          ]
+         },
+         "visible": false
+        }
+       ]
+      },
+      {
+       "type": "null",
+       "name": "N_Item0",
+       "size": [
+        104,
+        104
+       ],
+       "translate": [
+        188,
+        150
+       ],
+       "influence_alpha": true,
+       "children": [
+        {
+         "type": "picture",
+         "name": "P_ItemDisc0",
+         "size": [
+          104,
+          104
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Disc",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ItemIcon0",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Item0",
+         "visible": false
+        },
+        {
+         "type": "text",
+         "name": "T_ItemCount0",
+         "size": [
+          60,
+          30
+         ],
+         "translate": [
+          26,
+          -30
+         ],
+         "font": "CKingMain.bffnt",
+         "font_size": [
+          22,
+          24
+         ],
+         "text": "",
+         "capacity": 4,
+         "text_position": [
+          "center",
+          "center"
+         ],
+         "line_alignment": "center",
+         "text_material": {
+          "black": [
+           36,
+           40,
+           60,
+           255
+          ],
+          "white": [
+           255,
+           255,
+           255,
+           255
+          ]
+         },
+         "visible": false
+        }
+       ]
+      },
+      {
+       "type": "null",
+       "name": "N_Item1",
+       "size": [
+        104,
+        104
+       ],
+       "translate": [
+        288,
+        150
+       ],
+       "influence_alpha": true,
+       "children": [
+        {
+         "type": "picture",
+         "name": "P_ItemDisc1",
+         "size": [
+          104,
+          104
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Disc",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ItemIcon1",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Item1",
+         "visible": false
+        },
+        {
+         "type": "text",
+         "name": "T_ItemCount1",
+         "size": [
+          60,
+          30
+         ],
+         "translate": [
+          26,
+          -30
+         ],
+         "font": "CKingMain.bffnt",
+         "font_size": [
+          22,
+          24
+         ],
+         "text": "",
+         "capacity": 4,
+         "text_position": [
+          "center",
+          "center"
+         ],
+         "line_alignment": "center",
+         "text_material": {
+          "black": [
+           36,
+           40,
+           60,
+           255
+          ],
+          "white": [
+           255,
+           255,
+           255,
+           255
+          ]
+         },
+         "visible": false
+        }
+       ]
+      },
+      {
+       "type": "null",
+       "name": "N_Item2",
+       "size": [
+        104,
+        104
+       ],
+       "translate": [
+        388,
+        150
+       ],
+       "influence_alpha": true,
+       "children": [
+        {
+         "type": "picture",
+         "name": "P_ItemDisc2",
+         "size": [
+          104,
+          104
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Disc",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ItemIcon2",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Item2",
+         "visible": false
+        },
+        {
+         "type": "text",
+         "name": "T_ItemCount2",
+         "size": [
+          60,
+          30
+         ],
+         "translate": [
+          26,
+          -30
+         ],
+         "font": "CKingMain.bffnt",
+         "font_size": [
+          22,
+          24
+         ],
+         "text": "",
+         "capacity": 4,
+         "text_position": [
+          "center",
+          "center"
+         ],
+         "line_alignment": "center",
+         "text_material": {
+          "black": [
+           36,
+           40,
+           60,
+           255
+          ],
+          "white": [
+           255,
+           255,
+           255,
+           255
+          ]
+         },
+         "visible": false
+        }
+       ]
+      },
+      {
+       "type": "null",
+       "name": "N_Item3",
+       "size": [
+        104,
+        104
+       ],
+       "translate": [
+        488,
+        150
+       ],
+       "influence_alpha": true,
+       "children": [
+        {
+         "type": "picture",
+         "name": "P_ItemDisc3",
+         "size": [
+          104,
+          104
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Disc",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ItemIcon3",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Item3",
+         "visible": false
+        },
+        {
+         "type": "text",
+         "name": "T_ItemCount3",
+         "size": [
+          60,
+          30
+         ],
+         "translate": [
+          26,
+          -30
+         ],
+         "font": "CKingMain.bffnt",
+         "font_size": [
+          22,
+          24
+         ],
+         "text": "",
+         "capacity": 4,
+         "text_position": [
+          "center",
+          "center"
+         ],
+         "line_alignment": "center",
+         "text_material": {
+          "black": [
+           36,
+           40,
+           60,
+           255
+          ],
+          "white": [
+           255,
+           255,
+           255,
+           255
+          ]
+         },
+         "visible": false
+        }
+       ]
+      },
+      {
+       "type": "null",
+       "name": "N_Item4",
+       "size": [
+        104,
+        104
+       ],
+       "translate": [
+        188,
+        20
+       ],
+       "influence_alpha": true,
+       "children": [
+        {
+         "type": "picture",
+         "name": "P_ItemDisc4",
+         "size": [
+          104,
+          104
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Disc",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ItemIcon4",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Item4",
+         "visible": false
+        },
+        {
+         "type": "text",
+         "name": "T_ItemCount4",
+         "size": [
+          60,
+          30
+         ],
+         "translate": [
+          26,
+          -30
+         ],
+         "font": "CKingMain.bffnt",
+         "font_size": [
+          22,
+          24
+         ],
+         "text": "",
+         "capacity": 4,
+         "text_position": [
+          "center",
+          "center"
+         ],
+         "line_alignment": "center",
+         "text_material": {
+          "black": [
+           36,
+           40,
+           60,
+           255
+          ],
+          "white": [
+           255,
+           255,
+           255,
+           255
+          ]
+         },
+         "visible": false
+        }
+       ]
+      },
+      {
+       "type": "null",
+       "name": "N_Item5",
+       "size": [
+        104,
+        104
+       ],
+       "translate": [
+        288,
+        20
+       ],
+       "influence_alpha": true,
+       "children": [
+        {
+         "type": "picture",
+         "name": "P_ItemDisc5",
+         "size": [
+          104,
+          104
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Disc",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ItemIcon5",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Item5",
+         "visible": false
+        },
+        {
+         "type": "text",
+         "name": "T_ItemCount5",
+         "size": [
+          60,
+          30
+         ],
+         "translate": [
+          26,
+          -30
+         ],
+         "font": "CKingMain.bffnt",
+         "font_size": [
+          22,
+          24
+         ],
+         "text": "",
+         "capacity": 4,
+         "text_position": [
+          "center",
+          "center"
+         ],
+         "line_alignment": "center",
+         "text_material": {
+          "black": [
+           36,
+           40,
+           60,
+           255
+          ],
+          "white": [
+           255,
+           255,
+           255,
+           255
+          ]
+         },
+         "visible": false
+        }
+       ]
+      },
+      {
+       "type": "null",
+       "name": "N_Item6",
+       "size": [
+        104,
+        104
+       ],
+       "translate": [
+        388,
+        20
+       ],
+       "influence_alpha": true,
+       "children": [
+        {
+         "type": "picture",
+         "name": "P_ItemDisc6",
+         "size": [
+          104,
+          104
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Disc",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ItemIcon6",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Item6",
+         "visible": false
+        },
+        {
+         "type": "text",
+         "name": "T_ItemCount6",
+         "size": [
+          60,
+          30
+         ],
+         "translate": [
+          26,
+          -30
+         ],
+         "font": "CKingMain.bffnt",
+         "font_size": [
+          22,
+          24
+         ],
+         "text": "",
+         "capacity": 4,
+         "text_position": [
+          "center",
+          "center"
+         ],
+         "line_alignment": "center",
+         "text_material": {
+          "black": [
+           36,
+           40,
+           60,
+           255
+          ],
+          "white": [
+           255,
+           255,
+           255,
+           255
+          ]
+         },
+         "visible": false
+        }
+       ]
+      },
+      {
+       "type": "null",
+       "name": "N_Item7",
+       "size": [
+        104,
+        104
+       ],
+       "translate": [
+        488,
+        20
+       ],
+       "influence_alpha": true,
+       "children": [
+        {
+         "type": "picture",
+         "name": "P_ItemDisc7",
+         "size": [
+          104,
+          104
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Disc",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ItemIcon7",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Item7",
+         "visible": false
+        },
+        {
+         "type": "text",
+         "name": "T_ItemCount7",
+         "size": [
+          60,
+          30
+         ],
+         "translate": [
+          26,
+          -30
+         ],
+         "font": "CKingMain.bffnt",
+         "font_size": [
+          22,
+          24
+         ],
+         "text": "",
+         "capacity": 4,
+         "text_position": [
+          "center",
+          "center"
+         ],
+         "line_alignment": "center",
+         "text_material": {
+          "black": [
+           36,
+           40,
+           60,
+           255
+          ],
+          "white": [
+           255,
+           255,
+           255,
+           255
+          ]
+         },
+         "visible": false
+        }
+       ]
+      },
+      {
+       "type": "null",
+       "name": "N_Item8",
+       "size": [
+        104,
+        104
+       ],
+       "translate": [
+        188,
+        -110
+       ],
+       "influence_alpha": true,
+       "children": [
+        {
+         "type": "picture",
+         "name": "P_ItemDisc8",
+         "size": [
+          104,
+          104
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Disc",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ItemIcon8",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Item8",
+         "visible": false
+        },
+        {
+         "type": "text",
+         "name": "T_ItemCount8",
+         "size": [
+          60,
+          30
+         ],
+         "translate": [
+          26,
+          -30
+         ],
+         "font": "CKingMain.bffnt",
+         "font_size": [
+          22,
+          24
+         ],
+         "text": "",
+         "capacity": 4,
+         "text_position": [
+          "center",
+          "center"
+         ],
+         "line_alignment": "center",
+         "text_material": {
+          "black": [
+           36,
+           40,
+           60,
+           255
+          ],
+          "white": [
+           255,
+           255,
+           255,
+           255
+          ]
+         },
+         "visible": false
+        }
+       ]
+      },
+      {
+       "type": "null",
+       "name": "N_Item9",
+       "size": [
+        104,
+        104
+       ],
+       "translate": [
+        288,
+        -110
+       ],
+       "influence_alpha": true,
+       "children": [
+        {
+         "type": "picture",
+         "name": "P_ItemDisc9",
+         "size": [
+          104,
+          104
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Disc",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ItemIcon9",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Item9",
+         "visible": false
+        },
+        {
+         "type": "text",
+         "name": "T_ItemCount9",
+         "size": [
+          60,
+          30
+         ],
+         "translate": [
+          26,
+          -30
+         ],
+         "font": "CKingMain.bffnt",
+         "font_size": [
+          22,
+          24
+         ],
+         "text": "",
+         "capacity": 4,
+         "text_position": [
+          "center",
+          "center"
+         ],
+         "line_alignment": "center",
+         "text_material": {
+          "black": [
+           36,
+           40,
+           60,
+           255
+          ],
+          "white": [
+           255,
+           255,
+           255,
+           255
+          ]
+         },
+         "visible": false
+        }
+       ]
+      },
+      {
+       "type": "null",
+       "name": "N_Item10",
+       "size": [
+        104,
+        104
+       ],
+       "translate": [
+        388,
+        -110
+       ],
+       "influence_alpha": true,
+       "children": [
+        {
+         "type": "picture",
+         "name": "P_ItemDisc10",
+         "size": [
+          104,
+          104
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Disc",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ItemIcon10",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Item10",
+         "visible": false
+        },
+        {
+         "type": "text",
+         "name": "T_ItemCount10",
+         "size": [
+          60,
+          30
+         ],
+         "translate": [
+          26,
+          -30
+         ],
+         "font": "CKingMain.bffnt",
+         "font_size": [
+          22,
+          24
+         ],
+         "text": "",
+         "capacity": 4,
+         "text_position": [
+          "center",
+          "center"
+         ],
+         "line_alignment": "center",
+         "text_material": {
+          "black": [
+           36,
+           40,
+           60,
+           255
+          ],
+          "white": [
+           255,
+           255,
+           255,
+           255
+          ]
+         },
+         "visible": false
+        }
+       ]
+      },
+      {
+       "type": "null",
+       "name": "N_Item11",
+       "size": [
+        104,
+        104
+       ],
+       "translate": [
+        488,
+        -110
+       ],
+       "influence_alpha": true,
+       "children": [
+        {
+         "type": "picture",
+         "name": "P_ItemDisc11",
+         "size": [
+          104,
+          104
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Disc",
+         "visible": false
+        },
+        {
+         "type": "picture",
+         "name": "P_ItemIcon11",
+         "size": [
+          88,
+          88
+         ],
+         "translate": [
+          0,
+          0
+         ],
+         "material": "M_Item11",
+         "visible": false
+        },
+        {
+         "type": "text",
+         "name": "T_ItemCount11",
+         "size": [
+          60,
+          30
+         ],
+         "translate": [
+          26,
+          -30
+         ],
+         "font": "CKingMain.bffnt",
+         "font_size": [
+          22,
+          24
+         ],
+         "text": "",
+         "capacity": 4,
+         "text_position": [
+          "center",
+          "center"
+         ],
+         "line_alignment": "center",
+         "text_material": {
+          "black": [
+           36,
+           40,
+           60,
+           255
+          ],
+          "white": [
+           255,
+           255,
+           255,
+           255
+          ]
+         },
+         "visible": false
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "name": "T_Name",
+       "size": [
+        1000,
+        36
+       ],
+       "translate": [
+        20,
+        -230
+       ],
+       "font": "CKingMain.bffnt",
+       "font_size": [
+        28,
+        30
+       ],
+       "text": "",
+       "capacity": 48,
+       "text_position": [
+        "center",
+        "center"
+       ],
+       "line_alignment": "center",
+       "text_material": {
+        "black": [
+         250,
+         246,
+         232,
+         255
+        ],
+        "white": [
+         88,
+         66,
+         36,
+         255
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "name": "T_Desc",
+       "size": [
+        1100,
+        34
+       ],
+       "translate": [
+        20,
+        -272
+       ],
+       "font": "CKingMain.bffnt",
+       "font_size": [
+        20,
+        22
+       ],
+       "text": "",
+       "capacity": 160,
+       "text_position": [
+        "center",
+        "center"
+       ],
+       "line_alignment": "center",
+       "text_material": {
+        "black": [
+         250,
+         246,
+         232,
+         255
+        ],
+        "white": [
+         88,
+         66,
+         36,
+         255
+        ]
+       }
+      },
+      {
+       "type": "null",
+       "name": "N_Cursor",
+       "size": [
+        104,
+        104
+       ],
+       "translate": [
+        -495,
+        150
+       ],
+       "influence_alpha": true,
+       "children": [
+        {
+         "type": "window",
+         "name": "W_Cursor",
+         "size": [
+          104,
+          104
+         ],
+         "frame_size": 36,
+         "frames": [
+          {
+           "material": "M_Cursor"
+          }
+         ],
+         "content": {},
+         "draw_content": false
+        }
+       ],
+       "visible": false
+      }
+     ],
+     "visible": false
+    },
+    {
+     "type": "null",
+     "name": "N_Tab",
+     "size": [
+      30,
+      240
+     ],
+     "translate": [
+      335,
+      330
+     ],
+     "influence_alpha": true,
+     "children": [
+      {
+       "type": "parts",
+       "name": "L_BtnMenu_03",
+       "size": [
+        358,
+        180
+       ],
+       "translate": [
+        0,
+        0
+       ],
+       "part": "BtnMenu_00"
+      },
+      {
+       "type": "null",
+       "name": "N_TabCursor",
+       "size": [
+        314,
+        110
+       ],
+       "translate": [
+        0,
+        -22
+       ],
+       "influence_alpha": true,
+       "children": [
+        {
+         "type": "window",
+         "name": "W_TabCursor",
+         "size": [
+          314,
+          110
+         ],
+         "frame_size": 36,
+         "frames": [
+          {
+           "material": "M_Cursor"
+          }
+         ],
+         "content": {},
+         "draw_content": false
+        }
+       ],
+       "visible": false
+      }
+     ],
+     "scale": [
+      0.8,
+      0.8
+     ]
+    }
+   ]
+  }
+ ],
+ "groups": {
+  "G_Cursor": [
+   "N_Cursor",
+   "N_TabCursor"
+  ]
+ },
+ "animations": {
+  "Breathe": {
+   "frames": 40,
+   "loop": true,
+   "groups": [
+    "G_Cursor"
+   ],
+   "tracks": [
+    {
+     "pane": "N_Cursor",
+     "target": "sx",
+     "keys": [
+      [
+       0,
+       1
+      ],
+      [
+       20,
+       1.07
+      ],
+      [
+       40,
+       1
+      ]
+     ],
+     "interp": "ease"
+    },
+    {
+     "pane": "N_Cursor",
+     "target": "sy",
+     "keys": [
+      [
+       0,
+       1
+      ],
+      [
+       20,
+       1.07
+      ],
+      [
+       40,
+       1
+      ]
+     ],
+     "interp": "ease"
+    },
+    {
+     "pane": "N_TabCursor",
+     "target": "sx",
+     "keys": [
+      [
+       0,
+       1
+      ],
+      [
+       20,
+       1.07
+      ],
+      [
+       40,
+       1
+      ]
+     ],
+     "interp": "ease"
+    },
+    {
+     "pane": "N_TabCursor",
+     "target": "sy",
+     "keys": [
+      [
+       0,
+       1
+      ],
+      [
+       20,
+       1.07
+      ],
+      [
+       40,
+       1
+      ]
+     ],
+     "interp": "ease"
+    }
+   ]
+  }
+ }
+}

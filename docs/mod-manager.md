@@ -165,17 +165,16 @@ clothes, in red. It is made at startup from your own game files (`Common/Object/
 turned red by `tools/story_mods/tinted_item_model.py`) into the mod's cache; nothing from the game
 comes with the port. Without the guest build tools the get shows the item's caption instead.
 
-Link's clothes sit in a row at the bottom left of the item menu's **Items** page, below the bottles:
+Link's clothes are on the item menu's **Gear** tab (see "The Gear tab" below):
 **Hero's Clothes**, **Heat Tunic** and **Pajamas**, his Outset Island clothes (the first and last come
-once the game has given him the hero's clothes). Down from an item with nothing below it puts the
-cursor on the row; Left and Right choose, A puts the outfit on (a yellow dot marks the one he wears),
-B or Up gives the cursor back. They are never in the Delivery Bag. Each outfit shows the mod's own
+once the game has given him the hero's clothes). A puts the outfit on (a yellow dot marks the one he
+wears). They are never in the Delivery Bag. Each outfit shows the mod's own
 drawing, or a picture of your own: put `heros-clothes.png`, `heat-tunic.png` or `pajamas.png` (any size,
 with transparency) in the story system's data folder under `heat-tunic/pictures/` (with the Mod
 Manager: `ModManager/Data/story-notebook/heat-tunic/pictures/`) and restart. The Heat Tunic is the hero's clothes in red (shown with the
 **Link's appearance** colours, not saved as his look); the Pajamas are the game's own island clothes,
-and once the menu is closed the room is made again where Link stands to change into them or out of
-them. The worn outfit and the items are kept in the save's story record,
+and Link changes into them or out of them as soon as the menu is closed (no reload: the boat and
+everything around him stay as they are). The worn outfit and the items are kept in the save's story record,
 saved when the game saves.
 
 Switching it on takes effect after a restart: the items, the chieftain's message hook
@@ -183,6 +182,40 @@ Switching it on takes effect after a restart: the items, the chieftain's message
 bit cleared only while Link is made) are set up at startup, with the story system (the Story
 Notebook package and a game translated for code mods). `WWHD_MOD_HEAT_TUNIC=1` switches it on at
 startup; the log has `[heat]` lines.
+
+### The Gear tab
+
+With the story system, the item menu has a fourth tab, **GEAR**, right of BOTTLES (the game's three
+tabs are made a little smaller to fit it, and it is drawn with the game's own tab): on the tabs,
+Right from BOTTLES puts the cursor on it and A opens its page over the Items page (as on the game's
+tabs, the cursor alone doesn't change the page: Down from GEAR goes into the Items page), laid out
+like the equipment screen of the Ocarina of Time remakes, on the Items page's grey bands:
+
+- **Clothes**: six places for the outfits Link has (the Heat tunic mod's three, room for more);
+  A puts one on (with the game's sound for setting an item) and Link changes when the menu closes.
+- **Swords** and **Shields**: the Hero's Sword, the Master Sword (at the power Link has woken in it) and a
+  place for a new sword, the Hero's Shield, the Hylian Shield (equipment, [equipment.md](equipment.md): its
+  own picture) and the Mirror Shield, with the game's own icons; the ones Link carries (and the outfit he wears) have the game's
+  yellow glow behind them. A on another one Link has carries that one instead.
+- **Items**: the mod items Link has (up to twelve shown), A uses one (or tells about it), X / Y put
+  it on that button. This grid takes the place of the Delivery Bag's extra pages, which are off while
+  the Gear tab is there.
+
+The selected thing's name and description show at the bottom. Up from the top row goes back to the
+tab (Down goes back into the page), Left from the tab back to BOTTLES and the Items page, B or + closes
+the menu. The log has `[gear]` lines
+(`WWHD_GEAR_TRACE=1`: the cursor's moves).
+
+### Treasure overhaul
+
+**Treasure overhaul** (Gameplay, off by default) gives five chests a reward that fits their effort: the Dragon
+Roost Island cave (orange rupee), the Pawprint Isle cave's scale-wall chest and the Cliff Plateau Isles cave
+(purple rupees), the Cabana labyrinth's lower floor (silver rupee) and the Diamond Steppe maze's first chest
+(orange rupee, with a clue in its message when the **Story system** is on). With the Story system on, Zunari on
+Windfall also points a player who still has the 200-rupee wallet at the fairy north of Windfall, once per visit. A
+chest already opened in a save stays as it is. It stays off in randomized games. Switching it on takes effect after a restart;
+`WWHD_MOD_TREASURE=1` switches it on at startup; the log has `[treasure]` lines. The plan and audit behind it:
+[treasure-overhaul.md](treasure-overhaul.md).
 
 ### Camera-directed items (prototype)
 
@@ -236,7 +269,9 @@ so the sword keeps hitting it.
   off. While locked on, raising the guard (ZR) when the locked enemy's blow is at most 0.2 s from
   landing deflects it: a camera shock, the blow harmless for 1 s, and, with the sword drawn, Link goes
   into the game's own parry move for that enemy (the roll, jump or vertical jump, ending in its cut).
-  The roll cut is turned to the enemy, which has usually stepped off the roll's circle. Raising the guard three times within a second without
+  The roll cut is turned to the enemy, which has usually stepped off the roll's circle. A guard
+  raised earlier in the locked enemy's swing (its parry window open, the blow still more than 0.2 s
+  away) spends that swing: it can no longer be parried, so raising the guard on a rhythm fails. Raising the guard three times within a second without
   a parry breaks it: no guard for 1.5 s.
 - **Stolen weapons break** (`WWHD_MOD_WEAPON_BREAKING`). An enemy weapon Link picks up wears with
   each swing that hits: a Boko stick lasts 8 hits, the others 15. It breaks when the swing ends.

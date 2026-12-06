@@ -5,6 +5,7 @@
 #include "game_progress_host.h"
 #include "map_pins.h"
 #include "heat_tunic.h"
+#include "treasure.h"
 #include "combat.h"
 #include "achievements_host.h"
 #include "../overlay/hostui.h"
@@ -58,7 +59,8 @@ const Entry catalogue[] = {
      "WWHD_MOD_GRAPPLE_PULL", grapple_pull, set_grapple_pull},
     {"shield-parry", "Shield parry", "Combat",
      "The game's A-button parry is gone. Raise the shield just before a blow lands (within 0.2 seconds) to deflect "
-     "it: with the sword drawn, Link goes into the game's own parry roll or jump and cuts back. Raising it three times in a second without a parry breaks the guard "
+     "it: with the sword drawn, Link goes into the game's own parry roll or jump and cuts back. "
+     "Raising it earlier in the swing is too early: that swing can no longer be parried. Raising it three times in a second without a parry breaks the guard "
      "for 1.5 seconds.",
      "WWHD_MOD_SHIELD_PARRY", shield_parry, set_shield_parry},
     {"weapon-breaking", "Stolen weapons break", "Combat",
@@ -127,10 +129,15 @@ const Entry catalogue[] = {
     {"heat-tunic", "Heat tunic", "Gameplay",
      "As in Ocarina of Time: Dragon Roost Cavern, Gohma's room and the inside of Fire Mountain are too hot. Not "
      "wearing the red Heat Tunic, Link catches fire after 3 seconds and loses a quarter heart each second. The Rito "
-     "chieftain gives the tunic in his talk; the Hero's Clothes, the Heat Tunic and the Pajamas sit in a row at the "
-     "bottom of the Items page (Down from the bottles), and A on one puts it on. Kept with the save file when you "
+     "chieftain gives the tunic in his talk; the Hero's Clothes, the Heat Tunic and the Pajamas are on the item "
+     "menu's Gear tab (Right from BOTTLES), and A on one puts it on; Link changes when the menu closes. Kept with the save file when you "
      "save. Needs the Story system.",
      "WWHD_MOD_HEAT_TUNIC", heat_tunic::enabled, heat_tunic::set_enabled, true},
+    {"treasure-overhaul", "Treasure overhaul", "Gameplay",
+     "A few chests give a reward that fits the effort: the Dragon Roost Island cave, the Pawprint Isle and Cliff Plateau "
+     "caves, the Cabana labyrinth's lower floor, and the Diamond Steppe maze, whose first chest also holds a clue. "
+     "Off in randomized games. The clue's text needs the Story system.",
+     "WWHD_MOD_TREASURE", treasure::enabled, treasure::set_enabled, true},
     {"achievements", "Achievements", "Game",
      "99 goals, from the story to the Savage Labyrinth, read from your save data and earned for good, for all save games "
      "and for each one, with a pop-up of Link holding each one up. Cheats pause them unless Earn with cheats is on.",

@@ -71,6 +71,7 @@
 #include "map_pins.h"
 #include "equipment.h"
 #include "heat_tunic.h"
+#include "treasure.h"
 #include "story_treasure.h"
 #include "story_actors.h"
 #include "story_scene_needs.h"
@@ -95,7 +96,7 @@
 #include "mod_hash.h"
 #include "story_item_buttons.h"
 #include "story_bag.h"
-#include "heat_outfit_row.h"
+#include "gear_tab.h"
 #include "story_manifest.h"
 #include "story_store.h"
 #include "story_takeover.h"
@@ -1607,6 +1608,7 @@ void init() {
     // The item icons (item_icons.h): the notebook (key 0), then the mod items in declaration order (frames
     // 56...), built into the game's 2D pack before the game opens it; the mod items draw from those frames.
     // (test aid WWHD_TEST_ITEM_ICONS=a.png,b.png adds pictures as more items)
+    if(g_story_package&&treasure::enabled())story_mail::note_import();  // built-in Treasure overhaul: a chest's clue in its get message
     if(g_story_package)heat_tunic::declare(g_icon_cache);  // built-in Heat tunic: the outfits as items (before their icons)
     if(g_story_package&&heat_tunic::enabled()) {
         // ... and the tunic Link holds up when he gets it: the game's own hero's clothes (the player's Vfuku), made
@@ -1687,6 +1689,14 @@ void init() {
         seal_startup();
         return;
     }
+    // Treasure overhaul: the chest create hook (treasure.h); it doesn't need the story system, only its clue does
+    treasure::install(call_original,[](uint32_t addr,PpcFunc fn) {
+        int ordinal=ordinal_of(addr);
+        Chain& ch=g_chains[addr];
+        if(ordinal<0||ch.replace){LOG("[treasure] %08X is replaced by %s: not installed",addr,ch.replace_mod.c_str());return;}
+        ch.addr=addr;ch.ordinal=uint32_t(ordinal);ch.replace=fn;ch.replace_mod="the port's Treasure overhaul";
+        set_mod_hook_flag(ordinal);
+    });
     // The story system runs only with its required package, the Story Notebook (packages.cpp makes every
     // quest mod depend on it); without it: no letters, takeovers, chart marks or notebook, the game as it is.
     if((story_mail::imported()||story_chart::imported()||story_notebook::imported())&&!g_story_package) {
@@ -1913,8 +1923,11 @@ void init() {
     // the Delivery Bag's extra pages for mod items (story_bag.h): a second layout with the item screen
     story_bag::set_game_calls(call_original,[](Cpu* c,uint32_t fn,std::initializer_list<uint32_t> args){return guest_call(c,fn,args);});
     story_bag::set_after_assign(story_item_buttons::refresh_strip);  // X/Y on a bag page: the item menu's strip shows it at once
-    if(g_story_package&&!g_story_data.empty())story_bag::configure(std::filesystem::path(g_story_data)/"bag_page");
-    if(g_story_package&&!g_story_data.empty())heat_outfit_row::configure(std::filesystem::path(g_story_data)/"outfit_row");  // built-in Heat tunic
+    gear_tab::set_after_assign(story_item_buttons::refresh_strip);   // ... and on the Gear tab
+    // the item menu's Gear tab (outfits, gear, mod items); its grid takes the place of the Delivery Bag's extra
+    // pages, which are only set up when the tab can't be
+    if(g_story_package&&!g_story_data.empty()&&!gear_tab::configure(std::filesystem::path(g_story_data)/"gear_tab"))
+        story_bag::configure(std::filesystem::path(g_story_data)/"bag_page");
     story_lyt::set_game_calls(call_original,[](Cpu* c,uint32_t fn,std::initializer_list<uint32_t> args){return guest_call(c,fn,args);});
     story_lyt::install([](uint32_t,PpcFunc){});
     story_lyt_screen::set_game_calls(call_original,[](Cpu* c,uint32_t fn,std::initializer_list<uint32_t> args){return guest_call(c,fn,args);});
@@ -2325,7 +2338,7 @@ void state_loaded() {
     story_chart::state_loaded();
     story_notebook::state_loaded();
     story_bag::state_loaded();
-    heat_outfit_row::state_loaded();
+    gear_tab::state_loaded();
     story_lyt_screen::state_loaded();
     story_actors::restore_talk_text(); // Hydrate only after every old host text owner has been cleared.
     for(auto& mod:g_loaded)mod.hud_called=false;

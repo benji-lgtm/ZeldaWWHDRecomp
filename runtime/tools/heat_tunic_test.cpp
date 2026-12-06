@@ -4,7 +4,7 @@
 #include <cassert>
 #include <cstdio>
 
-#include "mods/heat_outfit_row.h"
+#include "mods/gear_tab.h"
 #include "mods/heat_tunic.h"
 
 using namespace heat_tunic;
@@ -85,23 +85,30 @@ int main() {
         const std::vector<uint8_t> small = fit_icon(1, 1, {1, 2, 3, 255});  // never scaled up: one pixel, centred
         assert(small[(size_t(31) * kIcon + 31) * 4 + 3] == 255 && small[(size_t(31) * kIcon + 32) * 4 + 3] == 0);
     }
-    // the outfit row's cursor: onto the first outfit Link has, Left / Right skip the missing ones, A wears, B/Up leave
+    // the Gear page's cursor: rows of 6 / 3 / 3 on the left, the items' 4 x 3 grid on the right
     {
-        using heat_outfit_row::Row; using heat_outfit_row::kLeft; using heat_outfit_row::kRight; using heat_outfit_row::kA; using heat_outfit_row::kUp; using heat_outfit_row::kB;
-        using Step = heat_outfit_row::Step;
-        Row r;
-        assert(!r.enter(0) && !r.focused());
-        assert(r.enter(0b110) && r.cursor() == 1);                  // no hero's clothes: the Heat Tunic first
-        assert(r.input(kLeft, 0b110).kind == Step::Kind::Blocked && r.cursor() == 1);
-        assert(r.input(kRight, 0b110).kind == Step::Kind::Moved && r.cursor() == 2);
-        assert(r.enter(0b101) && r.input(kRight, 0b101).slot == 2);  // the missing middle one skipped
-        const Step w = r.input(kA, 0b101);
-        assert(w.kind == Step::Kind::Wear && w.slot == 2);
-        assert(r.input(kUp, 0b101).kind == Step::Kind::Leave && !r.focused());
-        assert(r.input(kA, 0b101).kind == Step::Kind::None);        // not on the row: nothing
-        assert(r.enter(0b100) && r.input(kB, 0b100).kind == Step::Kind::Leave);
-        r.enter(0b010);
-        assert(r.input(0, 0).kind == Step::Kind::Leave);             // the outfits gone: the row lets go
+        using namespace gear_tab;
+        using K = gear_tab::Step::Kind;
+        Page g;
+        assert(g.at().area() == Area::Clothes && g.at().index() == 0);
+        assert(g.input(kUp).kind == K::ToTab && g.input(kB).kind == K::ToTab);
+        assert(g.input(kLeft).kind == K::Blocked);
+        for (int i = 0; i < 5; i++) assert(g.input(kRight).kind == K::Moved);
+        assert(g.at().col == 5 && g.at().area() == Area::Clothes);
+        assert(g.input(kDown).kind == K::Moved && g.at().col == 2 && g.at().area() == Area::Swords);  // a shorter row: its last place
+        assert(g.input(kDown).kind == K::Moved && g.at().col == 2 && g.at().area() == Area::Shields);
+        assert(g.input(kDown).kind == K::Blocked);
+        assert(g.input(kRight).kind == K::Moved && g.at().area() == Area::Items && g.at().index() == 8);  // the grid's bottom left
+        assert(g.input(kLeft).kind == K::Moved && g.at().area() == Area::Shields && g.at().index() == 2);
+        assert(g.input(kX).kind == K::Blocked && g.input(kA).kind == K::Act);
+        g.input(kRight);
+        assert(g.input(kX).kind == K::PutX && g.input(kY).kind == K::PutY);
+        for (int i = 0; i < 3; i++) g.input(kRight);
+        assert(g.at().index() == 11 && g.input(kRight).kind == K::Blocked);
+        g.input(kUp), g.input(kUp);
+        assert(g.at().index() == 3 && g.input(kUp).kind == K::ToTab);
+        g.reset();
+        assert(g.at() == Cell{});
     }
     std::puts("heat_tunic_test: ok");
 }

@@ -36,6 +36,11 @@ const uint32_t kPlayerInit = GC(0x02410BE8);         // daPy_lk_c::playerInit (r
 constexpr uint32_t kSaveLife = 0x02;                 // save_address(): dSv_player_c, its life (u16, quarters)
 constexpr uint32_t kHeroClothes = 0x624 + 0x2A;      // ... its event bit 0x2A80, "has the hero's clothes"
 constexpr uint8_t kHeroClothesBit = 0x80;
+// daPy_lk_c, the island clothes: flag 0x8 of its kept flags (the hat and hair shown, read when Link is drawn), and
+// the body's texture entries (0x24 bytes each, the first the texture) swapped between the model's materials
+// (+0x454: count, +8 the entries' list) and the actor's stash (+0x48C, 10 entries), as playerInit does them
+constexpr uint32_t kPlayerFlags = 0x3BC, kCasualFlag = 0x8, kClothesEntries = 0x454, kClothesStash = 0x48C;
+constexpr uint32_t kClothesCount = 10, kClothesEntry = 0x24;
 
 void (*g_original)(Cpu*, uint32_t) = nullptr;
 bool g_declared = false, g_installed = false;
@@ -80,28 +85,12 @@ void player_init(Cpu* c) {
     if (flip) st8(save + kHeroClothes, ld8(save + kHeroClothes) | kHeroClothesBit), LOG("[heat] Link is made in his pajamas");
 }
 
-// a new outfit on; the room is made again where Link stands when the clothes model changes (reload_room, once
-// Link is back in play: the outfit is put on from the outfit row, while the menu is open)
-bool g_reload = false;
-int g_reload_wait = 0;  // logic steps before the next try
-void put_on(Outfit o, Outfit before) {
+// a new outfit on (the model's clothes change in service, once Link is back in play)
+void put_on(Outfit o) {
     story_mail::Book book = story_store::book();
     if (!wear(book, o)) return LOG("[heat] the outfit could not be kept (no room in the save's story record)");
     g_worn = uint8_t(o);
     LOG("[heat] %s", info(o).put_on);
-    ss::notice(info(o).put_on);
-    if (casual(o) != casual(before)) g_reload = !g_reload;  // back to the model he has: nothing to make again
-}
-void reload_room() {
-    const ss::LinkPlace at = ss::link_place();
-    if (!at.valid) return;
-    g_reload = false;
-    ss::Warp w;
-    w.stage = at.stage, w.room = at.room, w.angle = at.angle, w.at_position = true;
-    for (int i = 0; i < 3; i++) w.pos[i] = at.pos[i];
-    ss::request_warp(w, [](bool ok, const std::string& why) {
-        if (!ok) g_reload = true, g_reload_wait = 30, LOG("[heat] the change of clothes waits: %s", why.c_str());
-    });
 }
 }  // namespace
 
@@ -125,19 +114,19 @@ void declare(const std::string& dir) {
         const OutfitInfo& o = info(Outfit(i));
         story_notebook::ManifestItem m;
         m.id = o.id, m.name = o.name, m.description = o.description, m.icon = std::string(o.id) + ".png";
-        m.pages = false;  // never in the Delivery Bag: the outfits have their own row on the Items page (heat_outfit_row.cpp)
+        m.pages = false;  // never in the Delivery Bag: the outfits have their own row on the Gear tab (gear_tab.cpp)
         if (Outfit(i) == Outfit::kHeat) m.held_model = kMod, m.hold_up = true;  // Link holds it up when he gets it
         std::vector<uint8_t> px;
         if (std::filesystem::exists(root / "pictures" / m.icon, ec)) {  // the player's own picture for it
             try {
                 const guestmods::hud::Pixels own = guestmods::hud::load_png(root / "pictures", m.icon);
-                px = fit_icon(own.width, own.height, own.rgba, kRowIcon);  // the row's size: sharp there
+                px = fit_icon(own.width, own.height, own.rgba, kRowIcon);  // the Gear tab's size: sharp there
                 LOG("[heat] %s: the picture pictures/%s (%ux%u)", o.name, m.icon.c_str(), own.width, own.height);
             } catch (const std::exception& e) { LOG("[heat] %s: pictures/%s is not used: %s", o.name, m.icon.c_str(), e.what()); }
         }
         const int size = px.empty() ? kIcon : kRowIcon;
         if (px.empty()) px = icon(Outfit(i));
-        std::vector<uint8_t> png;  // with alpha: the row draws the picture's own shape
+        std::vector<uint8_t> png;  // with alpha: the Gear tab draws the picture's own shape
         std::string why;
         if (!screenshot::encode_png_rgba(size, size, px.data(), png) || !write_file(root / m.icon, png) ||
             !story_items::define(kMod, root.string(), m, why))
@@ -145,7 +134,7 @@ void declare(const std::string& dir) {
     }
     story_items::note_import(), story_notebook::note_import(), story_mail::note_import();
     g_declared = true;
-    LOG("[heat] the outfits are items (their row on the Items page)");
+    LOG("[heat] the outfits are items (their row on the Gear tab)");
 }
 
 void install(void (*original)(Cpu*, uint32_t), void (*replace)(uint32_t, void (*)(Cpu*))) {
@@ -164,7 +153,11 @@ void service(Cpu* c) {
     const std::string stage = stage_now();
     const mods::playctx::PlayContext ctx = mods::play_context();
     if (!save || !ctx.has(mods::playctx::kInGame) || !g_installed || !story_store::ready()) {
-        g_burn = {}, g_giver = {}, g_unused = 0, g_reload = false;
+        static int last = -1;  // why the mod waits, once per change (a playtest without outfits says which)
+        const int why = (save ? 0 : 1) | (ctx.has(mods::playctx::kInGame) ? 0 : 2) | (g_installed ? 0 : 4) | (story_store::ready() ? 0 : 8);
+        if (why != last) last = why, LOG("[heat] waiting:%s%s%s%s", why & 1 ? " no save" : "", why & 2 ? " not in game" : "",
+                                         why & 4 ? " hooks not installed" : "", why & 8 ? " no story record" : "");
+        g_burn = {}, g_giver = {}, g_unused = 0;
         link_appearance::set_tunic_override(0);
         return;
     }
@@ -172,8 +165,9 @@ void service(Cpu* c) {
     if (ld8(save + kHeroClothes) & kHeroClothesBit)
         for (Outfit o : {Outfit::kHero, Outfit::kPajamas})
             if (!owns(o)) story_items::give(kMod, info(o).id, 1, "his clothes", false);
-    if (std::getenv("WWHD_TEST_HEAT_TUNIC_GIVE") && !owns(Outfit::kHeat))  // test aid: as if the chieftain had given it
-        story_items::give(kMod, info(Outfit::kHeat).id, 1, "test", false);
+    if (std::getenv("WWHD_TEST_HEAT_TUNIC_GIVE"))  // test aid: all three outfits, as if the chieftain had given the tunic
+        for (Outfit o : {Outfit::kHero, Outfit::kHeat, Outfit::kPajamas})
+            if (!owns(o)) story_items::give(kMod, info(o).id, 1, "test", false);
 
     // the chieftain's talk with our box: the tunic once it ends
     const bool talking = ctx.has(mods::playctx::kEvent);  // the talk is an event (mPtTalk is kept after it)
@@ -196,15 +190,29 @@ void service(Cpu* c) {
     const story_mail::Book book = story_store::book();
     Outfit o = worn(book);
     if (!owns(o)) o = Outfit::kHero;
-    const uint8_t asked = g_wear_request.exchange(0, std::memory_order_relaxed);  // the outfit row's A
+    const uint8_t asked = g_wear_request.exchange(0, std::memory_order_relaxed);  // the Gear tab's A
     for (uint8_t i = 0; i < uint8_t(Outfit::kCount); i++)
         if ((story_items::used(kMod, info(Outfit(i)).id) > 0 || asked == i + 1) && Outfit(i) != o && owns(Outfit(i))) {
-            put_on(Outfit(i), o);
+            put_on(Outfit(i));
             o = Outfit(i);
         }
     g_worn = uint8_t(o);
     link_appearance::set_tunic_override(o == Outfit::kHeat ? kRed : 0);
-    if (g_reload && ctx.has(mods::playctx::kInPlay) && --g_reload_wait <= 0) reload_room();
+    // the clothes, once the game gave Link the hero's (before that he has only his own): the model's flag, no reload
+    if (const uint32_t link = ld32(kPlayer); link && ctx.has(mods::playctx::kInPlay) && (ld8(save + kHeroClothes) & kHeroClothesBit)) {
+        const uint32_t flags = ld32(link + kPlayerFlags);
+        if (bool(flags & kCasualFlag) != casual(o)) {
+            st32(link + kPlayerFlags, flags ^ kCasualFlag);
+            const uint32_t list = ld32(link + kClothesEntries);
+            const uint32_t n = std::min(ld32(list), kClothesCount), entries = ld32(list + 8);
+            for (uint32_t i = 0; i < n; i++)
+                for (uint32_t k = 0, a = ld32(entries + 4 * i), b = link + kClothesStash + kClothesEntry * i; k < kClothesEntry; k += 4) {
+                    const uint32_t w = ld32(a + k);
+                    st32(a + k, ld32(b + k)), st32(b + k, w);
+                }
+            LOG("[heat] Link is now in his %s", casual(o) ? "pajamas" : "hero's clothes");
+        }
+    }
 
     // the burn
     const bool hot = hot_stage(stage.c_str());

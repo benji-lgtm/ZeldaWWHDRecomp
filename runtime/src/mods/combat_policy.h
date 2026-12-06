@@ -107,6 +107,8 @@ inline bool wear_counts(Wear& w, float factor) {
 // with the guard pose (+0x5888 22 or 27); 0x6D (GuardSlip) is a blow taken on the shield. A guard raised while an enemy's blow is at most
 // kParryLead counter units (about a step each) from landing deflects it: Link goes into the game's own parry move
 // for that enemy (jump, roll or vertical jump, by its parry kind), and the enemy's blow stays harmless kParryDisarm.
+// A guard raised earlier in that enemy's swing (its window open, the blow not yet near) spends the swing: no parry
+// until it is over, so raising the guard on a rhythm does not work.
 // Raising the guard kMashPresses times within kMashSteps without a parry breaks it for kGuardBreakSteps.
 inline bool guard_raised(uint32_t proc, uint16_t pose) { return proc == 0x0C || proc == 0x0D || pose == 22 || pose == 27; }
 constexpr float kParryLead = 6.f;            // 0.2 s
@@ -115,6 +117,10 @@ constexpr uint32_t kMashPresses = 3, kMashSteps = 30, kGuardBreakSteps = 45;
 // the blow lands within kParryLead: the window is open and its end is near (the hit comes about at `to`)
 inline bool parry_timing(uint8_t kind, float counter, float from, float to, float reach, float dist) {
     return parry_window(kind, counter, from, to + 1.f, reach, dist) && to - counter <= kParryLead;
+}
+// the enemy is winding up its swing but the blow is not yet within kParryLead: a guard now is too early
+inline bool parry_early(uint8_t kind, float counter, float from, float to, float reach, float dist) {
+    return parry_window(kind, counter, from, to + 1.f, reach, dist) && to - counter > kParryLead;
 }
 struct GuardMash { uint64_t older = 0, newer = 0; };  // the two guards before this one (steps; 0 none)
 // a guard raised without a parry at `step`: true when it is the third within kMashSteps (the guard breaks)

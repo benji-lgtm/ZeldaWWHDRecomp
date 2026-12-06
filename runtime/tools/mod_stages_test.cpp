@@ -59,6 +59,10 @@ bool fails(const std::string& from, const std::string& to, const std::string& re
 }  // namespace
 
 int main() {
+    // a boss's phases: a Mighty Darknut's 30 health floods at 20 and at 10, and comes back with at most that
+    assert(boss_phase(30, 30) == 1 && boss_phase(21, 30) == 1 && boss_phase(20, 30) == 2 && boss_phase(11, 30) == 2);
+    assert(boss_phase(10, 30) == 3 && boss_phase(1, 30) == 3 && boss_phase(0, 30) == 1 && boss_phase(-2, 30) == 1);
+    assert(boss_cap(1, 30) == 30 && boss_cap(2, 30) == 20 && boss_cap(3, 30) == 10);
     {
         Stage stage;
         Room room; room.room = 0;

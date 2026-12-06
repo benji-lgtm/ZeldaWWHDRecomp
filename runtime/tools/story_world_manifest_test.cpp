@@ -90,6 +90,11 @@ int main() {
         auto m=mods::json::parse(R"({"actors":[{"kind":"mod","flag":"custom"},{"kind":"mod","combat":{},"defeated_flag":"won"},{"actor":"switch","switch_flag":"pressed"}]})");
         for(const char*name:{"custom","won","pressed"})assert(world_manifest::known_flag(m,name));
         assert(!world_manifest::known_flag(m,"missing"));
+        {   // a stage's boss produces its flood flag and its own phase flags
+            const auto b=mods::json::parse(R"({"stages":[{"boss":{"room":1,"actor":"captain","flood_flag":"room.flood","well_flag":"well.done"}}]})");
+            for(const char*name:{"room.flood","captain.tide2","captain.tide3","captain.away","captain.tide","captain.up"})assert(world_manifest::known_flag(b,name));
+            assert(!world_manifest::known_flag(b,"well.done")&&!world_manifest::known_flag(b,"captain.other"));
+        }
         m=mods::json::parse(R"({"actors":[{"actor":"resident","when":{"flag":"read"}}]})");
         assert(!world_manifest::known_flag(m,"read")); // references never declare flags
         m["actors"].array[0]["then"]=mods::json::parse(R"([{"action":"flag","id":"read","value":"yes"}])");
@@ -195,6 +200,10 @@ int main() {
          data["actors"].array[0]["defeat_switch"]="enemy";assert(!parse_actors(data,actors,why));
          data["actors"].array[0]["defeat_switch"]=3;assert(!parse_actors(data,actors,why));
          data["actors"].array[0].object.erase("defeat_switch");data["actors"].array[1]["defeat_switch"]="gate-switch";assert(!parse_actors(data,actors,why)&&why.find("requires an enemy")!=std::string::npos);}
+        // a switch's "then" (run when its enemies set it) is accepted; a door's is not
+        {auto data=fixture();data["actors"].array.push_back(mods::json::parse(R"({"id":"gate-switch","actor":"switch","stage":"sea","room":11,"position":{"x":5,"y":0,"z":0},"switch_flag":"gate.open","then":[{"action":"flag","id":"gate.cheer","value":true}]})"));
+         data["actors"].array[0]["defeat_switch"]="gate-switch";assert(parse_actors(data,actors,why)&&actors.back().then.size()==1);
+         data["actors"].array.back()["lines"]="Hello.";assert(!parse_actors(data,actors,why));}
         // a Mighty Darknut and a Bokoblin naming the same switch: both are enemies for defeat_switch
         {auto data=fixture();data["actors"].array.push_back(mods::json::parse(R"({"id":"gate-switch","actor":"switch","stage":"sea","room":11,"position":{"x":5,"y":0,"z":0},"switch_flag":"gate.open"})"));
          auto& knight=data["actors"].array[0];knight["actor"]="darknut";knight["parameters"]=mods::json::parse(R"({"variant":"mighty"})");knight["defeat_switch"]="gate-switch";
@@ -237,7 +246,8 @@ int main() {
         changed=actors[1];changed.switch_flag="other-on";assert(story_actors::identity::fingerprint("own-mod",changed)!=switch_hash);
         const auto invalid=[&](Value bad){assert(!parse_actors(bad,actors,why)&&actors.empty()&&!why.empty());};
         for(const char* field:{"params","parameters","flag","lines","then","broken_flag","drops","model","path","collision","attention","animation","look_at"}){
-            for(unsigned index:{0u,1u}){auto bad=fixture();bad["actors"].array[index][field]=Value{};invalid(bad);}
+            for(unsigned index:{0u,1u}){if(index==1&&std::string(field)=="then")continue;  // a switch may have a then
+                auto bad=fixture();bad["actors"].array[index][field]=Value{};invalid(bad);}
         }
         for(const char* field:{"type","mode","event","key","destination","variant"}){auto bad=fixture();bad["actors"].array[0][field]="retail";invalid(bad);}
         for(const char* source:{"missing","gate","foreign:plate",""}){auto bad=fixture();bad["actors"].array[0]["switch"]=source;invalid(bad);}

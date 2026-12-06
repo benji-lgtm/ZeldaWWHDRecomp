@@ -72,7 +72,7 @@ uint32_t save_address() {
     std::memcpy(stage, mem::ptr(kStageName), 8);
     if (!stage[0] || !std::strcmp(stage, "sea_T") || !std::strcmp(stage, "Name")) return 0;
     const uint16_t max = ld16(s), life = ld16(s + 2);
-    if (max < 12 || max > 80 || life > max || ld8(s + 0x12) > 2) return 0;
+    if (max < 12 || max > 120 || life > max || ld8(s + 0x12) > 2) return 0;  // up to 30 hearts: mods add Heart Containers past the game's 20
     return s;
 }
 

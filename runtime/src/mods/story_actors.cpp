@@ -52,7 +52,7 @@ namespace {
 using story_notebook::ManifestActor;
 struct Actor {std::string mod; ManifestActor spec; uint32_t process=0xFFFFFFFFu; bool deleting=false; uint32_t mod_token=0; bool restore_talk=false;uint32_t prop_token=0,switch_token=0,switch_source=0,enemy_token=0;story_items::EnemyMarkerHandle combat_marker{};story_items::PropMarkerHandle carry_marker=0;identity::Fingerprint fingerprint{};bool restore_quarantined=false;bool respawn=false;bool removed=false;uint32_t resident_event_token=0;bool redeclare=false;uint32_t held_started=0xFFFFFFFFu;/* editor: the process whose first Execute a held pose ran */
     // a game object (story_game_objects.h): created on the retail profile, tracked by process id, read back once made
-    bool game=false,game_batch=false,game_checked=false,game_mismatch=false;uint8_t game_attempts=0;uint32_t game_planted=0,game_room=0;/* the room process a game object was made in */story_game_objects::Native game_native{};
+    bool game=false,game_batch=false,game_checked=false,game_mismatch=false;uint8_t game_attempts=0;uint32_t game_planted=0,game_room=0,game_visit=0;bool game_visit_known=false;/* the room process a game object was made in, and the count of Link's departures from that room then (unknown after a restore) */story_game_objects::Native game_native{};
     int route_slot=-1;/* a walking resident's route record (story_resident_routes) */};
 std::vector<Actor> g_actors;
 void native_redeclare(Actor& a);  // the editor: a changed native declaration, once its old copy is gone
@@ -561,7 +561,7 @@ bool check_specs(const std::string& mod,const std::vector<ManifestActor>& actors
             if(!has(a.path.idle_clip.empty()?"idle":a.path.idle_clip)||!has(a.path.walk_clip.empty()?"walk":a.path.walk_clip))return why=a.path.walk_clip.empty()&&a.path.idle_clip.empty()?"authored paths require idle and walk clips":"the path's walk or idle clip is not in the model",false;}
     }
     for(size_t i=0;i<actors.size();++i){const auto&a=actors[i];if(a.actor!="switch"&&a.actor!="door")continue;
-        if(a.params||a.rotation.x!=0||a.rotation.z!=0||a.scale.x!=1||a.scale.y!=1||a.scale.z!=1||!a.flag.empty()||!a.lines.empty()||!a.then.empty()||!a.drops.empty()||!a.broken_flag.empty())return why="unsupported native switch/door configuration",false;
+        if(a.params||a.rotation.x!=0||a.rotation.z!=0||a.scale.x!=1||a.scale.y!=1||a.scale.z!=1||!a.flag.empty()||!a.lines.empty()||(a.actor=="door"&&!a.then.empty())||!a.drops.empty()||!a.broken_flag.empty())return why="unsupported native switch/door configuration",false;
         if(a.actor=="switch"){if(a.switch_flag.empty()||!a.switch_actor.empty())return why="invalid switch flag",false;if(!replacing)for(const auto&old:g_actors)if(old.mod==mod&&old.spec.actor=="switch"&&old.spec.switch_flag==a.switch_flag)return why="duplicate switch flag",false;for(size_t j=0;j<i;++j)if(actors[j].actor=="switch"&&actors[j].switch_flag==a.switch_flag)return why="duplicate switch flag",false;}
         else if(a.switch_actor.empty()||!a.switch_flag.empty())return why="invalid door switch reference",false;
     }
@@ -690,15 +690,25 @@ void set_scratch_memory(uint32_t guest){g_scratch=guest;story_mail::set_say_rest
 void set_scene_start(std::function<bool(const std::string&,const std::string&)> start){g_scene=std::move(start);}
 void set_stage_enter(std::function<bool(const std::string&,const std::string&,unsigned,unsigned)> enter){g_stage=std::move(enter);}
 void set_appearance_open(std::function<bool(const std::string&)> open){g_appearance=std::move(open);}
+// Link's departures per room: leaving a room removes its actors (the room itself may stay loaded, keeping its
+// process), so a game object gone since he last left is made again; one gone while he stayed is not
+uint32_t g_room_visit[64]={};int g_link_room=-1;
+uint32_t g_epoch_visit[64]={};  // g_room_visit when the room's enemies last began an epoch
 void native_room_loaded(Cpu* c,int room){
     if(!g_scratch||room<0||room>63)return;
     const uint32_t stage_process=ld32(GD(0x1047E6C4));
     const uint32_t room_process=ld32(GD(0x1047E8F0)+uint32_t(room)*0x22C);
-    const bool new_prop_epoch=ld32(g_scratch+0x318)!=stage_process||ld32(g_scratch+0x400+uint32_t(room)*4)!=room_process||std::memcmp(mem::ptr(g_scratch+0x300),mem::ptr(kStage),8)!=0;
+    // a new epoch on a room load, and when Link is back in a room he left (its enemies went with him, the room stayed)
+    const bool returned=room==g_link_room&&g_epoch_visit[room]!=g_room_visit[room];
+    const bool loaded=ld32(g_scratch+0x318)!=stage_process||ld32(g_scratch+0x400+uint32_t(room)*4)!=room_process||std::memcmp(mem::ptr(g_scratch+0x300),mem::ptr(kStage),8)!=0;
+    const bool new_prop_epoch=loaded||returned;
+    if(new_prop_epoch)g_epoch_visit[room]=g_room_visit[room];
     if(ld32(g_scratch+0x318)!=stage_process){std::memset(mem::ptr(g_scratch+0x308),0,8);std::memset(mem::ptr(g_scratch+0x400),0,256);st32(g_scratch+0x318,stage_process);}
     st32(g_scratch+0x400+uint32_t(room)*4,ld32(GD(0x1047E8F0)+uint32_t(room)*0x22C));
     if(new_prop_epoch&&combat_declared())story_enemy_projectiles::room_changed();
-    for(size_t i=0;i<g_actors.size();++i){auto&a=g_actors[i];if(!a.enemy_token||!new_prop_epoch||a.spec.room!=unsigned(room)||std::strncmp(reinterpret_cast<const char*>(mem::ptr(kStage)),a.spec.stage.c_str(),8)!=0)continue;uint32_t counter=g_scratch+kEnemyEpochScratchOffset+uint32_t(i)*4,epoch=ld32(counter);if(!epoch||epoch==0xFFFFFFFFu){a.restore_quarantined=true;story_enemies::quarantine(a.enemy_token);continue;}++epoch;if(story_enemies::begin_epoch(a.enemy_token,epoch)){st32(counter,epoch);a.restore_quarantined=false;a.process=0xFFFFFFFFu;a.deleting=false;st32(g_scratch+128+uint32_t(i)*4,0xFFFFFFFFu);}}
+    for(size_t i=0;i<g_actors.size();++i){auto&a=g_actors[i];if(!a.enemy_token||!new_prop_epoch||a.spec.room!=unsigned(room)||std::strncmp(reinterpret_cast<const char*>(mem::ptr(kStage)),a.spec.stage.c_str(),8)!=0)continue;
+        if(!loaded&&a.process!=0xFFFFFFFFu){Cpu probe=*c;st32(g_scratch+0x40,0);if(g_call(&probe,kSearch,{a.process,g_scratch+0x40}))continue;}  // a return: a copy still there keeps its epoch
+       uint32_t counter=g_scratch+kEnemyEpochScratchOffset+uint32_t(i)*4,epoch=ld32(counter);if(!epoch||epoch==0xFFFFFFFFu){a.restore_quarantined=true;story_enemies::quarantine(a.enemy_token);continue;}++epoch;if(story_enemies::begin_epoch(a.enemy_token,epoch)){st32(counter,epoch);a.restore_quarantined=false;a.process=0xFFFFFFFFu;a.deleting=false;st32(g_scratch+128+uint32_t(i)*4,0xFFFFFFFFu);}}
     refresh_link();
     for(auto& a:g_actors)if(a.spec.room==unsigned(room)){if(a.spec.kind=="mod"&&(!a.spec.combat_enabled||(new_prop_epoch&&std::strncmp(reinterpret_cast<const char*>(mem::ptr(kStage)),a.spec.stage.c_str(),8)==0)))mod_actor::retry(a.mod_token);if(a.prop_token&&new_prop_epoch&&std::strncmp(reinterpret_cast<const char*>(mem::ptr(kStage)),a.spec.stage.c_str(),8)==0){a.restore_quarantined=false;story_props::retry(a.prop_token);}if(a.switch_token&&new_prop_epoch&&std::strncmp(reinterpret_cast<const char*>(mem::ptr(kStage)),a.spec.stage.c_str(),8)==0){a.restore_quarantined=false;story_switches::retry(a.switch_token);}
         if(a.game&&new_prop_epoch&&std::strncmp(reinterpret_cast<const char*>(mem::ptr(kStage)),a.spec.stage.c_str(),8)==0){a.game_attempts=0;a.restore_quarantined=a.game_mismatch;}}room_loaded(c,room);}
@@ -775,13 +785,13 @@ void room_loaded(Cpu* c,int room) {
             if(exists)continue;  // also true while asynchronous actor creation is pending
             // a game object the game itself took away once it was made (a boulder blown up, a rock thrown and broken):
             // as the game's own without a switch, it is back when its room loads again, not before
-            if(a.game&&!a.game_batch&&a.game_checked&&!a.deleting&&a.game_room==ld32(GD(0x1047E8F0)+uint32_t(room)*0x22C)){
+            if(a.game&&!a.game_batch&&a.game_checked&&!a.deleting&&a.game_room==ld32(GD(0x1047E8F0)+uint32_t(room)*0x22C)&&(!a.game_visit_known||a.game_visit==g_room_visit[room])){
                 a.game_planted=story_game_objects::planted_mark(ld32(GD(0x1047E8F0)+uint32_t(room)*0x22C));a.process=0xFFFFFFFFu;
                 st32(g_scratch+128+uint32_t(&a-g_actors.data())*4,a.game_planted);
                 LOG("[game_objects] %s:%s is gone (the game removed it); back when its room loads again",a.mod.c_str(),a.spec.id.c_str());continue;}
         }
         if(a.game&&!a.game_batch&&a.game_planted){const uint32_t now=ld32(GD(0x1047E8F0)+uint32_t(room)*0x22C);
-            if(a.game_planted==story_game_objects::planted_mark(now)&&a.game_room==now)continue;a.game_planted=0;}  // gone this visit; a new visit makes it again
+            if(a.game_planted==story_game_objects::planted_mark(now)&&a.game_room==now&&(!a.game_visit_known||a.game_visit==g_room_visit[room]))continue;a.game_planted=0;}  // gone this visit; a new visit makes it again
         if(++count>story_notebook::kMaxActorsPerRoom)break;
         std::string reserved_flag=a.spec.flag;
         if(a.switch_token){const Actor* source=nullptr;for(const auto& candidate:g_actors)if(candidate.spec.actor=="switch"&&candidate.switch_token==a.switch_source&&candidate.mod==a.mod)source=&candidate;if(!source)continue;reserved_flag=source->spec.switch_flag;}
@@ -872,7 +882,7 @@ void room_loaded(Cpu* c,int room) {
             st32(g_scratch+128+uint32_t(&a-g_actors.data())*4,a.game_planted);LOG("[game_objects] %s:%s planted into the stage's batch (%s)",a.mod.c_str(),a.spec.id.c_str(),a.spec.variant.c_str());continue;
         }
         st32(g_scratch+128+uint32_t(&a-g_actors.data())*4,a.process);
-        if(a.game)a.game_room=ld32(GD(0x1047E8F0)+uint32_t(room)*0x22C);
+        if(a.game){a.game_room=ld32(GD(0x1047E8F0)+uint32_t(room)*0x22C);a.game_visit=g_room_visit[room];a.game_visit_known=true;}
         // Residents reuse their previously unused existing 40-byte identity row.
         // Distinct magic/token format: never interpret this as a prop record.
         if(a.resident_event_token&&a.process&&a.process!=0xFFFFFFFFu){const uint32_t row=g_scratch+kIdentityScratchOffset+uint32_t(&a-g_actors.data())*identity::kRecordBytes;st32(row,0x52455631);st32(row+4,a.resident_event_token);std::memcpy(mem::ptr(row+8),a.fingerprint.data(),a.fingerprint.size());}
@@ -907,7 +917,8 @@ void apply_defeat_switches(){
             if(!down){all=false;break;}
         }
         if(!named||!all||flag(book,sw.mod,sw.spec.switch_flag))continue;
-        if(set_flag(book,sw.mod,sw.spec.switch_flag,true))LOG("[actors] %s:%s set: every enemy naming it is defeated",sw.mod.c_str(),sw.spec.id.c_str());
+        if(set_flag(book,sw.mod,sw.spec.switch_flag,true)){LOG("[actors] %s:%s set: every enemy naming it is defeated",sw.mod.c_str(),sw.spec.id.c_str());
+            if(!sw.spec.then.empty())actions(sw.mod,sw.spec.then);}  // its "then" (a quest step, a scene) once, as it is set
     }
 }
 void service(Cpu* c){
@@ -938,6 +949,8 @@ void service(Cpu* c){
             if(a.mod_token)mod_actor::retry(a.mod_token);LOG("[actors] %s:%s removed for the editor; created again from its new spec",a.mod.c_str(),a.spec.id.c_str());}
     }
     const int room=int8_t(ld8(player+0x326));if(room<0||room>63)return;
+    if(room!=g_link_room){if(g_link_room>=0)++g_room_visit[g_link_room];g_link_room=room;}
+    if(g_epoch_visit[room]!=g_room_visit[room]&&ld32(g_scratch+0x318)==ld32(GD(0x1047E6C4))&&ld32(g_scratch+0x400+uint32_t(room)*4)==ld32(GD(0x1047E8F0)+uint32_t(room)*0x22C)){native_room_loaded(c,room);if(!player||!ld32(play+GI(0x5B34)))return;}  // back in a room he left: its enemies' new epoch, as on a load
     if(ld32(g_scratch+0x318)!=ld32(GD(0x1047E6C4))||ld32(g_scratch+0x400+uint32_t(room)*4)!=ld32(GD(0x1047E8F0)+uint32_t(room)*0x22C))return;
     if(std::memcmp(mem::ptr(g_scratch+0x300),mem::ptr(kStage),8)!=0||!(ld8(g_scratch+0x308+uint32_t(room)/8)&(1u<<(uint32_t(room)%8))))return;
     for(auto& a:g_actors){
@@ -982,6 +995,7 @@ void state_loaded(){if(combat_declared())story_enemy_ownership::state_loaded();i
         }
         if(a.game_batch){a.game_planted=story_game_objects::is_planted_mark(id)?id:0;a.process=0xFFFFFFFFu;a.restore_quarantined=a.game_mismatch;}
         else if(a.game){
+            a.game_visit_known=false;  // the restored visit is not known: the room process alone decides, as before
             if(story_game_objects::is_planted_mark(id)){a.game_planted=id;a.process=0xFFFFFFFFu;if(a.spec.room<64)a.game_room=ld32(GD(0x1047E8F0)+a.spec.room*0x22C);}  // gone this room visit (above)
             else if(a.process!=0xFFFFFFFFu&&a.spec.room<64)a.game_room=ld32(GD(0x1047E8F0)+a.spec.room*0x22C);  // made in the restored room's visit
             a.game_checked=false;a.restore_quarantined=a.game_mismatch;const bool live=a.process!=0xFFFFFFFFu;
@@ -1129,6 +1143,17 @@ bool settle_in_place(Cpu* c,const std::string& mod,Actor& a,const ManifestActor&
     LOG("[actors] %s:%s moved in place by the editor (%.1f %.1f %.1f)",mod.c_str(),spec.id.c_str(),x,y,z);
     return true;
 }
+}
+bool renew_enemy(const std::string& mod,const std::string& id){
+    for(auto&a:g_actors){
+        if(a.mod!=mod||a.spec.id!=id||a.removed||!a.enemy_token)continue;
+        if(story_enemies::is_defeated(a.enemy_token)||a.process!=0xFFFFFFFFu||a.deleting)return false;
+        if(story_enemy_ownership::can_spawn(a.enemy_token))return true;
+        native_redeclare(a);enemy_epoch(a);
+        if(!story_enemy_ownership::can_spawn(a.enemy_token))return false;
+        LOG("[actors] %s:%s: a new copy (its room's own, as after a room load)",mod.c_str(),id.c_str());return true;
+    }
+    return false;
 }
 // The editor changed a walking resident's route only (points, speed, mode, pauses): the live copy
 // takes the new route in place, no new copy (a route added or taken away creates it again: its route

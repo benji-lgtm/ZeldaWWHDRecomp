@@ -319,7 +319,7 @@ gallery's door is locked. So only one way is open. (The Keese come only once the
   (`game:push-block`) stands in an L-shaped lane of crates near it.
 - Sees: at flood, nothing: it is all under water. At ebb, from the W gallery, the switch on its dais.
 - Solution: climb down the net. Push the block out of the lane and against the dais (two pushes, one
-  turn). Climb block, then dais. Step on the switch. It latches. Up on the S gallery, the gate swings open.
+  turn). Climb block, then dais. Step on the switch. It latches. Up on the S gallery, the barred gate is gone.
 - Why: the hold's floor is a new room he could not see. The block is classic. Getting it wrong costs
   nothing: pumping puts the block back.
 - Support: TODAY, played in milestone 6. **U6 passed:** the block slides on the stage's own floor, 1.5 m
@@ -356,7 +356,8 @@ gallery's door is locked. So only one way is open. (The Keese come only once the
 **P14 The crane** (optional)
 - Setup: a beam with a grapple point stands out from the crane platform, toward the N gallery.
 - Solution: swing across. A fast way back to the entrance at any tide.
-- Support: UNVERIFIED (U7): a world object's grapple point inside the stage; the model is not built.
+- Support: built (U7): the `crane` model (a post 6.6 m high, a 7.5 m boom toward the N gallery) and its
+  grapple point `boom` under the boom's tip, at (-1050, 420, -1580). It loads as a target; the swing is not played yet.
   Fallback: jump into the water, or climb down inside the shaft.
 
 **Combat with the tide:** at ebb, two Stalfos rise on the floor, mid-room, away from both floor doors. The
@@ -399,8 +400,8 @@ at the back. This fight is a plain duel on purpose: a breather between water roo
   beside the lift's doorway, which is the next step.
 - Support: TODAY. If he does not turn it, nothing is lost: R3's pump does the same.
 
-Actors: 6 (Bosun, capstan, 4 pots). The S gallery's gate opens onto a short walled vestibule, so the R4
-door cannot be reached from the hold's water around the gate.
+Actors: 6 (Bosun, capstan, 4 pots). The S gallery's gate stands on the kerb at the mouth of a short walled
+vestibule (its walls run out over the kerb), so the R4 door cannot be reached from the hold's water around the gate.
 
 ### R5 Bow Tank (the twist; behind small-key door C)
 
@@ -441,8 +442,10 @@ He sees the prize and what he lacks.
 - Support: TODAY once U1 to U3 pass.
 
 **P12 The back door**
-- Setup: stairs rise from the north ledge to R1. A gate bars them. Its switch is on the R5 side.
-- Solution: step on it. The gate he saw in R1 opens for good.
+- Setup: stairs rise from the north ledge to R1. A gate bars them. Its switch is in the Boss Key's niche, between
+  the grating and the chest (it stood 2 m in front of the gate, which made it pointless).
+- Solution: on his way to the Boss Key he steps on it, and the gate up the E ledge opens for good: the reward
+  for the bells is the key and the way back up.
 - Why: the map folds. The bow is now two rooms from the way in, at any tide.
 - Support: TODAY. If he never opened door A, this is his way to the map; one key is then left over.
 
@@ -584,8 +587,8 @@ Tier 2, phase by phase:
 | 2 Flood tide | Health at 2/3 | He raises a hand. The room floods. He fades. Octoroks rise. | Swim to a capstan and drain the room. He returns as he was. |
 | 3 Spring tide | Health at 1/3 | He floods the room again and unlocks the well: a fourth Bubble burns at its bottom. While it burns he will not return. | The chain-well move, under fire. |
 
-What tier 2 needs (new file `runtime/src/mods/mod_stages_boss.cpp`, declared by the stage as
-`"boss": {"room": 7, "actor": "captain", "flood_flag": "vault.flood"}`):
+Built (milestone 9) as `"boss": {"room": 7, "actor": "captain", "flood_flag": "vault.flood", "well_flag": "spring.cut"}`.
+Steps 1 and 2 are as planned; step 3 is done without hiding him (results under the build order). The plan was:
 
 1. Find the Captain's live actor and read its health each game step (30 Hz). Needs the Darknut's offsets.
 2. At each threshold set the flood flag once.
@@ -602,8 +605,8 @@ three soul jars: v3 pots with `broken_flag`. Pots have no `defeat_switch`, so th
 NEW (S): a `when` that takes a list of flags (`story_world_manifest.h`, where `quests` already takes a list).
 
 Actors: 16 (water, 2 capstans, 3 Bubbles, hidden switch, 2 ReDeads, Stalfos, Captain, grating, heart
-chest, shard chest, 2 pots). The room is full; tier 2's Octoroks and fourth Bubble come through the summon
-code (`story_enemies_summons.h`), not through the manifest.
+chest, shard chest, and for tier 2 the fourth Bubble and one Octorok in place of the gallery's 2 pots). The
+room is full.
 
 ## 8. Rewards
 
@@ -634,9 +637,9 @@ clean and a screenshot per room.
 | 5 | **Act 1.** R2 rebuilt (floor at -14, four galleries, nets, crane platform kept, pit and hookshot target removed). R3 with the pump and the sump. R0's well gets the compass, R1 its well. The temporary capstan goes. | Arrive, swim, pump, key 1, map, compass. Both wells. | Steps 1 to 5. The hub's two states. U9, U10. **Done, except the R1 south doorway (comes with R5); results below the table.** |
 | 6 | **Act 2.** The dais, block, switch and gate. Stalfos and Keese by tide. Hatch covers. R4, the Bosun, the Capstan Bar, R4's capstan. | Up to holding the Bar. | Steps 6 and 7. U6, U8. The mod item and its chest. **Done, except the Bosun duel itself and the hatch covers' use (R5); results below the table.** |
 | 7 | **Act 3.** The lift. R5 with all four puzzles. Door C, the back door, the Boss Key. | Up to holding the Boss Key. Both key orders. | Steps 8 to 10. Bell flags. **Done, except door C opened with a key and both key orders in one run; results below the table.** |
-| 8 | **The end.** R6. R7 with boss tier 1, the heart chest, the shard chest (new code, section 8), the hold's chest held back, the warp. | The whole dungeon from a fresh save, and from a save that has Shard 4. | Steps 11 and 12. U11. Every softlock rule of section 6, tried on purpose. **Built, except the hold's chest held back; parts played, results below the table.** |
-| 9 | Boss tier 2. Two days at most. | Each phase, a death and retry, a save state mid-fight. | The hide on a native Darknut. |
-| 10 | Polish: the game's own water look (U5), the crane (U7), bell sounds, intro scene, quest text, shader template (`shaderprep.py stage-template`), the grapple-pull hook. | A full run with and without the grapple-pull mod. | Looks only. |
+| 8 | **The end.** R6. R7 with boss tier 1, the heart chest, the shard chest (new code, section 8), the hold's chest held back, the warp. | The whole dungeon from a fresh save, and from a save that has Shard 4. | Steps 11 and 12. U11. Every softlock rule of section 6, tried on purpose. **Built; parts played, results below the table.** |
+| 9 | Boss tier 2. Two days at most. | Each phase, a death and retry, a save state mid-fight. | The hide on a native Darknut. **Built without the hide; the phases played with the test aid, results below the table.** |
+| 10 | Polish: the game's own water look (U5), the crane (U7), bell sounds, intro scene, quest text, shader template (`shaderprep.py stage-template`), the grapple-pull hook. | A full run with and without the grapple-pull mod. | Looks only. **Partly done; results below the table.** |
 
 **Milestone 5 results (played with the mod-hooks build):** at flood Link walks off the N gallery and swims
 13 m across the hold; the map opens at the bottom of R1's dry well; he swims to R3's alcove and opens the
@@ -657,7 +660,7 @@ spawns but is not drawn); dry surfaces use plank and beam materials (the kit's `
 that reads as water).
 
 **Milestone 6 results:** at ebb Link grabs the block (A), pushes it out of the lane and against the dais,
-climbs block then dais, and steps on the switch: `hold.gate` latches and the S gallery's gate swings open.
+climbs block then dais, and steps on the switch: `hold.gate` latches and the S gallery's barred gate goes.
 The dais cannot be climbed from the floor on its own. At flood, through the open gate and the vestibule, the
 door takes him into R4. R4's capstan says "It wants a bar" without the item; given the bar, Link holds it up,
 and the capstan then drains the hold and reloads R4 at its door (the flag shows ebb). The two Stalfos come
@@ -670,7 +673,7 @@ the kerb; Link climbs the shaft's net to the crane top and gets the Open prompt 
 landing's capstan floods the bow and the island's capstan drains it; Link drops into the chain well, walks
 out through its gap onto the tank floor, and climbs the net back to the landing. The bells rung 2, 3, 1 set
 `bells.done`; a wrong bell clanks and resets the count. The grating blocks the E arm until then and is gone
-after; the chest behind it gives the Boss Key. The back-door switch opens the gate, the stairs climb to y 0,
+after; the chest behind it gives the Boss Key. The back-door switch, inside the niche before the chest, opens the gate, the stairs climb to y 0,
 and the doorway takes him into R1. Changes in the build: R5 is 22 x 22 m (x 15..37, z -33..-11) and the
 chest stands in a niche east of the E arm, since a world object must stay clear of chests and start points;
 the three bells share one model, with their studs on plates in the room (a package holds at most 8 models);
@@ -689,12 +692,75 @@ with the game's own scene; the warp waits for the heart chest and then takes Lin
 sea. Changes in the build: R6 moved to z -16..-8 so its door clears the hold's W gallery (the door is in R2's
 west wall at z -14..-11); A's floor is 3.5 m down and B is 5.5 m across; nets from A to the landing and from
 B to the weir mean a fall into a dry pit never strands Link; R1's ReDeads moved to the north bunks, away from
-the back door. New runtime: chest items `triforce_shard_1` to `triforce_shard_8` (docs/mod-stages.md). Not
-done: the hold's own chest is not held back yet (it needs the Ghost Ship's save record number and the
-chest's flag, then a change in the save-record hooks), so a player can get Shard 4 there too. Not played: the
+the back door. New runtime: chest items `triforce_shard_1` to `triforce_shard_8` (docs/mod-stages.md), and the
+hold's own chest held back (PShip's chest 23, Shard 4): while the package's chest holds the shard and the
+player lacks it, the save-record hooks open that chest's bit as PShip loads and clear it before the record
+goes back into the save. Played: the log shows it open on entry, cleared for the save on leaving, and the
+record closed once Link has the shard. Seen only in the log, not on screen: the chest itself standing open
+(it lies beyond the broken planks). Not played: the
 capstans of R6 and R7 by hand (the same talks as R5's, set by flags in the tests), killing the Bubbles (U11),
 the Captain's fight and his defeat lifting the grating (the editor can't set a defeat flag), the capstans'
 lock during the duel, and the whole dungeon from a fresh save in one go.
+
+**Milestone 9 results (boss tier 2):** built as the stage's `boss` (docs/mod-stages.md, "Boss rooms";
+`mod_stages_boss.cpp`). The hide of the plan is not needed: the Captain leaves with the water through his own
+`when` (`not_flag: captain.away`), so the game deletes him, and when he comes back he is given a new copy and the
+health of his phase. Played with the test aid that sets an enemy's health (WWHD_TEST_ENEMY_HEALTH): at 19 of 30
+the room floods and the Octorok rises (made mid-fight it stays until the drain; U8's false defeat was an
+Octorok made with its room, which can still happen when a flooded room loads: then it is simply gone); drained, he comes back with 20; at 9 the room floods again and the fourth
+Bubble burns in the well; drained, he stays away; with the well's flag set he comes back with 10. Link floats to
+the surface and swims when the water comes in around him. To make room the gallery's two pots go, and there is
+one Octorok, not several. The capstans lock only while the Captain is in the room (`captain.up`), so in phase 3
+Link can flood again to reach the well from the island. Not played yet: the fight itself by hand (parry, the
+armour, which comes back whole after a flood), killing the fourth Bubble (the test aid's health 0 is not a
+defeat), the Octorok seen in the water, a death and retry, and a save state mid-fight (the phase flags are in the
+save; the health of a copy in a state is kept as it is).
+
+**Milestone 10 results (polish):** done: the quest text (the journal's quest "The Drowned Decks", five
+steps: the entry, the Bosun, the Boss Key, the moorings, the heart; done at the warp); the intro scene
+`captain-rises` (a fixed camera on the Captain and his two lines, started by the moorings switch, which may now
+have `then`: docs/mod-sdk-v3.md); the bell sound (scene `bell-ring`, a short demo step that plays the game's
+chime at Link, run by every bell's talk); the crane (P14: model and grapple point, loaded as a target); the
+shader template (see below). Played: quest step 1 set by the entry; the intro scene's frames; the bell scene
+plays and ends (captures are muted, so the sound is not heard). Not played: the swing from the crane by hand,
+quest steps 2 to 5 on a real run, the intro started by real Bubble kills, a full run. After the first playtest: the Pump Room's doorway was cut 2 m south of its door (a black hole beside it), and every doorway now has a wooden frame on each room's side (the walls are planes, so at a slant the hole's edge showed the next room, undrawn behind a shut door, as a black sliver). Deferred: the game's own
+water look (U5: the shoreline water is sea-only and porting it is new runtime code; the opaque sheet stays), and
+the grapple-pull hook for Octoroks (it lives in `combat.cpp`, which another change is editing now).
+
+**Milestone 10, second playtest (feedback: glitches, silent puzzles, the reload):** found with a scripted replay
+(warps to each puzzle, timed stick and A, every 10th frame dumped into contact sheets) and fixed:
+- The walls used the kit's `test_kabe_v_2_`, whose `B_ItaNuke` board-hole mask drew jagged black holes on every
+  wall and dais side; walls now use the floor's plain planks (`kaizokusen_v_2_`).
+- Each doorway's frame stopped 0.1 m inside the 3 m opening, so the sliding door cut through it and its edges
+  flickered; the frames are now flush with the opening (`make_rooms.py`, `wall()`).
+- The rooms were bare boxes drawn at full brightness. They now have vertex colours (walls darken towards their
+  foot, undersides and ceilings are darker), hull ribs every 3 m on tall walls, joists under the ceilings,
+  cannons with gunports on the Gun Deck, a mess table and barrels in the Crew Quarters, battened crates and
+  barrels in the Bosun's Store, and the Main Pump's machinery in the Pump Room: a hooped pump cylinder, a
+  rocker, a suction pipe down into the sump and a delivery pipe under the ceiling to the hold. The package
+  already declares the 8 models it may, so all of this is room geometry (`make_rooms.py`). The capstans are
+  modelled anew: an iron foot with pawls, a ribbed drum between iron bands, a drumhead with bar sockets.
+- No pump or capstan reloads the stage any more. `assets/make_tide_scenes.py` gives each of them a 5 s scene: a
+  stand-in copy of the room's water (`<water>-anim`, a mod actor, since a demo cannot move a static world object)
+  rises or sinks under a fixed camera, with pouring water and the solved chime. Flags that hide water are set
+  before the scene, those that show water after it; `when` is checked live in the current room. Capstans that move
+  the same water the same way share a scene (16 scenes per package).
+- The dais switch cuts to the gate it opens, with the shutter sound and the chime (scene `hold-gate-opens`, an area
+  trigger naming the stage's game name `Zqrd46f`, since scene triggers don't take `stage:<id>`).
+- The two gates are no longer the game's rotating gate (`"actor": "door"`). That gate is about 1.5 m wide, so Link
+  walked round it in a 3 m doorway; and once open it still stopped Link coming from the side its leaf swings to
+  (replays, Link traced: the Bow's back gate let him down from the stairs but not up, the hold's let him into R4
+  but not back out), with the gate created open or opened in front of him. Each gate is now the grating's model
+  flattened into a 2.9 m barred panel (`scale` 1.2, 1, 0.1, its own collision), shown while its switch's flag is
+  unset (`when: {not_flag}`, checked live). A world object may not stand within 3 m of a door, so the hold's gate
+  moved from the vestibule's mouth (2 m from R4's door) out onto the kerb, and the vestibule's walls with it.
+  Verified by replay: both gates stop Link while shut, and he passes both ways once each switch is pressed.
+- Each bell swings and strikes its own count (2, 3, 1); a wrong bell clanks (`bell-clank`); the last bell shows the
+  grating going. The wrong-bell line no longer sounds like a timer: "Clank! A sour note. The tune is broken. Start
+  again from the first bell."
+- Signs: at the Gun Deck arrival (the pumps move one sea through the ship) and inside the Bow Tank door (ring the
+  bells in the order of the hatch covers).
+- Keese: the hold's hang from two new cross-beams (visual only), the Bilge's at its ceiling.
 
 If the spike fails on every plan, stop and ask: the design depends on the Tide.
 

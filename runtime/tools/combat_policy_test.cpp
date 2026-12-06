@@ -66,6 +66,8 @@ int main() {
 
     // ---- shield parry: the guard within kParryLead of the blow; the third guard in a second breaks it ----
     assert(parry_timing(2, 20, 12, 25, 400, 100) && parry_timing(2, 25.5f, 12, 25, 400, 100));
+    assert(parry_early(2, 13, 12, 25, 400, 100) && !parry_early(2, 20, 12, 25, 400, 100) && !parry_early(2, 11, 12, 25, 400, 100));
+    assert(!parry_early(2, 13, 12, 25, 400, 500) && !parry_early(0, 13, 12, 25, 400, 100));
     assert(!parry_timing(2, 13, 12, 25, 400, 100) && !parry_timing(2, 22, 12, 25, 400, 500) && !parry_timing(0, 22, 12, 25, 400, 100));
     assert(guard_raised(0x0C, 0) && guard_raised(0x08, 22) && !guard_raised(0x08, 3) && !guard_raised(0x6D, 0));
     GuardMash m;

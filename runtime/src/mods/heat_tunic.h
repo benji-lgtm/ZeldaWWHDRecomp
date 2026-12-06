@@ -7,11 +7,11 @@
 // The Rito chieftain gives the tunic: while Link has none, his talk in the Rito Aerie starts with a box of
 // our own (take this tunic, without it you'll burn up in the cavern) before his own lines, and Link gets
 // it when the talk ends. Three outfits are items (story_items.h, never on the Delivery Bag's pages) with a row of
-// their own on the Items page (heat_outfit_row.h): the Hero's Clothes, the Heat Tunic and the Pajamas (his Outset
+// their own on the item menu's Gear tab (gear_tab.h): the Hero's Clothes, the Heat Tunic and the Pajamas (his Outset
 // Island clothes). A on one puts it on: the
 // Heat Tunic is the hero's clothes in red (link_appearance's colours), the Pajamas are the game's own
-// island clothes (daPy_lk_c::playerInit sees the hero's clothes bit cleared while Link is made, and the
-// room is reloaded where he stands). Needs the story system (the Story Notebook package and a game
+// island clothes (the player's casual flag, which the game sets in daPy_lk_c::playerInit and reads when it
+// draws Link: changed as soon as the menu closes, with no reload). Needs the story system (the Story Notebook package and a game
 // translated with --mod-hooks): its items, its message hooks and its save record.
 //
 // What a save keeps: the items (story_items) and the outfit worn (story_mail_book.h kRecordHeatTunic),
@@ -73,18 +73,18 @@ inline bool talk_ended(Giver& g, bool armed, bool talking) {
 enum class Outfit : uint8_t { kHero, kHeat, kPajamas, kCount };
 struct OutfitInfo {
     const char* id;    // the item's id (story_items, mod kMod)
-    const char* name;  // its name on the outfit row
+    const char* name;  // its name on the Gear tab
     const char* description;  // lines of 40 characters at most (the get message's box wraps longer ones)
-    const char* put_on;  // the notice when it goes on
+    const char* put_on;  // the log line when it goes on
 };
 inline constexpr const char* kMod = "heat-tunic";
 inline const OutfitInfo& info(Outfit o) {
     static const OutfitInfo kInfo[] = {
-        {"heros-clothes", "Hero's Clothes", "The green clothes of the hero of legend.\nUse them to put them on.",
+        {"heros-clothes", "Hero's Clothes", "The green clothes of the hero of legend.",
          "Link puts on the Hero's Clothes."},
         {"heat-tunic", "Heat Tunic", "A red tunic woven by the Rito. It keeps\nthe volcano's heat off Link.",
          "Link puts on the Heat Tunic."},
-        {"pajamas", "Pajamas", "Link's comfy clothes from Outset Island.\nUse them to put your pajamas back on.",
+        {"pajamas", "Pajamas", "Link's comfy clothes from Outset Island.",
          "Link puts his pajamas back on."},
     };
     return kInfo[size_t(o) < size_t(Outfit::kCount) ? size_t(o) : 0];
@@ -115,7 +115,7 @@ inline const std::u16string& chieftain_lines() {
 // ---- the items' pictures: our own drawing (no game art), kIcon x kIcon RGBA; a player's own picture for an
 // outfit (<the story data>/heat-tunic/pictures/<id>.png) is shown instead (declare) ----
 inline constexpr int kIcon = 64;
-inline constexpr int kRowIcon = 128;  // a player's picture: the outfit row's picture size (heat_outfit_row.cpp)
+inline constexpr int kRowIcon = 128;  // a player's picture: the Gear tab's picture size (gear_tab.cpp)
 inline std::vector<uint8_t> icon(Outfit o) {
     std::vector<uint8_t> px(size_t(kIcon) * kIcon * 4, 0);
     auto put = [&](int x, int y, uint32_t rgb) {
@@ -192,7 +192,7 @@ void declare(const std::string& dir);
 void install(void (*original)(Cpu*, uint32_t), void (*replace)(uint32_t addr, void (*fn)(Cpu*)));
 // once per full logic step (interp.cpp, game thread, after the game's execute)
 void service(Cpu* c);
-// the outfit row on the Items page (heat_outfit_row.cpp): what Link has and wears, and a change of clothes
+// the clothes on the Gear tab (gear_tab.cpp): what Link has and wears, and a change of clothes
 // (put on at the next service)
 bool owns(Outfit o);
 Outfit worn_now();
