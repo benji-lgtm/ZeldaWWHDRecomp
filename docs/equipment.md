@@ -57,8 +57,10 @@ quarter heart or more still takes a quarter. All other values have no site yet a
 
 ## The Hylian Shield's model
 
-The model is the player's own, never in this repository: `equipment/hylian-shield.glb` in the Story Notebook's data
-folder (`ModManager/Data/story-notebook/`), with its menu picture in `equipment/pictures/hylian-shield.png`. At
+The model and its menu picture ship with the game (`runtime/assets/equipment/hylian-shield.glb` and `.png`, compiled
+in) and are written at start-up to `equipment/hylian-shield.glb` and `equipment/pictures/hylian-shield.png` in the
+Story Notebook's data folder (`ModManager/Data/story-notebook/`) when no file is there, so a player's own replaces
+them. At
 start-up the game turns the GLB into its model format with the item models' toon material (`actor_model.py`, cached
 next to it by the GLB's hash) and the held models' resource hooks serve it (`story_item_models::declare_archive`).
 In play it is loaded once worn and drawn in place of Link's shield model (`daPy_lk_c::entryDLSetLight` and

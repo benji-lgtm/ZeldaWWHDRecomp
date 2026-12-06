@@ -284,6 +284,16 @@ if(NOT WWHD_EDITOR_MCP OR ANDROID)
 endif()
 list(APPEND RUNTIME_SOURCES runtime/src/platform/perf_hint.cpp runtime/src/platform/thread_sampler.cpp)  # Android performance hints (no-op elsewhere)
 list(APPEND RUNTIME_SOURCES ${WWHD_BUILD_INFO})
+# the Hylian Shield's model and picture (runtime/assets/equipment), compiled in: used when the player has none
+foreach(part glb png)
+  set(out ${CMAKE_BINARY_DIR}/generated/hylian_shield_${part}.cpp)
+  add_custom_command(OUTPUT ${out}
+    COMMAND ${CMAKE_COMMAND} -DIN=${CMAKE_SOURCE_DIR}/runtime/assets/equipment/hylian-shield.${part} -DOUT=${out}
+            -DSYMBOL=wwhd_hylian_shield_${part} -P ${CMAKE_SOURCE_DIR}/cmake/EmbedBytes.cmake
+    DEPENDS ${CMAKE_SOURCE_DIR}/runtime/assets/equipment/hylian-shield.${part} ${CMAKE_SOURCE_DIR}/cmake/EmbedBytes.cmake
+    COMMENT "Hylian Shield ${part}" VERBATIM)
+  list(APPEND RUNTIME_SOURCES ${out})
+endforeach()
 list(APPEND RUNTIME_SOURCES ${WWHD_NPC_CATALOGUE})
 # the Delivery Bag's extra pages: their layout description (tools/story_mods/make_bag_page_layout.py), compiled in
 set(WWHD_STORY_BAG_LAYOUT ${CMAKE_BINARY_DIR}/generated/story_bag_layout.cpp)

@@ -126,6 +126,9 @@
 #include "runtime.h"
 #include "../platform/host.h"
 #include "wwhd_guest_abi.h"
+// the Hylian Shield's model and picture (runtime/assets/equipment, embedded by cmake/EmbedBytes.cmake)
+extern const unsigned char wwhd_hylian_shield_glb[],wwhd_hylian_shield_png[];
+extern const unsigned long wwhd_hylian_shield_glb_size,wwhd_hylian_shield_png_size;
 
 namespace {std::recursive_mutex&native_hook_mutex(){static std::recursive_mutex mutex;return mutex;}
 std::atomic<bool> native_hooks_sealed{false},native_hooks_fault{false},guest_init_started{false};
@@ -1633,6 +1636,17 @@ void init() {
         namespace fs=std::filesystem;
         const fs::path glb=fs::path(g_icon_cache)/"equipment"/"hylian-shield.glb";
         std::error_code ec;
+        // the shipped model and picture (runtime/assets/equipment) unless the player has put their own there
+        const auto ship=[&](const fs::path& to,const unsigned char* bytes,unsigned long size) {
+            if(fs::exists(to,ec))return;
+            fs::create_directories(to.parent_path(),ec);
+            const fs::path part=to.string()+".part";
+            if(std::ofstream(part,std::ios::binary).write(reinterpret_cast<const char*>(bytes),std::streamsize(size)))fs::rename(part,to,ec);
+            std::error_code had;
+            if(ec||!fs::exists(to,had))LOG("[equip] the shipped %s could not be written",to.filename().string().c_str()),fs::remove(part,ec);
+        };
+        ship(glb,wwhd_hylian_shield_glb,wwhd_hylian_shield_glb_size);
+        ship(fs::path(g_icon_cache)/"equipment"/"pictures"/"hylian-shield.png",wwhd_hylian_shield_png,wwhd_hylian_shield_png_size);
         if(fs::is_regular_file(glb,ec)) try {
             const std::string identity="hs"+mods::hash::sha256_file(glb.string()).substr(0,29);
             const fs::path out=fs::path(g_icon_cache)/"equipment"/(identity+".szs");
