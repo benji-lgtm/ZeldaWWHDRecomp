@@ -199,8 +199,9 @@ creation and the amount of additional actor work. It is a conservative policy,
 not a measurement of spare game heap.
 
 Optional `when` conditions can name `quest` plus `step`, an owned mod `item`
-(`item:<id>`), `time` (`day` or `night`), and `flag` / `not_flag` (a mod flag that
-must be set / unset). `quests` accepts up to eight `{"quest":"a","step":2}`
+(`item:<id>`), `time` (`day` or `night`), `flag` / `not_flag` (a mod flag that
+must be set / unset), and `cursed` (`true`: only during the cursed endless night, from Ganondorf's curse
+until Link holds Nayru's Pearl, read from the game's own flags; `false`: only outside it). `quests` accepts up to eight `{"quest":"a","step":2}`
 entries; every entry must match. A single `quest` / `step`, if also present, must
 match too. Conditions are checked when the room
 is populated and reconciled in the current room on game logic steps. Pending

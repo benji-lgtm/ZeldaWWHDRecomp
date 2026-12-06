@@ -14,6 +14,7 @@
 #include "mods/mods.h"
 #include "mods/combat.h"
 #include "mods/enemy_ai.h"
+#include "mods/naval.h"
 #include "mods/native_actor_profiles.h"
 
 namespace interp {
@@ -140,6 +141,7 @@ void ss_reset() {
     g_state_loaded = true;
     mods::combat_reset();
     mods::enemy_ai_reset();
+    mods::naval_reset();
     g_link = 0;
     g_follow_called = false;
 }
@@ -191,8 +193,10 @@ extern "C" void hook_025DF940(Cpu* c) {
     }
     mods::combat_before(proc, is_link);
     mods::enemy_ai_before(c, proc, is_link);  // smarter enemies: notes the enemy's timers (mods/enemy_ai.cpp)
+    mods::naval_before(c, proc, is_link);  // naval enemies: notes their countdowns (mods/naval.cpp)
     f_025DF940_orig(c);
     mods::enemy_ai_after(proc, is_link);   // ...and scales the waits and stagger its execute just loaded
+    mods::naval_after(proc, is_link);   // ...and scales the waits, spaces the shots
     if (mods::combat_after(c, proc, is_link)) {  // flurry rush: Link's attack runs at twice the pace
         c->r[3] = proc;
         f_025DF940_orig(c);

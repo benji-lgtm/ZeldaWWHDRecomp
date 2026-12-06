@@ -89,7 +89,7 @@ void set_mouse_sensitivity(float f) { sensitivity=f; }
 }
 // the combat mods (mods/combat.cpp)
 namespace mods {
-static bool combat_on[7] = {};
+static bool combat_on[10] = {};
 static float hit_strength = 1.f, weapon_factor = 3.f;
 bool flurry_rush() { return combat_on[0]; } void set_flurry_rush(bool b) { combat_on[0] = b; }
 bool hit_stop() { return combat_on[1]; } void set_hit_stop(bool b) { combat_on[1] = b; }
@@ -100,6 +100,9 @@ bool weapon_breaking() { return combat_on[5]; } void set_weapon_breaking(bool b)
 bool leaf_bombs() { return combat_on[6]; } void set_leaf_bombs(bool b) { combat_on[6] = b; }
 static bool enemy_ai_on = false;  // smarter enemies (mods/enemy_ai.cpp)
 bool enemy_ai() { return enemy_ai_on; } void set_enemy_ai(bool b) { enemy_ai_on = b; }
+bool naval_foes() { return combat_on[7]; } void set_naval_foes(bool b) { combat_on[7] = b; }
+bool boat_handling() { return combat_on[8]; } void set_boat_handling(bool b) { combat_on[8] = b; }
+bool cursed_storms() { return combat_on[9]; } void set_cursed_storms(bool b) { combat_on[9] = b; }
 float hit_stop_strength() { return hit_strength; } void set_hit_stop_strength(float f) { hit_strength = f; }
 float weapon_durability_factor() { return weapon_factor; } void set_weapon_durability_factor(float f) { weapon_factor = f; }
 }
@@ -157,7 +160,9 @@ int main() {
     env("WWHD_MOD_CAMERA_SPEED",nullptr);env("WWHD_MOD_MOUSE_SENS",nullptr);
     env("WWHD_MOD_MOVE_FACTOR",nullptr);env("WWHD_MOD_MOVE_SWIM",nullptr);env("WWHD_MOD_MOVE_STAMINA",nullptr);
     assert(entries().size()==40);  // with the four travel and Tingle mods
-    for(const char* id:{"flurry-rush","hit-stop","weapon-durability","grapple-pull","shield-parry","weapon-breaking","leaf-bombs","enemy-ai"})
+    assert(find("boat-handling") && !find("boat-handling")->default_enabled);
+    assert(find("cursed-storms") && !find("cursed-storms")->default_enabled);
+    for(const char* id:{"flurry-rush","hit-stop","weapon-durability","grapple-pull","shield-parry","weapon-breaking","leaf-bombs","enemy-ai","naval-foes"})
         assert(find(id) && std::string(find(id)->category)=="Combat" && !find(id)->default_enabled && !find(id)->restart_required);
     assert(mods::jump_anywhere() && mods::no_auto_jump());  // on by default (OoT remake controls)
     // Fix original game bugs (#336): on by default, saved like the others, the start-up switch wins

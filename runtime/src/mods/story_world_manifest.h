@@ -56,6 +56,7 @@ struct ManifestPropDrop {std::string item;unsigned quantity=1;};
 struct QuestCondition {std::string quest;unsigned step=0;bool operator==(const QuestCondition&)const=default;};
 struct ManifestTalk {
     std::string quest,item,time,when_flag,when_not_flag,lines;unsigned quest_step=0;
+    int cursed=-1;  // `"cursed"`: 1 only during the cursed endless night, 0 only outside it, -1 either
     std::vector<QuestCondition> quests;std::vector<StoryAction> then;
 };
 // material (shoreline only): "" (the coast foam, the default; "foam" in a manifest), "water" (a still-water surface: a
@@ -95,6 +96,7 @@ struct ManifestActor {
     std::string defeat_switch;  // an enemy's: the same-mod switch actor whose flag is set when every enemy naming it is defeated
     std::string broken_flag,switch_flag,switch_actor,defeated_flag;std::vector<ManifestPropDrop> drops;
     std::string flag,quest,item,time,lines; unsigned quest_step=0;
+    int cursed=-1;  // `when.cursed` (ManifestTalk)
     std::vector<StoryAction> then;
     std::string when_flag,when_not_flag;std::vector<QuestCondition> quests;std::vector<ManifestTalk> talks;
     // `variant` above is also a game object's catalogue variant ("actor": "game:<id>", story_game_objects_catalogue.h)
@@ -117,7 +119,8 @@ inline bool one_composition(const ManifestActor& a,const ManifestActor& b){
     return !a.group.empty()&&a.group==b.group&&a.world_object()&&b.world_object()&&a.behaviour=="static"&&b.behaviour=="static"&&a.stage==b.stage&&a.room==b.room;
 }
 template<class Condition,class Quest,class Item,class Flag>
-inline bool condition_matches(const Condition&c,Quest quest,Item item,Flag flag,bool day){
+inline bool condition_matches(const Condition&c,Quest quest,Item item,Flag flag,bool day,bool cursed=false){
+    if(c.cursed>=0&&cursed!=(c.cursed==1))return false;
     if(!c.quest.empty()&&quest(c.quest)!=int32_t(c.quest_step))return false;
     for(const auto&q:c.quests)if(quest(q.quest)!=int32_t(q.step))return false;
     if(!c.item.empty()&&item(c.item.substr(5))<=0)return false;
@@ -287,7 +290,7 @@ inline bool actions(const Value& m,const Value& v,std::vector<StoryAction>& out,
     } return true;
 }
 template<class Condition> inline bool actor_condition(const Value&m,const Value&when,Condition&out,std::string&why){
-    if(when.type!=Value::Null&&!keys(when,{"quest","step","item","time","flag","not_flag","quests"}))return why="actor when must be an object",false;
+    if(when.type!=Value::Null&&!keys(when,{"quest","step","item","time","flag","not_flag","quests","cursed"}))return why="actor when must be an object",false;
         if(when.get("quest").type!=Value::Null){out.quest=when.get("quest").string();if(!integer(when.get("step"),1,254)||!quest_step(m,out.quest,unsigned(when.get("step").number)))return why="actor condition names an undeclared quest step",false;out.quest_step=unsigned(when.get("step").number);}
         if(!read_flag(m,when.get("flag"),out.when_flag,why)||!read_flag(m,when.get("not_flag"),out.when_not_flag,why))return false;
         if(when.get("step").type!=Value::Null&&when.get("quest").type==Value::Null)return why="actor step requires quest",false;
@@ -299,6 +302,8 @@ template<class Condition> inline bool actor_condition(const Value&m,const Value&
         }
         if(when.get("item").type!=Value::Null){out.item=when.get("item").string();if(out.item.rfind("item:",0)!=0||!declared(m,"items",out.item.substr(5)))return why="actor condition names an undeclared mod item",false;}
         if(when.get("time").type!=Value::Null){out.time=when.get("time").string();if(out.time!="day"&&out.time!="night")return why="actor time must be day or night",false;}
+        // the cursed endless night (the game's own flags: event 0x0A02 until Nayru's Pearl; mods/naval_policy.h)
+        if(when.get("cursed").type!=Value::Null){if(when.get("cursed").type!=Value::Bool)return why="actor cursed must be true or false",false;out.cursed=when.get("cursed").boolean?1:0;}
     return true;
 }
 // `own`: also "stage:<id>", one of the package's own stages (mod_stages.h); the loader turns it into the

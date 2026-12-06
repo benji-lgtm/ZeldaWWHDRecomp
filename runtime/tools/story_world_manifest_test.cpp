@@ -58,6 +58,8 @@ int main() {
         m["actors"].array[0]["when"]["flag"]="other:read";assert(!parse_actors(m,actors,why));
         m["actors"].array[0]["when"]["flag"]="0x2D01";assert(!parse_actors(m,actors,why));
         m["actors"].array[0]["when"]["flag"]="read";
+        {auto c=m;c["actors"].array[0]["when"]["cursed"]=mods::json::parse("true");assert(parse_actors(c,actors,why)&&actors[0].cursed==1);
+         c["actors"].array[0]["when"]["cursed"]="yes";assert(!parse_actors(c,actors,why));}
         m["actors"].array[0]["when"]["quests"].array[1]["step"]=3;assert(!parse_actors(m,actors,why));
     }
     {
@@ -69,6 +71,9 @@ int main() {
         assert(condition_matches(t,quest,item,[](const std::string&){return true;},true));
         assert(!condition_matches(t,quest,item,[](const std::string&){return false;},true));
         t.quests[1].step=2;assert(!condition_matches(t,quest,item,[](const std::string&){return true;},true));
+        t.quests[1].step=1;t.cursed=1;assert(!condition_matches(t,quest,item,[](const std::string&){return true;},true,false));
+        assert(condition_matches(t,quest,item,[](const std::string&){return true;},true,true));
+        t.cursed=0;assert(!condition_matches(t,quest,item,[](const std::string&){return true;},true,true));t.cursed=-1;
         m["actors"].array[0]["lines"]="Ambiguous";assert(!parse_actors(m,actors,why));m["actors"].array[0].object.erase("lines");
         auto sign=m;sign["actors"].array[0]["actor"]="kanban";sign["actors"].array[0]["flag"]="notice.read";
         assert(parse_actors(sign,actors,why)&&actors[0].actor=="sign"&&actors[0].talks.size()==2);
