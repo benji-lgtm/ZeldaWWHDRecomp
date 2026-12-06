@@ -98,6 +98,8 @@ bool grapple_pull() { return combat_on[3]; } void set_grapple_pull(bool b) { com
 bool shield_parry() { return combat_on[4]; } void set_shield_parry(bool b) { combat_on[4] = b; }
 bool weapon_breaking() { return combat_on[5]; } void set_weapon_breaking(bool b) { combat_on[5] = b; }
 bool leaf_bombs() { return combat_on[6]; } void set_leaf_bombs(bool b) { combat_on[6] = b; }
+static bool enemy_ai_on = false;  // smarter enemies (mods/enemy_ai.cpp)
+bool enemy_ai() { return enemy_ai_on; } void set_enemy_ai(bool b) { enemy_ai_on = b; }
 float hit_stop_strength() { return hit_strength; } void set_hit_stop_strength(float f) { hit_strength = f; }
 float weapon_durability_factor() { return weapon_factor; } void set_weapon_durability_factor(float f) { weapon_factor = f; }
 }
@@ -155,7 +157,7 @@ int main() {
     env("WWHD_MOD_CAMERA_SPEED",nullptr);env("WWHD_MOD_MOUSE_SENS",nullptr);
     env("WWHD_MOD_MOVE_FACTOR",nullptr);env("WWHD_MOD_MOVE_SWIM",nullptr);env("WWHD_MOD_MOVE_STAMINA",nullptr);
     assert(entries().size()==40);  // with the four travel and Tingle mods
-    for(const char* id:{"flurry-rush","hit-stop","weapon-durability","grapple-pull","shield-parry","weapon-breaking","leaf-bombs"})
+    for(const char* id:{"flurry-rush","hit-stop","weapon-durability","grapple-pull","shield-parry","weapon-breaking","leaf-bombs","enemy-ai"})
         assert(find(id) && std::string(find(id)->category)=="Combat" && !find(id)->default_enabled && !find(id)->restart_required);
     assert(mods::jump_anywhere() && mods::no_auto_jump());  // on by default (OoT remake controls)
     // Fix original game bugs (#336): on by default, saved like the others, the start-up switch wins
