@@ -38,6 +38,16 @@ int main() {
         parsed.clear();
         assert(!world_manifest::actions(m,mods::json::parse(R"([{"action":"appearance","id":"x"}])"),parsed,why));
     }
+    { // give "equipment:<slug>": the port's gear, once (no count), known slugs only
+        auto m=mods::json::parse(R"({})");
+        std::vector<StoryAction> parsed;
+        assert(world_manifest::actions(m,mods::json::parse(R"([{"action":"give","id":"equipment:mariners-charm"}])"),parsed,why));
+        assert(parsed.size()==1&&parsed[0].kind==StoryAction::Kind::GiveEquipment&&parsed[0].id=="equipment:mariners-charm");
+        for(const char* bad:{R"([{"action":"give","id":"equipment:nothing"}])",R"([{"action":"give","id":"equipment:mariners-charm","count":1}])",
+                             R"([{"action":"take","id":"equipment:mariners-charm"}])"}){
+            parsed.clear();assert(!world_manifest::actions(m,mods::json::parse(bad),parsed,why));
+        }
+    }
     { // "stage": into one of the package's own stages (mod_stages), room and point packed into value
         auto m=mods::json::parse(R"({"stages":[{"id":"sky"}]})");
         std::vector<StoryAction> parsed;

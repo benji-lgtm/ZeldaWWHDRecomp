@@ -5,6 +5,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "equipment.h"
 #include "story_actors.h"
 #include "story_scene_needs.h"
 #include "story_world_visuals.h"
@@ -1560,6 +1561,9 @@ bool actions(const std::string& mod,const std::vector<story_notebook::StoryActio
         case Kind::StartScene:ok=g_scene&&g_scene(mod,a.id);break;
         case Kind::EnterStage:ok=g_stage&&g_stage(mod,a.id,a.value>>8,a.value&0xFF);break;
         case Kind::Appearance:ok=g_appearance&&g_appearance(mod);break;  // the colour page of Link's look
+        case Kind::GiveEquipment:{const equipment::Entry* e=equipment::find(a.id.substr(10));  // once: owned gear stays as it is
+            const equipment::Grant g=e?equipment::grant(e->id,"actor dialogue"):equipment::Grant::kUnknown;
+            ok=g==equipment::Grant::kGranted||g==equipment::Grant::kAlreadyOwned;break;}
     }if(!ok){LOG("[actors] %s: action failed (%s)",mod.c_str(),a.id.c_str());return false;}}return true;
 }
 bool people_message(Cpu* c){Actor* a=people(c->r[3]);if(!a||a->spec.actor!="resident")return false;
