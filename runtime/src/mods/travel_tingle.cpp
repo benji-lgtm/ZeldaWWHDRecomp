@@ -74,8 +74,8 @@ struct Slot {
     bool armed = false, keyed = false;
     uint32_t msbt = 0, index = 0, buffer = 0;
 };
-std::array<Slot, 9> g_slots;  // game thread
-enum { kTalk, kGet, kShop, kAuctionLot, kCompassGet, kGonzo /* ... 4 */ };
+std::array<Slot, 5> g_slots;  // game thread
+enum { kTalk, kGet, kShop, kAuctionLot, kCompassGet };
 
 uint32_t leading_codes(uint32_t t) {  // bytes of 0x0E / 0x0F tags at the start of a UTF-16 text
     uint32_t n = 0;
@@ -179,9 +179,6 @@ struct Boat {
 } g_boat;  // game thread
 
 bool fortress_two_done(uint32_t s) { return (ld8(s + kEvents + 0x39) & 0x10) != 0; }  // event 0x3910
-// event 0x2D01: FF2's "rescue" scene in M2tower (Demo23 rescue.stb; d_a_demo00 l_eventBit[23], set as it
-// starts): Tetra's crew takes the girls away, and Link climbs on to the Helmaroc King
-bool crew_rescue_seen(uint32_t s) { return (ld8(s + kEvents + 0x2D) & 0x01) != 0; }
 uint8_t undeciphered(uint32_t s) {
     return charts_to_decipher(uint8_t(ld32(s + kPlayerMap + kMapGot)), ld8(s + kPlayerMap + kMapDecoded));
 }
@@ -209,6 +206,11 @@ void boat_after(Cpu* c, uint32_t ship) {
         text::disarm(text::kTalk);
         if (ld32(ship + kShipNextMessage) == kCarrier) st32(ship + kShipNextMessage, g_boat.saved_message);
         if (g_boat.saved_turn) st32(ship + kShipState, ld32(ship + kShipState) | kShipTurnAfterTalk);
+        if (g_boat.job == Job::Gift) {  // his line said, Link gets the sail (ordered until the talk's event has closed)
+            g_boat.item = guest_call(&probe, kPresentItem, {ship + kActorPos, kSwiftSail, 0, 0xFFFFFFFFu, 0xFFFFFFFFu, 0, 0});
+            g_boat.phase = Phase::Giving, g_boat.since = now;
+            return;
+        }
         g_boat = Boat{Phase::Idle, Job::None, 0, 0, 0xFFFFFFFFu, false, false, false, 0, now, now};
         return;
     case Phase::Accepted:
@@ -254,12 +256,6 @@ void boat_after(Cpu* c, uint32_t ship) {
         !g_boat.force_checked || g_boat.force_pending || now - g_boat.busy < kQuietSteps)
         return;
     g_boat.ship = ship, g_boat.job = job, g_boat.since = now;
-    if (job == Job::Gift) {
-        g_boat.item = guest_call(&probe, kPresentItem, {ship + kActorPos, kSwiftSail, 0, 0xFFFFFFFFu, 0xFFFFFFFFu, 0, 0});
-        g_boat.phase = Phase::Giving;
-        LOG("[tingle] after the second Forsaken Fortress without the Swift Sail: Tetra's crew's gift is ordered");
-        return;
-    }
     guest_call(&probe, kOrderSpeak, {ship});
     st32(ship + kAttentionFlags, (ld32(ship + kAttentionFlags) & ~kAttnShip) | kAttnLockonTalk | kAttnSpeak);
     st16(ship + kEventCondition, uint16_t(ld16(ship + kEventCondition) | kConditionCanTalk));
@@ -267,205 +263,6 @@ void boat_after(Cpu* c, uint32_t ship) {
 }
 }  // namespace
 }  // namespace travel_tingle
-
-namespace travel_tingle {
-namespace {
-// At the Forsaken Fortress (second visit), when the tower reloads after the crew's rescue scene: Gonzo
-// (daNpc_P1_c, made by the mod at a floor-checked spot in front of where Link comes in) is standing there,
-// speaks to Link in the game's own talk (his talk camera and animations; our words in his own message
-// numbers), and when he is done Link gets the Swift Sail (the get-item event, ordered by Link as P1 does not
-// handle it). Gonzo stays where he is; talked to again, he says one line. Facts (USA): create 022B36A8,
-// talkAction 022B48D0 (step +0x7CD; first message to +0x7D4 at step 0), getNextMsgNo 022B205C (this, set):
-// next number or -1 to end, with set == 1 also +0x7D4 = next, +0x7D8 = current. Params 3: P1a, standing,
-// talkable, his own first line 0x100A touches no save flag. M2tower StartCode 20: Link at (4599.5, 4137.2,
-// -3176.3) facing 0xAD83; 175 ahead the floor is flat (room 0 collision).
-constexpr uint16_t kProcP1 = 0x142;
-constexpr uint32_t kGonzoParams = 0x00000003;
-constexpr float kGonzoPos[3] = {4442.f, 4137.f, -3253.f};
-constexpr uint16_t kGonzoAngle = 0x2D83;  // facing Link's spawn
-constexpr uint32_t kGonzoMessages[4] = {0x100A, 0x1007, 0x1009, 0x0C94};  // his own numbers, our words
-constexpr uint32_t kP1Step = 0x7CD, kP1Message = 0x7D4, kP1PreviousMessage = 0x7D8;
-const uint32_t kActorCreate = GC(0x025D5834), kSearchById = GC(0x025D54C4);
-const uint32_t kCurrentLayer = GC(0x025DED64), kSetCurrentLayer = GC(0x025DEAB4);
-constexpr uint32_t kProcessLayer = 0x2C;
-enum class Visit { Idle, Spawned, Speak, Talking, Giving, Given, Done };
-struct Tower {
-    Visit visit = Visit::Idle;
-    uint32_t pid = 0xFFFFFFFFu, gonzo = 0, item = 0xFFFFFFFFu;
-    uint64_t since = 0, quiet = 0;
-} g_tower;  // game thread
-// the rescue scene played while we watched (its flag went from clear to set in the tower), kept over the reload
-bool g_rescue_played = false;
-int g_rescue_flag_before = -1;
-uint64_t g_tower_step = 0;
-uint32_t g_create_args = 0;  // guest scratch: fopAcM_create's position, angle, scale; +32 SearchByID's answer
-
-bool stage_is(uint32_t addr, const char* name) {
-    for (uint32_t i = 0; i < 8; i++) {
-        const char ch = char(ld8(addr + i));
-        if (ch != name[i]) return false;
-        if (!ch) return true;
-    }
-    return true;
-}
-bool gonzo_talks(uint32_t self) { return self && self == g_tower.gonzo; }
-
-uint32_t spawn_gonzo(Cpu* probe, uint32_t link) {
-    if (!g_create_args) g_create_args = mem::host_alloc(48, 16);
-    for (unsigned i = 0; i < 3; ++i) st32(g_create_args + i * 4, f32_as_u32(kGonzoPos[i]));
-    std::memset(mem::ptr(g_create_args + 12), 0, 8);
-    st16(g_create_args + 14, kGonzoAngle);  // angle x, y, z (s16 each)
-    for (unsigned i = 0; i < 3; ++i) st32(g_create_args + 20 + i * 4, f32_as_u32(1.f));
-    // in Link's process layer, as story_demo.cpp explains (an actor in the root layer is drawn twice and hangs)
-    const uint32_t layer = ld32(link + kProcessLayer), previous = guest_call(probe, kCurrentLayer, {});
-    guest_call(probe, kSetCurrentLayer, {layer});
-    const uint32_t pid = guest_call(probe, kActorCreate, {kProcP1, kGonzoParams, g_create_args, 0, g_create_args + 12,
-                                                          g_create_args + 20, 0xFFFFFFFFu, 0});
-    guest_call(probe, kSetCurrentLayer, {previous});
-    return pid;
-}
-void arm_gonzo_lines(bool again) {
-    if (again) {
-        text::arm(text::kGonzo, kGonzoMessages[0], kGonzoAgainLine);
-        return;
-    }
-    for (unsigned i = 0; i < 4; ++i) text::arm(text::kGonzo + i, kGonzoMessages[i], kGonzoLines[i]);
-}
-void disarm_gonzo_lines() {
-    for (unsigned i = 0; i < 4; ++i) text::disarm(text::kGonzo + i);
-}
-
-// Link gets the sail: the game's own item-get text for it (it describes the sail, as every item's does),
-// ordered at once so the item-get follows Gonzo's talk without Link getting control in between
-void give_sail(Cpu* probe, uint32_t link) {
-    g_tower.item = guest_call(probe, kPresentItem, {link + kActorPos, kSwiftSail, 0, 0xFFFFFFFFu, 0xFFFFFFFFu, 0, 0});
-    g_tower.visit = Visit::Giving, g_tower.since = g_tower_step;
-    guest_call(probe, kOrderItemEvent, {link});
-    st16(link + kEventCondition, uint16_t(ld16(link + kEventCondition) | kConditionCanGetItem));
-}
-
-void tower_service(Cpu* c) {
-    const uint64_t now = ++g_tower_step;
-    Cpu probe = *c;
-    const uint32_t play = guest_call(&probe, kPlayFn, {});
-    const uint32_t s = game_progress::save_address();
-    if (!play || !s) return;
-    const bool in_tower = stage_is(play + 0x5134, "M2tower");
-    const int flag = crew_rescue_seen(s) ? 1 : 0;
-    if (in_tower && g_rescue_flag_before == 0 && flag) g_rescue_played = true;
-    g_rescue_flag_before = flag;
-    const uint32_t link = ld32(play + GI(0x5B2C));
-    if (!in_tower || link < 0x10000000 || link >= 0x50000000) {  // left the tower (or it is loading): Gonzo is gone
-        if (!in_tower && ld8(play + kPlayEventMode) == 0) g_rescue_played = false;
-        if (g_tower.visit != Visit::Idle) disarm_gonzo_lines(), text::disarm(text::kGet);
-        g_tower = Tower{};
-        return;
-    }
-    const bool busy = ld8(play + kPlayEventMode) != 0 || int8_t(ld8(play + kPlayOrderCount)) > 0 || ld8(play + kPlayMiniGame);
-    if (busy) g_tower.quiet = now;
-    switch (g_tower.visit) {
-    case Visit::Idle: {
-        // WWHD_TEST_CREW_GIFT=1 (test aid): any visit of the tower with the flag set counts, for saves in tests
-        static const bool test_any_visit = [] { const char* v = std::getenv("WWHD_TEST_CREW_GIFT"); return v && *v && *v != '0'; }();
-        if (!swift_sail_gift() || !flag || !(g_rescue_played || test_any_visit) || ld8(s + kSailSlot) == kSwiftSail) return;
-        g_tower.pid = spawn_gonzo(&probe, link);
-        g_tower.visit = Visit::Spawned, g_tower.since = now;
-        LOG("[tingle] after the crew's rescue: Gonzo waits in the tower with the Swift Sail (process %u)", g_tower.pid);
-        return;
-    }
-    case Visit::Spawned:  // made at once (there when the stage fades in); he speaks after a quiet second
-        if (!g_tower.gonzo && g_tower.pid != 0xFFFFFFFFu) {  // fopAcM_SearchByID(id, &actor)
-            st32(g_create_args + 32, 0);
-            guest_call(&probe, kSearchById, {g_tower.pid, g_create_args + 32});
-            const uint32_t a = ld32(g_create_args + 32);
-            if (a >= 0x10000000 && a < 0x50000000) g_tower.gonzo = a;
-        }
-        if (!g_tower.gonzo) {
-            if (now - g_tower.since < kGiveUpSteps) return;
-            LOG("[tingle] Gonzo could not be made; the Swift Sail is given without him");
-            g_tower.visit = Visit::Talking;  // straight to the item
-            break;
-        }
-        if (now - g_tower.quiet < kQuietSteps) return;
-        arm_gonzo_lines(false);
-        g_tower.visit = Visit::Speak, g_tower.since = now;
-        [[fallthrough]];
-    case Visit::Speak:  // he speaks to Link (as the boat speaks): ordered until his talk command arrives
-        if (ld16(g_tower.gonzo + kEventCommand) == kCommandTalk) {
-            g_tower.visit = Visit::Talking;
-            LOG("[tingle] Gonzo speaks to Link");
-            return;
-        }
-        if (now - g_tower.since > kGiveUpSteps) {
-            LOG("[tingle] Gonzo's talk did not start; the Swift Sail is given without it");
-            g_tower.visit = Visit::Talking;
-            break;
-        }
-        guest_call(&probe, kOrderSpeak, {g_tower.gonzo});
-        st16(g_tower.gonzo + kEventCondition, uint16_t(ld16(g_tower.gonzo + kEventCondition) | kConditionCanTalk));
-        return;
-    case Visit::Talking: break;
-    case Visit::Giving:
-        if (ld16(link + kEventCommand) == kCommandGetItem) {
-            if (g_tower.item != 0xFFFFFFFFu) st32(play + kPlayItemPartner, g_tower.item);
-            g_tower.visit = Visit::Given, g_tower.since = now;
-            LOG("[tingle] Gonzo hands Link the Swift Sail");
-            return;
-        }
-        if (now - g_tower.since > kGiveUpSteps) {
-            text::disarm(text::kGet);
-            g_tower.visit = Visit::Talking, g_tower.quiet = now;  // tried again after a quiet second
-            LOG("[tingle] the Swift Sail's get-item event did not start; tried again");
-            return;
-        }
-        guest_call(&probe, kOrderItemEvent, {link});
-        st16(link + kEventCondition, uint16_t(ld16(link + kEventCondition) | kConditionCanGetItem));
-        return;
-    case Visit::Given:
-        if (guest_call(&probe, kEndCheck, {play + kPlayEventManager, kDefaultGetItem}) || now - g_tower.since > 1800) {
-            st16(play + kPlayEventFlags, uint16_t(ld16(play + kPlayEventFlags) | 8));
-            text::disarm(text::kGet), disarm_gonzo_lines();
-            if (g_tower.gonzo) arm_gonzo_lines(true);  // talked to again: one line
-            g_tower.visit = Visit::Done;
-        }
-        return;
-    case Visit::Done: return;
-    }
-    // Visit::Talking: the moment his talk is over, Link gets the sail (ordered at once; the game takes it as
-    // soon as the talk's event has closed). Ending his talk event early (dComIfGp_event_reset) loses the
-    // item-get's text, so it is not done.
-    if (g_tower.gonzo && ld16(g_tower.gonzo + kEventCommand) == kCommandTalk) return;
-    const bool retry = !g_tower.gonzo || g_tower.item != 0xFFFFFFFFu;  // no talk, or the first order failed
-    if (retry && (busy || now - g_tower.quiet < 10)) return;
-    give_sail(&probe, link);
-}
-}  // namespace
-}  // namespace travel_tingle
-
-// Gonzo's talk (ours only; every other P1 runs the game's own): his first line, then ours in order, then the end
-extern "C" {
-void f_022B48D0_orig(Cpu* c);  // daNpc_P1_c::talkAction
-void f_022B205C_orig(Cpu* c);  // daNpc_P1_c::getNextMsgNo(this, set)
-}
-extern "C" void hook_022B48D0(Cpu* c) {
-    using namespace travel_tingle;
-    const uint32_t self = c->r[3];
-    const bool first = gonzo_talks(self) && int8_t(ld8(self + kP1Step)) == 0;
-    f_022B48D0_orig(c);
-    if (first) st32(self + kP1Message, kGonzoMessages[0]);
-}
-extern "C" void hook_022B205C(Cpu* c) {
-    using namespace travel_tingle;
-    const uint32_t self = c->r[3], set = c->r[4];
-    if (!gonzo_talks(self)) return f_022B205C_orig(c);
-    const uint32_t current = ld32(self + kP1Message);
-    uint32_t next = 0xFFFFFFFFu;
-    if (g_tower.visit == Visit::Speak || g_tower.visit == Visit::Talking)  // talked to again later: his first line only
-        for (unsigned i = 0; i + 1 < 4; ++i)
-            if (current == kGonzoMessages[i]) next = kGonzoMessages[i + 1];
-    if (set == 1) st32(self + kP1Message, next), st32(self + kP1PreviousMessage, current);
-    c->r[3] = next;
-}
 
 extern "C" void hook_024731BC(Cpu* c) {
     f_024731BC_orig(c);
@@ -493,10 +290,10 @@ extern "C" void hook_024749DC(Cpu* c) {
     const uint32_t ship = c->r[3];
     const uint32_t before = ld32(ship + kShipNextMessage);
     f_024749DC_orig(c);
-    if (g_boat.phase != Phase::Accepted || ship != g_boat.ship || g_boat.job != Job::Decipher) return;
+    if (g_boat.phase != Phase::Accepted || ship != g_boat.ship) return;
     const uint32_t s = game_progress::save_address();
-    const uint8_t charts = s ? undeciphered(s) : 0;
-    if (!charts) {
+    const uint8_t charts = s && g_boat.job == Job::Decipher ? undeciphered(s) : 0;
+    if (g_boat.job == Job::Decipher && !charts) {
         g_boat.phase = Phase::Idle;
         return;
     }
@@ -505,13 +302,18 @@ extern "C" void hook_024749DC(Cpu* c) {
     g_boat.saved_turn = (state & kShipTurnAfterTalk) != 0;
     st32(ship + kShipState, state & ~kShipTurnAfterTalk);
     st32(ship + kShipNextMessage, kCarrier);
+    g_boat.phase = Phase::Talking;
+    if (g_boat.job == Job::Gift) {
+        text::arm(text::kTalk, kCarrier, kGiftLine);
+        LOG("[tingle] after the second Forsaken Fortress: the King of Red Lions hands over Tetra's crew's gift");
+        return;
+    }
     text::arm(text::kTalk, kCarrier, decipher_line(charts));
     for (uint32_t i = 0; i < 8; i++)
         if (charts >> i & 1) {
             Cpu probe = *c;
             guest_call(&probe, kOnDecode, {s + kPlayerMap, i});
         }
-    g_boat.phase = Phase::Talking;
     LOG("[tingle] the King of Red Lions deciphers Triforce Chart(s) %02X for free", charts);
 }
 
@@ -764,7 +566,6 @@ void service(Cpu* c) {
     g_steps++;
     auction_service();
     compass_service(c);
-    tower_service(c);
     if (file_played(read_file())) g_magic = {};
 }
 

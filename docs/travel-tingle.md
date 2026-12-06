@@ -21,18 +21,11 @@ re-translated with `--mod-hooks`.
 
 ## Swift Sail from Tetra's pirates
 
-At the second Forsaken Fortress, when the tower reloads after the crew's rescue scene (stage M2tower, event
-0x2D01: Tetra's pirates take the captive girls away), Gonzo is standing a few steps in front of Link. He
-speaks to Link in the game's own talk, with his talk camera and animations: Tetra had the crew take the
-girls back to the ship, and before she ran off she told him to give the kid a real sail. Then Link gets the
-Swift Sail (item 0x77) with the game's own item-get scene and text. Gonzo stays where he stands;
-talked to again, he says one line. Gonzo is the game's own pirate (from the player's `P1` archive), made by
-the mod with parameters that change no save flag, so this needs no code-mod support.
-
-The scene plays only right after the rescue scene. A save file loaded later in the fortress, or already past
-it (event 0x3910), without the sail gets it the next time Link rides the boat. The Windfall auction no
-longer offers the Swift Sail: its lot is Tingle's Compass (see below). `WWHD_TEST_CREW_GIFT=1` (a test aid)
-lets any visit of the tower after the rescue count, for test saves.
+After the second Forsaken Fortress (event 0x3910, the Ganondorf scene), the first time Link rides the King
+of Red Lions without the Swift Sail, the King of Red Lions says that Tetra had her crew's finest sail
+stowed aboard for him, and Link gets the Swift Sail (item 0x77) with the game's own item-get scene and
+text. It waits for a free moment, as the game's own boat lines do (Link riding, no event, no forced line).
+The Windfall auction no longer offers the Swift Sail: its lot is Tingle's Compass (see below).
 
 ## Free Triforce Chart deciphering
 
@@ -76,11 +69,7 @@ Tingle answers "you already have that one".
 
 ## Open points
 
-- Gonzo's spot is for Link's spawn after the rescue (M2tower StartCode 20); his talk animations come from
-  his own message numbers' attributes. Checked in game with a test save (`WWHD_TEST_CREW_GIFT=1`), not yet
-  right after the real rescue scene.
-- Between Gonzo's last line and the item-get the game's camera comes back for about a second, while his talk
-  event closes. Ending that event early (`dComIfGp_event_reset`) made the item-get lose its text, so the mod
-  waits.
+- The Swift Sail gift was checked in game with a save after the second Forsaken Fortress, starting in the
+  boat; not yet on the very first boat ride after the Ganondorf scene.
 - Boat and sail skins are on hold.
 - Not yet checked in game; the actor layouts for the Compass come from reading the code (USA).

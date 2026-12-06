@@ -1,18 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
-// Travel and Tingle overhaul: Gonzo's words when he hands Link the Swift Sail at the second Forsaken
-// Fortress (travel_tingle.cpp, tower_service), shown in his own talk, one game message box per line.
+// Travel and Tingle overhaul: the King of Red Lions' line before Link gets the Swift Sail, the first time
+// Link rides the boat after the second Forsaken Fortress (travel_tingle.cpp, boat_after). One game message
+// box: at most 3 lines of at most 42 characters.
 #pragma once
 
 namespace travel_tingle {
 
-// His monologue (at most 3 lines of ~40 characters per box)
-inline constexpr const char* kGonzoLines[4] = {
-    "Oi! Hold up there, lad!",
-    "Miss Tetra had us take the little ones\nback to the ship. But before she ran off,\nshe pulled me aside...",
-    "\"Give this to the kid,\" she says. \"He'll\nnever keep up with us on the open sea\nwith that rag he calls a sail.\"",
-    "So here! The finest sail we've got.\nDon't make me regret it, lad!",
-};
-// Talked to again after the gift
-inline constexpr char kGonzoAgainLine[] = "Go on, lad! Miss Tetra's counting on you!";
+inline constexpr char kGiftLine[] =
+    "Link, before the pirates sailed away,\nTetra had this stowed aboard for you.\nThe finest sail her crew owns!";
 
 }  // namespace travel_tingle
