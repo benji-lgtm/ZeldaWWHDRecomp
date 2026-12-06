@@ -1,0 +1,1651 @@
+{
+  "format_version": 1,
+  "id": "greatfish-keepers",
+  "name": "The Keepers of Greatfish",
+  "version": "0.1.0",
+  "description": "Greatfish Isle's ruins and the caves under them, where the Keepers who tended Jabun's waters once lived. The way in is the doorway of the ruined house against the island's south hill, on the beach, or a sea cave on the north-west rock. Its Offering Hall keeps the Mariner's Charm. Needs the Story Notebook and code mods.",
+  "game_id": "wwhd",
+  "kind": "content",
+  "content_dir": "content",
+  "experimental": true,
+  "minimum_manager_version": "1.5.0",
+  "requires": {
+    "game_objects": 6
+  },
+  "stages": [
+    {
+      "id": "keepers",
+      "template": "Cave01",
+      "kind": "cave",
+      "light": {
+        "stage": "sea",
+        "room": 23
+      },
+      "music_like": "Cave01",
+      "entrance": {
+        "stage": "sea",
+        "room": 23,
+        "point": 0
+      },
+      "rooms": [
+        {
+          "room": 0,
+          "kit": {
+            "stage": "sea",
+            "room": 23
+          },
+          "ground": "assets/elders_house.glb",
+          "material": "kowarewd_v",
+          "materials": {
+            "floor": "kowarewd_v",
+            "wall": "kowarewd_v",
+            "ceiling": "kowarewd_v",
+            "beam": "kowasare_wd_v",
+            "stone": "iwa_base_v",
+            "trim": "kowarewd_v",
+            "emblem": "A_jav_a_v"
+          },
+          "spawns": [
+            {
+              "point": 0,
+              "position": {
+                "x": 0,
+                "y": 0,
+                "z": 250
+              },
+              "angle": 180
+            }
+          ],
+          "exits": [
+            {
+              "id": "crawl-out",
+              "box": {
+                "min": {
+                  "x": -100,
+                  "y": -50,
+                  "z": 420
+                },
+                "max": {
+                  "x": 100,
+                  "y": 50,
+                  "z": 550
+                }
+              },
+              "to": {
+                "stage": "sea",
+                "room": 23,
+                "point": 0
+              }
+            }
+          ],
+          "actors": [
+            {
+              "id": "elder-coin",
+              "actor": "chest",
+              "item": "rupee_red",
+              "position": {
+                "x": 250,
+                "y": 0,
+                "z": -300
+              },
+              "angle": 0
+            },
+            {
+              "id": "elder-pot",
+              "actor": "pot",
+              "position": {
+                "x": 300,
+                "y": 0,
+                "z": 300
+              }
+            }
+          ],
+          "floor": 1
+        },
+        {
+          "room": 1,
+          "kit": {
+            "stage": "Atorizk",
+            "room": 0
+          },
+          "ground": "assets/storehouse_cellar.glb",
+          "material": "A_iwakabe_a_v",
+          "materials": {
+            "floor": "Q_hasi_yuka_v",
+            "wall": "A_iwakabe_a_v",
+            "ceiling": "A_iwakabe_a_v",
+            "beam": "Q_ki_v",
+            "trim": "A_iwakabe_a_v"
+          },
+          "spawns": [
+            {
+              "point": 1,
+              "position": {
+                "x": -350,
+                "y": -800,
+                "z": 200
+              },
+              "angle": 0
+            }
+          ],
+          "actors": [
+            {
+              "id": "cellar-key",
+              "actor": "chest",
+              "item": "small_key",
+              "position": {
+                "x": -600,
+                "y": -800,
+                "z": 350
+              },
+              "angle": 90
+            },
+            {
+              "id": "cellar-pot-1",
+              "actor": "pot",
+              "position": {
+                "x": -250,
+                "y": -800,
+                "z": -430
+              }
+            },
+            {
+              "id": "cellar-pot-2",
+              "actor": "pot",
+              "position": {
+                "x": 370,
+                "y": -800,
+                "z": 150
+              }
+            },
+            {
+              "id": "cellar-big-pot",
+              "actor": "big_pot",
+              "position": {
+                "x": 250,
+                "y": -800,
+                "z": 350
+              }
+            },
+            {
+              "id": "cellar-pot-3",
+              "actor": "pot",
+              "position": {
+                "x": 130,
+                "y": -800,
+                "z": 420
+              }
+            }
+          ],
+          "floor": -1
+        },
+        {
+          "room": 2,
+          "kit": {
+            "stage": "Atorizk",
+            "room": 0
+          },
+          "ground": "assets/drying_loft.glb",
+          "material": "A_iwakabe_a_v",
+          "materials": {
+            "floor": "Q_hasi_yuka_v",
+            "wall": "A_iwakabe_a_v",
+            "ceiling": "A_iwakabe_a_v",
+            "beam": "Q_ki_v",
+            "trim": "A_iwakabe_a_v"
+          },
+          "spawns": [
+            {
+              "point": 2,
+              "position": {
+                "x": 650,
+                "y": -800,
+                "z": -250
+              },
+              "angle": 90
+            }
+          ],
+          "exits": [
+            {
+              "id": "crack-out",
+              "box": {
+                "min": {
+                  "x": 1420,
+                  "y": -550,
+                  "z": 100
+                },
+                "max": {
+                  "x": 1550,
+                  "y": -450,
+                  "z": 300
+                }
+              },
+              "to": {
+                "stage": "sea",
+                "room": 23,
+                "point": 0
+              }
+            }
+          ],
+          "actors": [
+            {
+              "id": "loft-coin",
+              "actor": "chest",
+              "item": "rupee_purple",
+              "position": {
+                "x": 1250,
+                "y": -500,
+                "z": -300
+              },
+              "angle": 270
+            }
+          ],
+          "floor": -1
+        },
+        {
+          "room": 3,
+          "kit": {
+            "stage": "Atorizk",
+            "room": 0
+          },
+          "ground": "assets/tide_tunnels.glb",
+          "material": "A_iwakabe_a_v",
+          "materials": {
+            "floor": "Q_hasi_yuka_v",
+            "wall": "A_iwakabe_a_v",
+            "ceiling": "A_iwakabe_a_v",
+            "beam": "Q_ki_v",
+            "trim": "A_iwakabe_a_v"
+          },
+          "spawns": [
+            {
+              "point": 3,
+              "position": {
+                "x": -550,
+                "y": -800,
+                "z": -650
+              },
+              "angle": 180
+            },
+            {
+              "point": 4,
+              "position": {
+                "x": -1950,
+                "y": -800,
+                "z": -1700
+              },
+              "angle": 90
+            }
+          ],
+          "exits": [
+            {
+              "id": "sea-mouth",
+              "box": {
+                "min": {
+                  "x": -2200,
+                  "y": -850,
+                  "z": -1900
+                },
+                "max": {
+                  "x": -2080,
+                  "y": -750,
+                  "z": -1500
+                }
+              },
+              "to": {
+                "stage": "sea",
+                "room": 23,
+                "point": 0
+              }
+            }
+          ],
+          "actors": [
+            {
+              "id": "tide-keese-1",
+              "actor": "keese",
+              "position": {
+                "x": -600,
+                "y": -500,
+                "z": -1600
+              }
+            },
+            {
+              "id": "tide-keese-2",
+              "actor": "keese",
+              "position": {
+                "x": -100,
+                "y": -450,
+                "z": -1300
+              }
+            },
+            {
+              "id": "tide-chuchu-1",
+              "actor": "chuchu",
+              "variant": "green",
+              "position": {
+                "x": 250,
+                "y": -800,
+                "z": -1900
+              }
+            },
+            {
+              "id": "tide-chuchu-2",
+              "actor": "chuchu",
+              "variant": "green",
+              "position": {
+                "x": -450,
+                "y": -800,
+                "z": -1150
+              }
+            },
+            {
+              "id": "tide-pot",
+              "actor": "pot",
+              "position": {
+                "x": 350,
+                "y": -800,
+                "z": -2100
+              }
+            }
+          ],
+          "floor": -2
+        },
+        {
+          "room": 4,
+          "kit": {
+            "stage": "Atorizk",
+            "room": 0
+          },
+          "ground": "assets/keepers_shrine.glb",
+          "material": "A_iwakabe_a_v",
+          "materials": {
+            "floor": "Q_hasi_yuka_v",
+            "wall": "A_iwakabe_a_v",
+            "ceiling": "A_iwakabe_a_v",
+            "beam": "Q_ki_v",
+            "trim": "Q_hasi_yuka_v",
+            "carving": "Q_horimono_v"
+          },
+          "spawns": [
+            {
+              "point": 5,
+              "position": {
+                "x": 1150,
+                "y": -800,
+                "z": -1850
+              },
+              "angle": 90
+            }
+          ],
+          "actors": [
+            {
+              "id": "shrine-pot-1",
+              "actor": "pot",
+              "position": {
+                "x": 1150,
+                "y": -800,
+                "z": -1200
+              }
+            },
+            {
+              "id": "shrine-pot-2",
+              "actor": "pot",
+              "position": {
+                "x": 2650,
+                "y": -800,
+                "z": -2650
+              }
+            }
+          ],
+          "floor": -2
+        },
+        {
+          "room": 5,
+          "kit": {
+            "stage": "Atorizk",
+            "room": 0
+          },
+          "ground": "assets/offering_hall.glb",
+          "material": "A_iwakabe_a_v",
+          "materials": {
+            "floor": "Q_hasi_yuka_v",
+            "wall": "A_iwakabe_a_v",
+            "ceiling": "A_iwakabe_a_v",
+            "beam": "Q_ki_v",
+            "trim": "Q_hasi_yuka_v",
+            "carving": "Q_horimono_v"
+          },
+          "spawns": [
+            {
+              "point": 6,
+              "position": {
+                "x": 1400,
+                "y": -800,
+                "z": -3000
+              },
+              "angle": 180
+            }
+          ],
+          "actors": [
+            {
+              "id": "hall-urn-1",
+              "actor": "big_pot",
+              "position": {
+                "x": 950,
+                "y": -800,
+                "z": -3050
+              }
+            },
+            {
+              "id": "hall-urn-2",
+              "actor": "big_pot",
+              "position": {
+                "x": 950,
+                "y": -800,
+                "z": -3850
+              }
+            }
+          ],
+          "floor": -2
+        },
+        {
+          "room": 6,
+          "kit": {
+            "stage": "Pjavdou",
+            "room": 0
+          },
+          "ground": "assets/jabuns_chamber.glb",
+          "material": "SC_00_iwakabe_B_v",
+          "materials": {
+            "floor": "SC_00_iwakabe_B_v",
+            "wall": "SC_00_iwakabe_B_v",
+            "ceiling": "SC_00_iwakabe_B_v",
+            "beam": "SC_00_iwakabe_B_v",
+            "trim": "SC_00_iwakabe_B_v"
+          },
+          "spawns": [
+            {
+              "point": 7,
+              "position": {
+                "x": 2950,
+                "y": -800,
+                "z": -1900
+              },
+              "angle": 90
+            }
+          ],
+          "actors": [
+            {
+              "id": "chamber-coin",
+              "actor": "chest",
+              "item": "rupee_orange",
+              "position": {
+                "x": 4750,
+                "y": -800,
+                "z": -1450
+              },
+              "angle": 270
+            }
+          ],
+          "floor": -2
+        }
+      ],
+      "doors": [
+        {
+          "position": {
+            "x": 400,
+            "y": -800,
+            "z": -300
+          },
+          "angle": 270,
+          "rooms": [
+            1,
+            2
+          ]
+        },
+        {
+          "position": {
+            "x": -550,
+            "y": -800,
+            "z": -500
+          },
+          "angle": 0,
+          "rooms": [
+            1,
+            3
+          ]
+        },
+        {
+          "position": {
+            "x": 1000,
+            "y": -800,
+            "z": -1850
+          },
+          "angle": 270,
+          "rooms": [
+            3,
+            4
+          ]
+        },
+        {
+          "position": {
+            "x": 1400,
+            "y": -800,
+            "z": -2800
+          },
+          "angle": 0,
+          "rooms": [
+            4,
+            5
+          ],
+          "lock": "small_key"
+        },
+        {
+          "position": {
+            "x": 2800,
+            "y": -800,
+            "z": -1900
+          },
+          "angle": 270,
+          "rooms": [
+            4,
+            6
+          ]
+        }
+      ],
+      "joins": [
+        [
+          0,
+          1
+        ]
+      ],
+      "entries": [
+        {
+          "id": "house-door",
+          "stage": "sea",
+          "room": 23,
+          "position": {
+            "x": -203500,
+            "y": 85,
+            "z": 2857
+          },
+          "size": {
+            "x": 120,
+            "y": 200,
+            "z": 70
+          },
+          "to": {
+            "room": 0,
+            "point": 0
+          }
+        },
+        {
+          "id": "sea-cave",
+          "stage": "sea",
+          "room": 23,
+          "position": {
+            "x": -202940,
+            "y": -150,
+            "z": -150
+          },
+          "size": {
+            "x": 300,
+            "y": 350,
+            "z": 160
+          },
+          "to": {
+            "room": 3,
+            "point": 4
+          }
+        }
+      ],
+      "warps": [
+        {
+          "id": "home",
+          "room": 6,
+          "position": {
+            "x": 4800,
+            "y": -790,
+            "z": -800
+          },
+          "size": {
+            "x": 150,
+            "y": 200,
+            "z": 150
+          }
+        }
+      ],
+      "map": {
+        "title": "The Keepers' Caves"
+      }
+    }
+  ],
+  "models": [
+    {
+      "id": "house-front",
+      "kind": "kit",
+      "source": "assets/house_front.glb",
+      "kit": {
+        "stage": "sea",
+        "room": 23
+      }
+    },
+    {
+      "id": "water",
+      "source": "assets/water.glb"
+    },
+    {
+      "id": "sea-cave",
+      "kind": "kit",
+      "source": "assets/sea_cave_mouth.glb",
+      "kit": {
+        "stage": "sea",
+        "room": 23
+      }
+    },
+    {
+      "id": "stone",
+      "source": "assets/stone.glb"
+    },
+    {
+      "id": "slab",
+      "source": "assets/slab.glb"
+    },
+    {
+      "id": "altar",
+      "source": "assets/altar.glb"
+    },
+    {
+      "id": "seal",
+      "source": "assets/seal.glb"
+    },
+    {
+      "id": "mural",
+      "source": "assets/mural.glb"
+    }
+  ],
+  "actors": [
+    {
+      "id": "house-front",
+      "kind": "mod",
+      "model": "house-front",
+      "behaviour": "static",
+      "stage": "sea",
+      "room": 23,
+      "position": {
+        "x": -203500,
+        "y": 60,
+        "z": 2860
+      },
+      "collision": {
+        "mesh": "house-front"
+      }
+    },
+    {
+      "id": "elder-table",
+      "actor": "game:table",
+      "variant": "table",
+      "stage": "stage:keepers",
+      "room": 0,
+      "position": {
+        "x": -150,
+        "y": 0,
+        "z": 0
+      },
+      "rotation": {
+        "x": 0,
+        "y": 20,
+        "z": 0
+      }
+    },
+    {
+      "id": "elder-stool",
+      "actor": "game:table",
+      "variant": "stool",
+      "stage": "stage:keepers",
+      "room": 0,
+      "position": {
+        "x": -260,
+        "y": 0,
+        "z": 160
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "id": "loft-block",
+      "actor": "game:push-block",
+      "variant": "stone",
+      "stage": "stage:keepers",
+      "room": 2,
+      "position": {
+        "x": 725,
+        "y": -800,
+        "z": 200
+      }
+    },
+    {
+      "id": "cellar-stool",
+      "actor": "game:table",
+      "variant": "stool-open",
+      "stage": "stage:keepers",
+      "room": 1,
+      "position": {
+        "x": -200,
+        "y": -800,
+        "z": 300
+      },
+      "rotation": {
+        "x": 0,
+        "y": 35,
+        "z": 0
+      }
+    },
+    {
+      "id": "sea-cave",
+      "kind": "mod",
+      "model": "sea-cave",
+      "behaviour": "static",
+      "stage": "sea",
+      "room": 23,
+      "position": {
+        "x": -202948,
+        "y": 8,
+        "z": -258
+      },
+      "collision": {
+        "mesh": "sea-cave"
+      },
+      "rotation": {
+        "x": 0,
+        "y": -86,
+        "z": 0
+      }
+    },
+    {
+      "id": "tide-water",
+      "kind": "mod",
+      "model": "water",
+      "behaviour": "static",
+      "stage": "stage:keepers",
+      "room": 3,
+      "position": {
+        "x": -600,
+        "y": -830,
+        "z": -1600
+      },
+      "scale": {
+        "x": 5,
+        "y": 1,
+        "z": 3
+      },
+      "collision": {
+        "mesh": "water"
+      }
+    },
+    {
+      "id": "tide-boulder",
+      "actor": "game:boulder",
+      "stage": "stage:keepers",
+      "room": 3,
+      "position": {
+        "x": 650,
+        "y": -800,
+        "z": -1850
+      }
+    },
+    {
+      "id": "hearthstone",
+      "kind": "mod",
+      "model": "stone",
+      "stage": "stage:keepers",
+      "room": 0,
+      "position": {
+        "x": 370,
+        "y": 0,
+        "z": 0
+      },
+      "rotation": {
+        "x": 0,
+        "y": -90,
+        "z": 0
+      },
+      "collision": {
+        "radius": 40,
+        "height": 45,
+        "mode": "solid"
+      },
+      "attention": {
+        "prompt": "check"
+      },
+      "talks": [
+        {
+          "lines": [
+            "Cut in the hearthstone: \"When the sky broke, we",
+            "sealed the songs below. Only those who know the",
+            "hours may pass.\""
+          ]
+        }
+      ],
+      "scale": {
+        "x": 1.2,
+        "y": 0.35,
+        "z": 1.0
+      }
+    },
+    {
+      "id": "mural",
+      "kind": "mod",
+      "model": "mural",
+      "stage": "stage:keepers",
+      "room": 4,
+      "position": {
+        "x": 1900,
+        "y": -800,
+        "z": -1000
+      },
+      "collision": {
+        "radius": 60,
+        "height": 250,
+        "mode": "solid"
+      },
+      "attention": {
+        "prompt": "check"
+      },
+      "lines": [
+        "A mural: three fish under the rising, high and",
+        "setting sun. Below, the Great Fish swims a",
+        "tunnel to an isle with one tree."
+      ]
+    },
+    {
+      "id": "stone-dawn",
+      "kind": "mod",
+      "model": "stone",
+      "stage": "stage:keepers",
+      "room": 4,
+      "position": {
+        "x": 2550,
+        "y": -800,
+        "z": -1450
+      },
+      "rotation": {
+        "x": 0,
+        "y": -120,
+        "z": 0
+      },
+      "collision": {
+        "radius": 45,
+        "height": 130,
+        "mode": "solid"
+      },
+      "attention": {
+        "prompt": "check"
+      },
+      "talks": [
+        {
+          "when": {
+            "flag": "chime.done"
+          },
+          "lines": [
+            "The stone hums softly with the other two."
+          ]
+        },
+        {
+          "lines": [
+            "A fish leaps toward the rising sun. The stone",
+            "hums."
+          ],
+          "then": [
+            {
+              "action": "flag",
+              "id": "chime.1",
+              "value": true
+            },
+            {
+              "action": "flag",
+              "id": "chime.2",
+              "value": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stone-noon",
+      "kind": "mod",
+      "model": "stone",
+      "stage": "stage:keepers",
+      "room": 4,
+      "position": {
+        "x": 2250,
+        "y": -800,
+        "z": -2550
+      },
+      "rotation": {
+        "x": 0,
+        "y": -20,
+        "z": 0
+      },
+      "collision": {
+        "radius": 45,
+        "height": 130,
+        "mode": "solid"
+      },
+      "attention": {
+        "prompt": "check"
+      },
+      "talks": [
+        {
+          "when": {
+            "flag": "chime.done"
+          },
+          "lines": [
+            "The stone hums softly with the other two."
+          ]
+        },
+        {
+          "when": {
+            "flag": "chime.1"
+          },
+          "lines": [
+            "A fish swims under the high sun. A second note",
+            "joins the first."
+          ],
+          "then": [
+            {
+              "action": "flag",
+              "id": "chime.2",
+              "value": true
+            },
+            {
+              "action": "flag",
+              "id": "chime.1",
+              "value": false
+            }
+          ]
+        },
+        {
+          "lines": [
+            "A fish swims under the high sun. The stone is",
+            "silent, and the hall falls quiet."
+          ],
+          "then": [
+            {
+              "action": "flag",
+              "id": "chime.1",
+              "value": false
+            },
+            {
+              "action": "flag",
+              "id": "chime.2",
+              "value": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stone-dusk",
+      "kind": "mod",
+      "model": "stone",
+      "stage": "stage:keepers",
+      "room": 4,
+      "position": {
+        "x": 1250,
+        "y": -800,
+        "z": -2300
+      },
+      "rotation": {
+        "x": 0,
+        "y": 60,
+        "z": 0
+      },
+      "collision": {
+        "radius": 45,
+        "height": 130,
+        "mode": "solid"
+      },
+      "attention": {
+        "prompt": "check"
+      },
+      "talks": [
+        {
+          "when": {
+            "flag": "chime.done"
+          },
+          "lines": [
+            "The stone hums softly with the other two."
+          ]
+        },
+        {
+          "when": {
+            "flag": "chime.2"
+          },
+          "lines": [
+            "A fish swims into the setting sun. Three notes",
+            "ring out together.",
+            "Across the hall, stone grinds on stone."
+          ],
+          "then": [
+            {
+              "action": "flag",
+              "id": "chime.done",
+              "value": true
+            }
+          ]
+        },
+        {
+          "lines": [
+            "A fish swims into the setting sun. The stone is",
+            "silent, and the hall falls quiet."
+          ],
+          "then": [
+            {
+              "action": "flag",
+              "id": "chime.1",
+              "value": false
+            },
+            {
+              "action": "flag",
+              "id": "chime.2",
+              "value": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chime-slab",
+      "kind": "mod",
+      "model": "slab",
+      "stage": "stage:keepers",
+      "room": 4,
+      "position": {
+        "x": 2750,
+        "y": -800,
+        "z": -1900
+      },
+      "rotation": {
+        "x": 0,
+        "y": 90,
+        "z": 0
+      },
+      "collision": {
+        "radius": 180,
+        "height": 360,
+        "mode": "solid"
+      },
+      "when": {
+        "not_flag": "chime.done"
+      }
+    },
+    {
+      "id": "shrine-torch-1",
+      "actor": "game:torch",
+      "stage": "stage:keepers",
+      "room": 4,
+      "position": {
+        "x": 1450,
+        "y": -800,
+        "z": -1150
+      }
+    },
+    {
+      "id": "shrine-torch-2",
+      "actor": "game:torch",
+      "stage": "stage:keepers",
+      "room": 4,
+      "position": {
+        "x": 2350,
+        "y": -800,
+        "z": -1150
+      }
+    },
+    {
+      "id": "shrine-water",
+      "kind": "mod",
+      "model": "water",
+      "behaviour": "static",
+      "stage": "stage:keepers",
+      "room": 4,
+      "position": {
+        "x": 1900,
+        "y": -830,
+        "z": -1900
+      },
+      "scale": {
+        "x": 2,
+        "y": 1,
+        "z": 2
+      },
+      "collision": {
+        "mesh": "water"
+      }
+    },
+    {
+      "id": "basin",
+      "kind": "mod",
+      "model": "altar",
+      "stage": "stage:keepers",
+      "room": 5,
+      "position": {
+        "x": 1400,
+        "y": -800,
+        "z": -3400
+      },
+      "collision": {
+        "radius": 75,
+        "height": 100,
+        "mode": "solid"
+      },
+      "attention": {
+        "prompt": "check"
+      },
+      "talks": [
+        {
+          "when": {
+            "flag": "charms.5"
+          },
+          "lines": [
+            "Five charms hang on the wall. The way behind the",
+            "slab stands open."
+          ]
+        },
+        {
+          "when": {
+            "item": "item:keeper-charm",
+            "flag": "charms.4"
+          },
+          "lines": [
+            "You hang the fifth charm on its hook.",
+            "Behind the basin, the slab grinds aside."
+          ],
+          "then": [
+            {
+              "action": "take",
+              "id": "item:keeper-charm",
+              "count": 1
+            },
+            {
+              "action": "flag",
+              "id": "charms.5",
+              "value": true
+            }
+          ]
+        },
+        {
+          "when": {
+            "item": "item:keeper-charm",
+            "flag": "charms.3"
+          },
+          "lines": [
+            "You hang a charm on the fourth hook. One hook is",
+            "still bare."
+          ],
+          "then": [
+            {
+              "action": "take",
+              "id": "item:keeper-charm",
+              "count": 1
+            },
+            {
+              "action": "flag",
+              "id": "charms.4",
+              "value": true
+            }
+          ]
+        },
+        {
+          "when": {
+            "item": "item:keeper-charm",
+            "flag": "charms.2"
+          },
+          "lines": [
+            "You hang a charm on the third hook. Two are",
+            "still bare."
+          ],
+          "then": [
+            {
+              "action": "take",
+              "id": "item:keeper-charm",
+              "count": 1
+            },
+            {
+              "action": "flag",
+              "id": "charms.3",
+              "value": true
+            }
+          ]
+        },
+        {
+          "when": {
+            "item": "item:keeper-charm",
+            "flag": "charms.1"
+          },
+          "lines": [
+            "You hang a charm on the second hook. Three are",
+            "still bare."
+          ],
+          "then": [
+            {
+              "action": "take",
+              "id": "item:keeper-charm",
+              "count": 1
+            },
+            {
+              "action": "flag",
+              "id": "charms.2",
+              "value": true
+            }
+          ]
+        },
+        {
+          "when": {
+            "item": "item:keeper-charm"
+          },
+          "lines": [
+            "A stone basin, and five bare hooks on the wall.",
+            "You hang a Keeper's Charm on the first."
+          ],
+          "then": [
+            {
+              "action": "take",
+              "id": "item:keeper-charm",
+              "count": 1
+            },
+            {
+              "action": "flag",
+              "id": "charms.1",
+              "value": true
+            }
+          ]
+        },
+        {
+          "lines": [
+            "A stone basin, and five bare hooks on the wall.",
+            "Something small once hung on each."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "charm-slab",
+      "kind": "mod",
+      "model": "slab",
+      "stage": "stage:keepers",
+      "room": 5,
+      "position": {
+        "x": 1400,
+        "y": -800,
+        "z": -3950
+      },
+      "collision": {
+        "radius": 180,
+        "height": 360,
+        "mode": "solid"
+      },
+      "when": {
+        "not_flag": "charms.5"
+      }
+    },
+    {
+      "id": "mariner-altar",
+      "kind": "mod",
+      "model": "altar",
+      "stage": "stage:keepers",
+      "room": 5,
+      "position": {
+        "x": 1400,
+        "y": -800,
+        "z": -4200
+      },
+      "collision": {
+        "radius": 75,
+        "height": 100,
+        "mode": "solid"
+      },
+      "attention": {
+        "prompt": "check"
+      },
+      "talks": [
+        {
+          "when": {
+            "not_flag": "mariner.taken"
+          },
+          "lines": [
+            "A charm of knotted rope and shells lies here,",
+            "the Keepers' gift to all who sail."
+          ],
+          "then": [
+            {
+              "action": "give",
+              "id": "equipment:mariners-charm"
+            },
+            {
+              "action": "flag",
+              "id": "mariner.taken",
+              "value": true
+            }
+          ]
+        },
+        {
+          "lines": [
+            "The stone is bare. The Keepers' gift is yours."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seal-altar",
+      "kind": "mod",
+      "model": "altar",
+      "stage": "stage:keepers",
+      "room": 6,
+      "position": {
+        "x": 4800,
+        "y": -800,
+        "z": -1900
+      },
+      "rotation": {
+        "x": 0,
+        "y": -90,
+        "z": 0
+      },
+      "collision": {
+        "radius": 75,
+        "height": 100,
+        "mode": "solid"
+      },
+      "attention": {
+        "prompt": "check"
+      },
+      "talks": [
+        {
+          "when": {
+            "not_flag": "seal.taken"
+          },
+          "lines": [
+            "On the altar lies a stone seal with the Great",
+            "Fish cut into its face."
+          ],
+          "then": [
+            {
+              "action": "give",
+              "id": "item:keeper-seal",
+              "count": 1
+            },
+            {
+              "action": "flag",
+              "id": "seal.taken",
+              "value": true
+            }
+          ]
+        },
+        {
+          "lines": [
+            "The altar is bare. Something round once lay",
+            "here."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tablet",
+      "kind": "mod",
+      "model": "stone",
+      "stage": "stage:keepers",
+      "room": 6,
+      "position": {
+        "x": 4800,
+        "y": -800,
+        "z": -2350
+      },
+      "rotation": {
+        "x": 0,
+        "y": -90,
+        "z": 0
+      },
+      "collision": {
+        "radius": 60,
+        "height": 180,
+        "mode": "solid"
+      },
+      "attention": {
+        "prompt": "check"
+      },
+      "talks": [
+        {
+          "lines": [
+            "\"The Great Fish has gone to his second home, by",
+            "the Hero's grandmother. Take the Seal: under his",
+            "house lies an older hall.\""
+          ]
+        }
+      ],
+      "scale": {
+        "x": 1.4,
+        "y": 1.4,
+        "z": 1.4
+      }
+    },
+    {
+      "id": "chamber-water",
+      "kind": "mod",
+      "model": "water",
+      "behaviour": "static",
+      "stage": "stage:keepers",
+      "room": 6,
+      "position": {
+        "x": 3900,
+        "y": -830,
+        "z": -1900
+      },
+      "scale": {
+        "x": 3.5,
+        "y": 1,
+        "z": 4.5
+      },
+      "collision": {
+        "mesh": "water"
+      }
+    },
+    {
+      "id": "cellar-charm",
+      "actor": "pot",
+      "stage": "stage:keepers",
+      "room": 1,
+      "position": {
+        "x": -100,
+        "y": -800,
+        "z": -400
+      },
+      "broken_flag": "cellar-charm.broken",
+      "drops": [
+        {
+          "item": "item:keeper-charm",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "id": "loft-charm",
+      "actor": "crate",
+      "stage": "stage:keepers",
+      "room": 2,
+      "position": {
+        "x": 1300,
+        "y": -500,
+        "z": 250
+      },
+      "broken_flag": "loft-charm.broken",
+      "drops": [
+        {
+          "item": "item:keeper-charm",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "id": "tide-charm",
+      "actor": "barrel",
+      "stage": "stage:keepers",
+      "room": 3,
+      "position": {
+        "x": 150,
+        "y": -800,
+        "z": -1650
+      },
+      "broken_flag": "tide-charm.broken",
+      "drops": [
+        {
+          "item": "item:keeper-charm",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "id": "grave-1",
+      "kind": "mod",
+      "model": "stone",
+      "stage": "sea",
+      "room": 23,
+      "position": {
+        "x": -203880,
+        "y": 28,
+        "z": 2650
+      },
+      "rotation": {
+        "x": 0,
+        "y": -135,
+        "z": 0
+      },
+      "collision": {
+        "radius": 45,
+        "height": 130,
+        "mode": "solid"
+      },
+      "attention": {
+        "prompt": "check"
+      },
+      "lines": [
+        "Here rests Oru, who sang to the Great Fish at",
+        "dawn."
+      ]
+    },
+    {
+      "id": "grave-2",
+      "kind": "mod",
+      "model": "stone",
+      "stage": "sea",
+      "room": 23,
+      "position": {
+        "x": -203770,
+        "y": 40,
+        "z": 2650
+      },
+      "rotation": {
+        "x": 0,
+        "y": -135,
+        "z": 0
+      },
+      "collision": {
+        "radius": 45,
+        "height": 130,
+        "mode": "solid"
+      },
+      "attention": {
+        "prompt": "check"
+      },
+      "lines": [
+        "Here rests Nelle, who sang to the Great Fish at",
+        "noon."
+      ]
+    },
+    {
+      "id": "grave-3",
+      "kind": "mod",
+      "model": "stone",
+      "stage": "sea",
+      "room": 23,
+      "position": {
+        "x": -203660,
+        "y": 52,
+        "z": 2650
+      },
+      "rotation": {
+        "x": 0,
+        "y": -135,
+        "z": 0
+      },
+      "collision": {
+        "radius": 45,
+        "height": 130,
+        "mode": "solid"
+      },
+      "attention": {
+        "prompt": "check"
+      },
+      "lines": [
+        "Here rests Pim, who sang to the Great Fish at",
+        "dusk."
+      ]
+    },
+    {
+      "id": "house-charm",
+      "actor": "pot",
+      "stage": "sea",
+      "room": 23,
+      "position": {
+        "x": -203720,
+        "y": 52,
+        "z": 2880
+      },
+      "broken_flag": "house-charm.broken",
+      "drops": [
+        {
+          "item": "item:keeper-charm",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "id": "grave-charm",
+      "actor": "pot",
+      "stage": "sea",
+      "room": 23,
+      "position": {
+        "x": -203930,
+        "y": 24,
+        "z": 2560
+      },
+      "broken_flag": "grave-charm.broken",
+      "drops": [
+        {
+          "item": "item:keeper-charm",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": "keeper-charm",
+      "name": "Keeper's Charm",
+      "description": "A little stone fish on a cord. The Keepers hung\none for each of their houses.",
+      "icon": "assets/keeper_charm.png",
+      "stack": 5
+    },
+    {
+      "id": "keeper-seal",
+      "name": "Keeper's Seal",
+      "description": "A stone seal with the Great Fish cut into its\nface. It once closed a hall of the Keepers.",
+      "icon": "assets/keeper_seal.png",
+      "held_model": "seal",
+      "hold_up": true
+    }
+  ]
+}

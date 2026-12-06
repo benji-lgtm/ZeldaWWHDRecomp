@@ -1436,6 +1436,11 @@ given once; giving it again (or after it is finished) changes nothing. It takes 
 and `take` can't take a chart. This action works in an actor's `then`, a talk's `then` and a
 scene's final `end.then`.
 
+`{"action": "give", "id": "equipment:mariners-charm"}` gives Link a piece of the port's gear
+(the slugs of [Equipment](equipment.md): shields, tunics and the passive upgrades). It is given
+once: gear Link already owns stays as it is and the action still succeeds. It takes no `count`,
+and `take` can't take gear. A notice says what Link got. It is the same `then` list as above.
+
 `{"action":"quest_done","id":"lantern"}` completes a quest declared in the
 same manifest. It gives the declared reward once, marks the quest done in the
 notebook, and clears its tracking selection. Completing an already completed
