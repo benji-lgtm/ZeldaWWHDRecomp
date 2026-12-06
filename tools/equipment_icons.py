@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Draws the six upgrade icons (runtime/assets/equipment/<slug>.png, 128x128) from plain shapes.
+"""Draws the six upgrade icons (runtime/assets/equipment/<slug>.png, 128x128) from plain shapes, and makes the
+tunic icons from the user's own pictures (their plain background cut away, the tunic centred and shrunk).
 
-Original drawings: nothing is taken from the game. Run again after changing a shape:
+Original drawings and the user's pictures: nothing is taken from the game.
     python3 tools/equipment_icons.py
+    python3 tools/equipment_icons.py zora-tunic=blue.png royal-tunic=yellow.png dark-heros-tunic=black.png
 """
 import math
 import os
@@ -98,9 +100,41 @@ ICONS = {
     "mariners-charm": charm,
 }
 
+def from_picture(path):
+    """The picture's background (the plain colour at its corners, flooded in from the edges) made transparent,
+    the rest cropped, centred square with a little padding and shrunk to OUT."""
+    from collections import deque
+    im = Image.open(path).convert("RGBA")
+    w, h = im.size
+    px = im.load()
+    bg = px[0, 0]
+    near = lambda c: sum(abs(c[i] - bg[i]) for i in range(3)) <= 60
+    seen = bytearray(w * h)
+    todo = deque((x, y) for x in range(w) for y in (0, h - 1)) + deque((x, y) for y in range(h) for x in (0, w - 1))
+    while todo:
+        x, y = todo.popleft()
+        if not (0 <= x < w and 0 <= y < h) or seen[y * w + x] or not near(px[x, y]):
+            continue
+        seen[y * w + x] = 1
+        px[x, y] = (0, 0, 0, 0)
+        todo.extend(((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)))
+    im = im.crop(im.getbbox())
+    side = int(max(im.size) * 1.08)
+    sq = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    sq.alpha_composite(im, ((side - im.size[0]) // 2, (side - im.size[1]) // 2))
+    return sq.resize((OUT, OUT), Image.LANCZOS)
+
+
 if __name__ == "__main__":
+    import sys
     out = os.path.join(os.path.dirname(__file__), "..", "runtime", "assets", "equipment")
     os.makedirs(out, exist_ok=True)
+    if sys.argv[1:]:
+        for arg in sys.argv[1:]:
+            slug, path = arg.split("=", 1)
+            from_picture(path).save(os.path.join(out, slug + ".png"))
+            print(slug)
+        sys.exit(0)
     for slug, draw in ICONS.items():
         draw().resize((OUT, OUT), Image.LANCZOS).save(os.path.join(out, slug + ".png"))
         print(slug)

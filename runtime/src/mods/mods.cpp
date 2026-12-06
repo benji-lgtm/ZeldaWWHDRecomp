@@ -109,7 +109,7 @@ std::atomic<bool> g_scenes{env_on("WWHD_MOD_FAST_SCENES")};
 // records what the game asked for, the per-step tick follows the ramp, and the authored rate goes
 // back when the boost ends. An entry the game overwrote itself is dropped, so the mod never fights
 // the game for a field it owns.
-std::atomic<float> g_run_bonus{1.f};  // the Pegasus Boots (set_run_bonus), with the boost's ramp below
+std::atomic<float> g_run_bonus{1.f};  // the Pegasus Boots / Zora Tunic (set_run_bonus), with the boost's ramp below
 struct AnimCtrl { uint32_t ctrl; float authored, written; };
 AnimCtrl g_anim[4];
 int g_anim_n = 0;
@@ -464,7 +464,7 @@ void move_swim_effect(Cpu* c, uint32_t link) {
 // procedure starts; apply_anim_ramp keeps a running one in step while the ramp moves.
 extern "C" void hook_023DE788(Cpu* c) {
     const uint32_t proc = ld32(c->r[3] + 0x65F0);
-    const float bonus = proc == kProcMove ? g_run_bonus.load(std::memory_order_relaxed) : 1.f;
+    const float bonus = is_move_proc(proc) ? g_run_bonus.load(std::memory_order_relaxed) : 1.f;  // boots or Zora Tunic
     const float factor = animation_factor(g_move_ramp.load(std::memory_order_relaxed)) * bonus;
     if (factor != 1.f && (move_speed() || bonus != 1.f) && is_move_proc(proc)) {
         anim_scale(c->r[4], (float)c->f[1].ps0, factor);

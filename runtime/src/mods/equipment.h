@@ -72,9 +72,10 @@ inline std::string describe(Mod m, const ModValue& v) {
 // kEvent: a game event bit (0xHHLL: save byte 0x624 + HH, mask LL); kGameSlot: the inventory slot `value` is not
 // empty (dSv_player_item_c, cheats.cpp's numbering: 5 boomerang, 12 bow); kOwns: owns gear `value`; kNotOwned: does
 // not own it (unique gear not yet had); kMerchant: merchant connection `value`; kQuest: notebook quest key `value`
-// (story_notebook_list.h quest_key) is done; kDungeon: dungeon `value`'s boss is beaten (Dungeon below).
+// (story_notebook_list.h quest_key) is done; kDungeon: dungeon `value`'s boss is beaten (Dungeon below); kPearl: the
+// pearl `value` is had (Pearl below).
 struct Condition {
-    enum Kind : uint8_t { kEvent, kGameSlot, kOwns, kNotOwned, kMerchant, kQuest, kDungeon } kind;
+    enum Kind : uint8_t { kEvent, kGameSlot, kOwns, kNotOwned, kMerchant, kQuest, kDungeon, kPearl } kind;
     uint16_t value;
 };
 
@@ -83,13 +84,16 @@ struct Condition {
 // is the Helmaroc King
 enum Dungeon : uint16_t { kForsakenFortress = 1, kDragonRoostCavern, kForbiddenWoods, kTowerOfTheGods, kEarthTemple, kWindTemple };
 // merchant connections (Flag::kMerchant numbers; set by the merchant jobs)
-enum Merchant : uint8_t { kBombIslandMerchant = 1, kMotherChildMerchant = 2 };
+enum Merchant : uint8_t { kBombIslandMerchant = 1, kMotherChildMerchant = 2, kGreatfishMerchant = 3 };
+// the pearls, as the save's pearl bits (dSv_player_collect_c +0xBF) number them
+enum Pearl : uint16_t { kNayrusPearl = 0, kDinsPearl = 1, kFaroresPearl = 2 };
 
 struct Facts {
     uint8_t shields_had = 0;    // collection bits: 1 Hero's Shield, 2 Mirror Shield
     uint8_t shield_worn = 0xFF;  // carried shield item: 0x3B Hero's, 0x3C Mirror, 0xFF none
     bool heros_clothes = false;  // event 0x2A80
     bool goron_tunic = false;    // the Heat tunic's red tunic item
+    uint8_t pearls = 0;          // the pearl bits (kPearl)
     std::function<bool(uint16_t)> event;  // a game event bit (kEvent)
     std::function<bool(int)> slot;        // an inventory slot holds an item (kGameSlot)
     std::function<bool(int)> dungeon;     // a dungeon's boss is beaten (kDungeon)
@@ -115,8 +119,8 @@ inline const std::vector<Entry>& registry() {
     using C = Condition;
     static const std::vector<Entry> kAll = {
         {Id::kHerosShield, Category::kShield, "heros-shield", "Hero's Shield", "Link's family shield.", "item:0x3B", true, kHerosShieldItem, 0, {}},
-        {Id::kHylianShield, Category::kShield, "hylian-shield", "Hylian Shield", "A sturdy shield of the old kingdom.",
-         "equipment/hylian-shield.png", false, kHerosShieldItem, 0, {}, 250, "Zunari"},
+        {Id::kHylianShield, Category::kShield, "hylian-shield", "Hylian Shield", "A sturdy shield bearing the crest of\nHyrule. It lets you recover more quickly\nafter blocking enemy attacks.",
+         "equipment/hylian-shield.png", false, kHerosShieldItem, 0, {C{C::kOwns, uint16_t(Id::kHerosShield)}}, 250, "Zunari"},
         {Id::kMirrorShield, Category::kShield, "mirror-shield", "Mirror Shield", "It throws light back where it came\nfrom.",
          "item:0x3C", true, kMirrorShieldItem, 0, {}},
         {Id::kHerosTunic, Category::kTunic, "heros-tunic", "Hero's Tunic", "The green clothes of the hero of legend.",
@@ -125,11 +129,12 @@ inline const std::vector<Entry>& registry() {
          "story:heat-tunic/pajamas", true, 0, 0, {}},
         {Id::kGoronTunic, Category::kTunic, "goron-tunic", "Heat Tunic", "A red tunic woven by the Rito. It keeps\nthe volcano's heat off Link.",
          "story:heat-tunic/heat-tunic", true, 0, 0, {}},
-        {Id::kZoraTunic, Category::kTunic, "zora-tunic", "Zora Tunic", "A blue tunic made for the deep sea.",
-         "equipment/zora-tunic.png", false, 0, 0x2E5FD0, {}, 600, "Zunari"},
-        {Id::kRoyalTunic, Category::kTunic, "royal-tunic", "Royal Tunic", "A tunic in the old royal family's colours.",
-         "equipment/royal-tunic.png", false, 0, 0x6A3FA8, {}},
-        {Id::kDarkHerosTunic, Category::kTunic, "dark-heros-tunic", "Dark Hero's Tunic", "The hero's clothes, dyed black.",
+        {Id::kZoraTunic, Category::kTunic, "zora-tunic", "Zora Tunic", "A mysterious blue garment that allows\nyou to swim faster and remain in the\nwater longer.",
+         "equipment/zora-tunic.png", false, 0, 0x2E5FD0, {C{C::kPearl, kNayrusPearl}, C{C::kMerchant, kGreatfishMerchant}},
+         600, "Zunari"},
+        {Id::kRoyalTunic, Category::kTunic, "royal-tunic", "Royal Tunic", "A golden garment said to bring good\nfortune to its wearer. Enemies and\nobjects may yield additional spoils.",
+         "equipment/royal-tunic.png", false, 0, 0xE8B828, {C{C::kDungeon, kTowerOfTheGods}}, 300, "the Auction House (starting bid)"},
+        {Id::kDarkHerosTunic, Category::kTunic, "dark-heros-tunic", "Dark Hero's Tunic", "A shadowy garment that grants great\noffensive power at a terrible cost. Your\nsword strikes harder, but so do your\nenemies.",
          "equipment/dark-heros-tunic.png", false, 0, 0x2A2A30, {C{C::kOwns, uint16_t(Id::kHerosTunic)}}},
         // the permanent upgrades (job 2): always on once owned, no slot
         {Id::kHerosScabbard, Category::kPassive, "heros-scabbard", "Hero's Scabbard",
@@ -196,6 +201,7 @@ inline bool met(const Condition& c, const story_mail::Book& b, const Facts& f) {
         case Condition::kMerchant: return flag(b, Flag::kMerchant, uint8_t(c.value));
         case Condition::kQuest: return b.get(story_mail::kRecordQuest, c.value) == 255;
         case Condition::kDungeon: return f.dungeon && f.dungeon(c.value);
+        case Condition::kPearl: return c.value < 8 && (f.pearls >> c.value & 1);
     }
     return false;
 }
@@ -336,6 +342,17 @@ inline const UpgradeEffect kUpgradeEffects[] = {
     {Id::kMarinersCharm, Mod::kSalvageVisibility, {1, 1}},     // the salvage lights
 };
 
+// ---- the worn shield's and tunic's effects (job 3): registered with the upgrades; active only while worn ----
+inline const UpgradeEffect kGearEffects[] = {
+    {Id::kHylianShield, Mod::kBlockKnockback, {0.60f, 0}},   // the slide back after a blocked hit
+    {Id::kHylianShield, Mod::kBlockRecovery, {0.60f, 0}},    // the time before Link can act again after it
+    {Id::kZoraTunic, Mod::kSwimSpeed, {1.20f, 0}},           // ordinary swimming (procSwimMove), on top of other mods
+    {Id::kZoraTunic, Mod::kSwimEndurance, {2.0f, 0}},        // the air meter drains half as fast
+    {Id::kRoyalTunic, Mod::kLootDuplication, {1, 0.5f}},     // an ordinary drop: one more copy, half the time
+    {Id::kDarkHerosTunic, Mod::kSwordDamage, {1.5f, 0}},     // Link's sword hits
+    {Id::kDarkHerosTunic, Mod::kIncomingDamage, {2.0f, 0}},  // every hit Link takes (setDamagePoint)
+};
+
 // whole-number game values scaled by a fraction: rounded up, the difference carried to the next use, so over many
 // uses the total is exactly value x scale (2 x 1.3: 3, 3, 2, 3, 2 ... 2.6 a shot; a cost of 1 x 0.75: 1, 1, 1, 0).
 struct Carry {
@@ -360,7 +377,8 @@ void install(void (*original)(Cpu*, uint32_t), void (*replace)(uint32_t addr, vo
 void set_shield_model(const std::string& archive);
 // story_store's progress-loaded callback (a Quest Log loaded): the shield model is let go and loaded again
 void progress_loaded();
-// the Pegasus Boots' factor for Link's move this step (1: not owned, or not ordinary running; mods/link_move_hooks.cpp)
+// Link's move factor from gear this step (mods/link_move_hooks.cpp): the Pegasus Boots' when running, the Zora Tunic's
+// when swimming (procSwimMove), otherwise 1
 float run_bonus(uint32_t link);
 // interp.cpp, once per full logic step after the Heat tunic's service
 void service(Cpu* c);

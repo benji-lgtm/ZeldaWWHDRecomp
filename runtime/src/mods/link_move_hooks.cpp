@@ -14,7 +14,7 @@ extern "C" void f_02416230_orig(Cpu* c);  // daPy_lk_c::setNormalSpeedF
 extern "C" void site_023FD39C(Cpu* c) {
     constexpr uint32_t kLinkSpeed = 0x33C;  // fopAc_ac_c::speed
     const uint32_t link = c->r[4] - kLinkSpeed;  // the vector argument is &Link->speed
-    const float bonus = equipment::run_bonus(link);  // the Pegasus Boots (equipment.h): 1 unless owned and running
+    const float bonus = equipment::run_bonus(link);  // the Pegasus Boots running, the Zora Tunic swimming (equipment.h)
     mods::set_run_bonus(bonus);
     const float factor = mods::link_move_factor(link) * bonus;
     mods::move_start_effect(c, link);

@@ -66,11 +66,13 @@ In play it is loaded once worn and drawn in place of Link's shield model (`daPy_
 
 `tools/story_mods/prepare_equipment_model.py` makes the GLB from a source model and its base-colour texture: the
 texture flattened to a few clear colours (the cel look), one mesh, sized and turned to Link's shield frame. The values
-that match the worn Hero's Shield, found in game (on his back and in his hand), a little larger than it:
+that match the worn Hero's Shield, found in game, a little larger than it. Checked in job 3: the face (blue, the crest,
+the Triforce) outward on his back and towards the enemy when blocking; job 1's `--rotate 180,0,0` had the wooden back
+outward in both:
 
 ```
 prepare_equipment_model.py --source HylianShield.fbx --texture Shield_BaseColor.png --out hylian-shield.glb \
-    --rotate 180,0,0 --height 0.55 --offset 0,0.10,-0.04
+    --rotate 0,180,0 --height 0.55 --offset 0,0.10,-0.04
 ```
 
 ## The permanent upgrades (job 2)
@@ -101,6 +103,34 @@ Shop data for the later jobs: each entry's `price`, `source` and `needs` (`Condi
 boss bit; `kMerchant` the merchant connections `kBombIslandMerchant`, `kMotherChildMerchant`). Grant with
 `equipment::grant(Id::kPegasusBoots, "Zunari")` after the purchase.
 
+## The shields and tunics (job 3)
+
+Each effect is in `kGearEffects` (`equipment.h`), registered once at start-up with the upgrades; `active()` counts a
+shield or tunic only while it is worn, so switching takes the old piece's effect away at once and nothing compounds.
+
+| Piece | Effect | Where | In game |
+|---|---|---|---|
+| Hylian Shield | a blocked hit's slide: its time x0.6 and its length about x0.6 (the slide keeps its starting speed, +5% measured, and slows 1/0.6 as fast); unblocked hits, the stagger some blocks add, and the Mirror Shield untouched | `procGuardSlip_init` 023FA1B8 and `procCrouchDefenseSlip_init` 023F9F40, which only a hit `checkSuccessGuard` passed reaches: mNormalSpeed +0x6A14 and its decay steps +0x69FC / +0x6A00 | checked (Bokoblin hits, lock-on + ZR): 11 -> 7 steps, about 35 -> 19 units |
+| Zora Tunic | ordinary swimming (procSwimMove 0x37) x1.2, not in an event; the swim timer drains half as fast | the movement site `posMoveFromFootPos` with the boots (`run_bonus`), the stroke clips through `setFrameCtrl`; the air meter (g_dComIfG_gameInfo +0x5B4C) given back every other point it loses, polled each step | checked: swim speed x1.20 (297 vs 247, 311 vs 257 units per 16 steps), the timer 24 instead of 48 per 48 steps; running unchanged (270, 232 both) |
+| Royal Tunic | a rolled ordinary drop (hearts, rupees, magic, bombs, arrows, Joy Pendants, spoils 0x45-0x4B; no item bit) gets one more copy half the time, from enemies and breakables | `fopAcM_fastCreateItem2` 025D7F20 called by `createItemFromTable` (025D85B8, 025D84D8: pots, grass, breakables) and `fopAcM_fastCreateItem` 025D8AB0 called by `createIball` (025D97A8, 025D983C: enemies); the copy is one more call of the game's own function under a guard, so it never rolls again | checked: 88 of 185 drops copied (47.6%); 100 drops gave +118 rupees worn, +83 not; one-time drops (an item bit) not copied; owned but not worn: no copies |
+| Dark Hero's Tunic | Link's sword hits x1.5 (after Elixir Soup's x2, before an enemy's immunities), the remainder carried (1: 2, 1, 2 ...; 2: 3; 4: 6), once per hit; every hit Link takes x2 | `powerCheck` 02518DB0 for Link's three cut colliders (+0x7B1C, AtType 2), so never the boomerang (also the Golden Boomerang's sword-type call), arrows, bombs or other weapons; `setDamagePoint` for the damage taken | checked: Bokoblin 5 -> 2 -> -1 (3 a hit; 5 -> 3 -> 1 -> -1 without), a finishing cut 4 -> 6, Hero's Sword 1 -> 2, 1; a hit on Link 1 -> 2 quarters |
+
+Order and stacking: sword power, then Elixir Soup x2 (the game's), then the Dark Hero's x1.5, then the enemy's own
+immunities; the project has no difficulty modes that scale damage and the combat overhaul changes no damage numbers,
+so nothing else multiplies. Damage taken: the hit, then every worn piece's `kIncomingDamage` (the Dark Hero's x2)
+multiplied, a quarter heart at least. Future potions add their own effect the same way and multiply with these.
+A few bosses read the hit's damage their own way after `powerCheck`, so they take the sword bonus too.
+
+Tunic looks are one colour each through `link_appearance` (Zora 2E5FD0, Royal E8B828, Dark 2A2A30), the tunic and hat
+together with the game's own shading; no second fabric colour or red trim. Icons: `runtime/assets/equipment/
+{zora,royal,dark-heros}-tunic.png`, the user's pictures cut out by `tools/equipment_icons.py`.
+
+Future acquisition (`needs`, `price`, `source` in the registry; the merchant, auction and chest jobs call
+`equipment::grant(Id, source)`): Hylian Shield, Zunari 250, after the Hero's Shield; Zora Tunic, Zunari 600, Nayru's
+Pearl and the Greatfish Isle merchant connection (`set_flag(Flag::kMerchant, kGreatfishMerchant)`); Royal Tunic,
+the Auction House from 300, after the Tower of the Gods; Dark Hero's Tunic, a chest in the Diamond Steppe chamber
+(`grant(Id::kDarkHerosTunic, "Diamond Steppe")` from the chest's open hook).
+
 ## Test aids
 
 `WWHD_TEST_EQUIPMENT_GRANT=slug,...`, `WWHD_TEST_EQUIPMENT_EQUIP=slug,...` (once Link is in play, after `WWHD_TEST_EQUIPMENT_DELAY=<steps>`),
@@ -110,6 +140,10 @@ a granted piece back), `WWHD_TEST_EQUIPMENT_SPEND=<n>` (1 magic a step through t
 `WWHD_TEST_EQUIPMENT_TRACE=<n>` (Link every n steps: procedure, position, run speed, magic; Golden Boomerang hits),
 `WWHD_TEST_EQUIPMENT_SPAWN=<process>:<params>,...` (hex; enemies in front of Link, their health logged as it changes;
 use the variants' parameters from `story_enemy_variants.h`, e.g. `BD:FFFFFF04` a Bokoblin, `CE:FF000000` a green ChuChu).
+`WWHD_TEST_EQUIPMENT_DROPS=<table>:<count>` (the game's createItemFromTable beside Link every 4 steps: the Royal
+Tunic's sample, its count logged), `WWHD_TEST_EQUIPMENT_TRACE` also logs sword hits, blocked hits and each block
+slide's steps and length, the drops, and the air meter and rupees in the trace line. Test keys: lock-on is LeftShift,
+shield up is LeftShift+C (ZR while locked on).
 `WWHD_TEST_EQUIPMENT_X_ITEM=<slot>` (the item in save slot <slot>, e.g. 12 the bow, on all three item buttons,
 arrows refilled to 10), `WWHD_TEST_EQUIPMENT_CRANE_UP=1` (starts the treasure pull once the salvage rope is 60 long).
 In a test run the boomerang is the L key with the jump mod's default mapping: one press aims, a second throws. The page's data is logged as `[equip] page:`.

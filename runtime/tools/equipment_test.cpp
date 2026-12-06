@@ -320,6 +320,65 @@ int main() {
         assert(fx.total(Mod::kMoveSpeed, [](Id) { return false; }).neutral());
     }
 
+    // the shields and tunics (job 3): each effect counts only while its piece is worn; a switch takes it away
+    {
+        Area a;
+        Book b = a.book();
+        Facts f;
+        f.shields_had = 3, f.shield_worn = kHerosShieldItem, f.heros_clothes = true;
+        Effects fx;
+        for (const UpgradeEffect& u : kGearEffects) fx.add(u.id, u.mod, u.value);
+        for (const UpgradeEffect& u : kUpgradeEffects) fx.add(u.id, u.mod, u.value);
+        auto on = [&](Id id) { return active(b, f, Id::kHerosTunic, id); };
+        for (Mod m : {Mod::kBlockKnockback, Mod::kSwimSpeed, Mod::kSwordDamage, Mod::kIncomingDamage, Mod::kLootDuplication})
+            assert(fx.total(m, on).neutral());  // only original gear: nothing changes
+        for (Id id : {Id::kHylianShield, Id::kZoraTunic, Id::kRoyalTunic, Id::kDarkHerosTunic}) {
+            assert(!owns(b, f, id) && grant(b, f, id) == Grant::kGranted);
+            assert(std::strncmp(find(id)->icon, "equipment/", 10) == 0);
+        }
+        assert(fx.total(Mod::kBlockKnockback, on).neutral());  // owned is not worn
+        assert(remember_worn(b, Id::kHylianShield) == Equip::kOk && shield_worn(b, f) == Id::kHylianShield);
+        assert(fx.total(Mod::kBlockKnockback, on).scale == 0.60f && fx.total(Mod::kBlockRecovery, on).scale == 0.60f);
+        f.shield_worn = kMirrorShieldItem;  // the Mirror Shield: no Hylian blocking, and the Hero's Shield still owned
+        assert(fx.total(Mod::kBlockKnockback, on).neutral() && owns(b, f, Id::kHerosShield) && owns(b, f, Id::kHylianShield));
+        assert(remember_worn(b, Id::kDarkHerosTunic) == Equip::kOk);
+        assert(fx.total(Mod::kSwordDamage, on).scale == 1.5f && fx.total(Mod::kIncomingDamage, on).scale == 2.0f);
+        assert(scale_damage(-1, fx.total(Mod::kIncomingDamage, on)) == -2 && scale_damage(4, fx.total(Mod::kIncomingDamage, on)) == 4);
+        assert(remember_worn(b, Id::kZoraTunic) == Equip::kOk);  // a switch: the Dark Hero's effects gone at once
+        assert(fx.total(Mod::kIncomingDamage, on).neutral() && fx.total(Mod::kSwordDamage, on).neutral());
+        assert(fx.total(Mod::kSwimSpeed, on).scale == 1.20f && fx.total(Mod::kSwimEndurance, on).scale == 2.0f);
+        assert(remember_worn(b, Id::kRoyalTunic) == Equip::kOk && fx.total(Mod::kLootDuplication, on).add == 0.5f);
+        assert(remember_worn(b, Id::kHerosTunic) == Equip::kOk && tunic_worn(b, f, Id::kHerosTunic) == Id::kHerosTunic);
+        assert(fx.total(Mod::kLootDuplication, on).neutral() && owns(b, f, Id::kRoyalTunic));
+        // the sword bonus on whole damage: 1.5 over many hits, the first rounded up
+        Carry sword;
+        int total = 0;
+        for (int i = 0; i < 100; ++i) total += sword.apply(1, 1.5f);
+        assert(total == 150);
+        // the future shop and auction data: who offers it and when
+        {
+            Area a2;
+            Book b2 = a2.book();
+            Facts g;
+            bool bosses[7] = {};
+            g.dungeon = [&](int n) { return n >= 1 && n <= 6 && bosses[n]; };
+            assert(!can_acquire(b2, g, Id::kHylianShield));
+            g.shields_had = 1;
+            assert(can_acquire(b2, g, Id::kHylianShield));  // after the Hero's Shield
+            assert(!can_acquire(b2, g, Id::kZoraTunic));
+            g.pearls = 1 << kNayrusPearl;
+            assert(!can_acquire(b2, g, Id::kZoraTunic));  // the Greatfish Isle merchant too
+            assert(set_flag(b2, Flag::kMerchant, kGreatfishMerchant) && can_acquire(b2, g, Id::kZoraTunic));
+            assert(!can_acquire(b2, g, Id::kRoyalTunic));
+            bosses[kTowerOfTheGods] = true;
+            assert(can_acquire(b2, g, Id::kRoyalTunic) && find(Id::kRoyalTunic)->price == 300);
+            assert(find(Id::kDarkHerosTunic)->price == 0);  // a hidden chamber's chest, not sold
+        }
+        // the future shop and auction data
+        assert(find(Id::kHylianShield)->price == 250 && find(Id::kZoraTunic)->price == 600);
+        assert(std::string(find(Id::kHylianShield)->source) == "Zunari" && std::string(find(Id::kZoraTunic)->source) == "Zunari");
+    }
+
     std::puts("equipment_test: ok");
     return 0;
 }

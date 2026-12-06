@@ -17,6 +17,7 @@
 #include <atomic>
 #include <cstdlib>
 #include <cstring>
+#include <random>
 #include <unordered_map>
 #include <vector>
 
@@ -69,6 +70,7 @@ Facts facts() {
     f.shield_worn = ld8(save + kSelectShield);
     f.heros_clothes = event(save, kHeroClothesEvent);
     f.goron_tunic = heat_tunic::enabled() && heat_tunic::owns(heat_tunic::Outfit::kHeat);
+    f.pearls = ld8(save + 0xBF) & 7;  // dSv_player_collect_c pearls (game_progress.h GP_PEARLS)
     f.event = [save](uint16_t e) { return event(save, e); };
     f.slot = [save](int s) { return s >= 0 && unsigned(s) < kSlots && ld8(save + kItems + s) != 0xFF; };
     // the dungeon's boss bit (dSv_memBit_c mDungeonItem bit 3), with the working copy of the stage in play
@@ -194,7 +196,7 @@ const uint32_t kSingleMoveAnime = GC(0x023E0A04);    // daPy_lk_c::setSingleMove
 const uint32_t kCutTurnChargeAnime = GC(0x023ED9B4);  // its return address in procCutTurnCharge_init
 const uint32_t kArrowShapeMaterial = GC(0x020526A8);  // daArrow_c::setDrawShapeMaterial: the arrow kind's attack set
 constexpr uint32_t kProcOffset = 0x65F0, kSpinCounter = 0x6916;  // daPy_lk_c: mCurProc, mProcVar0 (s16)
-constexpr uint32_t kProcMove = 0x06;
+constexpr uint32_t kProcMove = 0x06, kProcSwimMove = 0x37;
 constexpr uint32_t kArrowKind = 0x71D, kArrowOwnerFlag = 0x3AC, kArrowAtp = 0x4B8 + 0x14;  // daArrow_c; its Cps atp
 Carry g_arrow_carry;
 const uint32_t kMagicGauge = GC(0x0259B698);  // the meter's magic gauge: applies play+0x5B60 (pending magic) to the save
@@ -565,6 +567,112 @@ void test_aids(Cpu* c) {
 }
 }  // namespace
 
+// ---- the Hylian Shield (job 3): a blocked hit's slide. changeDamageProc (023FA578) sends a hit that
+// checkSuccessGuard passed, and only that, to procGuardSlip_init (023FA1B8; crouching, procCrouchDefenseSlip_init
+// 023F9F40). They set the slide speed (mNormalSpeed +0x6A14, from the hit's vector) and its decay, which procGuardSlip
+// runs (cLib_addCalc(&speed, 0, +0x69F8 scale, +0x69FC max step, +0x6A00 min step)) until the speed is small: so the
+// slide's length and its time are both set here; the stagger some hits add after it (+0x69C0) is left as the game rolls. Scaled after the game's own init, for the shield worn now.
+constexpr uint32_t kGuardSlipInit = 0x023FA1B8, kCrouchSlipInit = 0x023F9F40;
+constexpr uint32_t kSlideSpeed = 0x6A14, kSlideScale = 0x69F8, kSlideMaxStep = 0x69FC, kSlideMinStep = 0x6A00;
+uint32_t g_slip_proc = 0;  // the proc the last slide init set (for the trace)
+void guard_slip(Cpu* c, uint32_t fn) {
+    const uint32_t link = c->r[3];
+    g_original(c, fn);
+    if (link == ld32(kPlayer)) g_slip_proc = ld32(link + kProcOffset);
+    if (!ready() || link != ld32(kPlayer)) return;
+    const float knock = modifier(Mod::kBlockKnockback).scale, recover = modifier(Mod::kBlockRecovery).scale;
+    if (knock == 1 && recover == 1) return;
+    auto scale = [&](uint32_t off, float k) { st32(link + off, f32_as_u32(u32_as_f32(ld32(link + off)) * k)); };
+    const float before = u32_as_f32(ld32(link + kSlideSpeed));
+    // The slide slows by a near-constant step (seen: 10.6 at first, steps 0.30..1.12, its proportional half always the
+    // larger, so the max step decides): time = speed / step, distance = speed^2 / (2 step). The knockback (distance)
+    // x knock and the recovery (time) x recover: speed x knock/recover, step x knock/recover^2 (0.6 and 0.6: the
+    // same speed, a step 1/0.6 larger).
+    // measured (Bokoblin hits on the Hero's Shield, 10.6 at first): 11 steps and ~36 units; with these exact
+    // factors 7 steps but ~17 units (the slide's end isn't purely the step's), so the speed is given back 5% (kTune)
+    constexpr float kTune = 1.05f;
+    scale(kSlideSpeed, knock / recover * (knock < 1 ? kTune : 1.0f));
+    scale(kSlideMaxStep, knock / (recover * recover)), scale(kSlideMinStep, knock / (recover * recover));
+    if (boom_trace())
+        LOG("[equip] blocked hit: slide %.2f -> %.2f (decay scale %.3f, steps %.2f..%.2f)", double(before),
+            double(u32_as_f32(ld32(link + kSlideSpeed))), double(u32_as_f32(ld32(link + kSlideScale))),
+            double(u32_as_f32(ld32(link + kSlideMinStep))), double(u32_as_f32(ld32(link + kSlideMaxStep))));
+}
+void guard_slip_init(Cpu* c) { guard_slip(c, kGuardSlipInit); }
+void crouch_slip_init(Cpu* c) { guard_slip(c, kCrouchSlipInit); }
+
+// ---- the Dark Hero's Tunic (job 3): Link's sword hits. at_power_check (powerCheck 02518DB0, d_cc_uty) copies a
+// collider's attack power into the hit (dCcU_AtInfo +8) once, after the sword's own power and Elixir Soup's doubling
+// (setAtParam) and before an enemy's immunities zero it (cc_at_check) or a boss reads it its own way. Only Link's
+// own sword colliders (his three cut spheres, daPy_lk_c +0x7B1C, AtType 2) count: never the boomerang (its own
+// actor, also type 2 in the Golden Boomerang's call), arrows, bombs or other weapons.
+constexpr uint32_t kPowerCheck = 0x02518DB0, kCutColliders = 0x7B1C, kCutColliderSize = 0x138;
+Carry g_sword_carry;  // 1 x 1.5: 2, 1, 2, 1 ... (rounded up first, the remainder carried)
+void power_check(Cpu* c) {
+    const uint32_t info = c->r[3];
+    g_original(c, kPowerCheck);
+    const uint32_t link = ld32(kPlayer), col = ld32(info);
+    if (!ready() || !link || ld32(info + 4) != link || ld32(col + kAtType) != kSwordType) return;
+    if (col < link + kCutColliders || col >= link + kCutColliders + 3 * kCutColliderSize) return;
+    const float k = modifier(Mod::kSwordDamage).scale;
+    const int before = ld8(info + 8);
+    if (k == 1 || before == 0) return;
+    // one hit is checked more than once in a step (seen: three times): the same collider and power that step get the
+    // same answer, so the carry moves once a hit
+    static uint64_t last_step = ~0ull;
+    static uint32_t last_col = 0;
+    static int last_before = -1, last_after = 0;
+    const uint64_t step = interp::logic_steps();
+    const bool again = step == last_step && col == last_col && before == last_before;
+    const int after = again ? last_after : std::min(g_sword_carry.apply(before, k), 127);  // signed bytes
+    last_step = step, last_col = col, last_before = before, last_after = after;
+    st8(info + 8, uint8_t(after));
+    if (boom_trace() && !again) LOG("[equip] sword hit: damage %d -> %d", before, after);
+}
+
+// ---- the Royal Tunic (job 3): an ordinary drop gets one more copy, half the time. Two places create a drop the
+// game rolled from a table, the item number final: fopAcM_fastCreateItem2 (025D7F20) called by
+// fopAcM_createItemFromTable (pots, grass, barrels, breakables: return addresses 025D85B8, 025D84D8 a list's items) and
+// fopAcM_fastCreateItem (025D8AB0) called by fopAcM_createIball (an enemy's death puff, a frozen enemy: 025D97A8,
+// 025D983C). Their other callers (chests, shops, presents, bosses, steals, Link's bottle, NPCs' rupees, digging) are
+// left alone by the return address. Only repeatable items (no item bit: -1 or 0x7F) of the ordinary kinds copy. The
+// copy is one more call of the game's own function with the same arguments, made with a guard so it never rolls
+// again; the pickup limits are the game's own when it is collected.
+constexpr uint32_t kFastCreateItem2 = 0x025D7F20, kFastCreateItem = 0x025D8AB0;
+bool ordinary_drop(uint8_t item) {
+    return item <= 0x06 || (item >= 0x09 && item <= 0x0F) ||  // heart, rupees; magic, bombs, the silver rupee
+           (item >= 0x10 && item <= 0x12) || item == 0x1E || item == 0x1F || (item >= 0x45 && item <= 0x4B);
+}
+bool repeatable(int32_t bit) { return bit == -1 || bit == 0x7F; }
+bool g_in_copy = false;
+uint32_t g_drop_rng = uint32_t(std::random_device{}()) | 1u;  // xorshift: never 0
+uint64_t g_drops = 0, g_copies = 0;
+void drop(Cpu* c, uint32_t fn, bool rolled, uint8_t item, int32_t bit) {
+    const Cpu saved = *c;
+    g_original(c, fn);
+    if (g_in_copy || !rolled || !ready()) return;
+    const float chance = modifier(Mod::kLootDuplication).add;
+    const bool eligible = ordinary_drop(item) && repeatable(bit);
+    if (boom_trace()) LOG("[equip] drop item %02X bit %d from %08X%s", item, bit, saved.lr, eligible ? "" : " (not copied)");
+    if (chance <= 0 || !eligible) return;
+    g_drops++;
+    g_drop_rng ^= g_drop_rng << 13, g_drop_rng ^= g_drop_rng >> 17, g_drop_rng ^= g_drop_rng << 5;
+    if (double(g_drop_rng) / 4294967296.0 >= chance) return;
+    g_copies++;
+    Cpu k = saved;
+    g_in_copy = true;
+    g_original(&k, fn);
+    g_in_copy = false;
+    if (boom_trace()) LOG("[equip] Royal Tunic: item %02X copied (%llu of %llu drops)", item, (unsigned long long)g_copies,
+                          (unsigned long long)g_drops);
+}
+void fast_create_item2(Cpu* c) {
+    drop(c, kFastCreateItem2, c->lr == 0x025D85B8 || c->lr == 0x025D84D8, uint8_t(c->r[4]), int32_t(c->r[5]));
+}
+void fast_create_item(Cpu* c) {
+    drop(c, kFastCreateItem, c->lr == 0x025D97A8 || c->lr == 0x025D983C, uint8_t(c->r[4]), int32_t(c->r[8]));
+}
+
 void install(void (*original)(Cpu*, uint32_t), void (*replace)(uint32_t, void (*)(Cpu*))) {
     if (g_installed) return;
     g_original = original;
@@ -577,7 +685,13 @@ void install(void (*original)(Cpu*, uint32_t), void (*replace)(uint32_t, void (*
     replace(kGetTgHitObj, get_tg_hit_obj);
     replace(kChkTgHit, chk_tg_hit);
     replace(kBoomWait, boom_wait);
+    replace(kGuardSlipInit, guard_slip_init);
+    replace(kCrouchSlipInit, crouch_slip_init);
+    replace(kPowerCheck, power_check);
+    replace(kFastCreateItem2, fast_create_item2);
+    replace(kFastCreateItem, fast_create_item);
     for (const UpgradeEffect& u : kUpgradeEffects) register_effect(u.id, u.mod, u.value);
+    for (const UpgradeEffect& u : kGearEffects) register_effect(u.id, u.mod, u.value);
     if (!g_shield_archive.empty()) {
         g_area = mem::runtime_alloc(kAreaBytes, 16);
         std::memset(mem::ptr(g_area), 0, kAreaBytes);
@@ -592,7 +706,10 @@ void install(void (*original)(Cpu*, uint32_t), void (*replace)(uint32_t, void (*
 // flags +0x3B8 & 0x42000000, a held heavy actor), in an event or a demo, off the ground, or in any procedure but
 // the plain move (rolls, crawling, climbing, swimming, sailing, sidling are their own)
 float run_bonus(uint32_t link) {
-    if (!link || link != ld32(kPlayer) || ld32(link + kProcOffset) != kProcMove || !ready()) return 1;
+    if (!link || link != ld32(kPlayer) || !ready()) return 1;
+    if (ld32(link + kProcOffset) == kProcSwimMove)  // the Zora Tunic: ordinary swimming, not during an event
+        return ld8(GD(0x1046F0B0) + 0x5292) || ld16(link + 0x420) ? 1 : modifier(Mod::kSwimSpeed).scale;
+    if (ld32(link + kProcOffset) != kProcMove) return 1;
     if (ld32(link + 0x3B8) & 0x42000000u) return 1;
     if (const uint32_t held = ld32(link + 0x65A4); held >= 0x10000000u && held < 0x68000000u &&
                                                      int16_t(ld16(held + 8)) == 220 && (ld32(held + 0xB0) & 8))
@@ -689,7 +806,33 @@ Equip equip(Id id) {
     return r;
 }
 
+// the Zora Tunic's endurance: the air meter (g_dComIfG_gameInfo +0x5B4C left, +0x50 max, +0xB0 running; the HUD's
+// update takes 1 a step, procSwimUp sinks Link at 0) loses `scale` times less: what it lost since the last step is
+// given back in part, the remainder carried (x2: every other point). Polled, so its max and the meter's scale stay.
+constexpr uint32_t kAirLeft = 0x5B4C, kAirRunning = 0x5BB0;
+void swim_endurance() {
+    static int32_t last = -1;
+    static double carry = 0;
+    const uint32_t play = GD(0x1046F0B0);
+    const int32_t now = int32_t(ld32(play + kAirLeft));
+    const int32_t lost = last - now;
+    if (lost > 0 && lost <= 4 && ld8(play + kAirRunning)) {
+        const float scale = ready() ? modifier(Mod::kSwimEndurance).scale : 1;
+        if (scale > 1) {
+            const double back = lost * (1 - 1 / double(scale)) + carry;
+            const int32_t whole = int32_t(back);
+            carry = back - whole;
+            if (whole) st32(play + kAirLeft, uint32_t(now + whole));
+            last = now + whole;
+            return;
+        }
+    }
+    if (now > last) carry = 0;  // a refill (out of the water): a new swim
+    last = now;
+}
+
 void service(Cpu* c) {
+    swim_endurance();
     // WWHD_TEST_EQUIPMENT_CRANE_UP=1: once the crane's rope is 60 long, the boat's treasure pull (procCraneUp_init), as
     // when the claw grabs a treasure, to time the pull without a salvage point
     if (static bool done = false; !done && g_ship && std::getenv("WWHD_TEST_EQUIPMENT_CRANE_UP") && int16_t(ld16(g_ship + kRopeCnt)) >= 60) {
@@ -751,13 +894,51 @@ void service(Cpu* c) {
         st16(kPendingMagic, uint16_t(int16_t(ld16(kPendingMagic)) - 1));
         if (--spend_left == 0) LOG("[equip] test spend done");
     }
+    // with the trace on: each blocked hit's slide (procGuardSlip 0x6D, crouching 0x0E... any proc the slide init
+    // started), its steps and distance, logged when Link leaves it
+    if (static uint64_t start = 0; boom_trace()) {
+        static uint32_t proc_then = 0;
+        static float x0 = 0, z0 = 0;
+        const uint32_t link = ld32(kPlayer);
+        const uint32_t proc = link ? ld32(link + kProcOffset) : 0;
+        if (link && proc != proc_then) {
+            if (start && proc_then == g_slip_proc)
+                LOG("[equip] block slide: %llu steps, %.1f units", (unsigned long long)(interp::logic_steps() - start),
+                    double(std::hypot(u32_as_f32(ld32(link + 0x314)) - x0, u32_as_f32(ld32(link + 0x31C)) - z0)));
+            start = 0;
+            if (proc == g_slip_proc && g_slip_proc)
+                start = interp::logic_steps(), x0 = u32_as_f32(ld32(link + 0x314)), z0 = u32_as_f32(ld32(link + 0x31C));
+            proc_then = proc;
+        }
+    }
+    // WWHD_TEST_EQUIPMENT_DROPS=<table>:<count>: the game's own fopAcM_createItemFromTable (025D8120) beside Link,
+    // one call every 4 steps, as a pot or grass makes its drop (the Royal Tunic's sample)
+    if (static const char* d = std::getenv("WWHD_TEST_EQUIPMENT_DROPS"); d && ready()) {
+        static int table = -1, left = 0;
+        static unsigned rupees = 0;
+        if (table < 0 && std::sscanf(d, "%x:%d", &table, &left) != 2) table = 0, left = 0;
+        if (table >= 0 && !rupees) rupees = ld16(save + 4) | 0x10000u;  // dSv_player_status_a mRupee (u16)
+        const uint32_t link = ld32(kPlayer);
+        if (left > 0 && link && interp::logic_steps() % 4 == 0 && mods::play_context().has(mods::playctx::kInPlay)) {
+            left--;
+            static uint32_t pos = 0;
+            if (!pos) pos = mem::runtime_alloc(16, 16);
+            for (int i = 0; i < 3; i++) st32(pos + 4 * i, ld32(link + 0x314 + 4 * i));  // current.pos
+            st32(pos, f32_as_u32(u32_as_f32(ld32(pos)) + 60));  // a little to his side
+            Cpu k = *c;
+            guest_call(&k, GC(0x025D8120), {pos, uint32_t(table), 0xFFFFFFFFu, uint32_t(int8_t(ld8(link + 0x326))), 0, 0, 0, 0});
+            if (left == 0) LOG("[equip] test drops done: %llu ordinary drops, %llu copied; rupees %u at the start",
+                               (unsigned long long)g_drops, (unsigned long long)g_copies, rupees & 0xFFFF);
+        }
+    }
     // development: WWHD_TEST_EQUIPMENT_TRACE=N logs Link every N steps (procedure, position, run speed, the spin
     // charge counter, magic) for measuring the upgrades
     static const int trace = [] { const char* t = std::getenv("WWHD_TEST_EQUIPMENT_TRACE"); return t ? std::atoi(t) : 0; }();
     if (const uint32_t link = ld32(kPlayer); trace > 0 && link && interp::logic_steps() % uint64_t(trace) == 0)
-        LOG("[equip] trace step %llu proc %02X pos %.1f %.1f speed %.2f spin %d magic %u/%u", (unsigned long long)interp::logic_steps(),
+        LOG("[equip] trace step %llu proc %02X pos %.1f %.1f speed %.2f spin %d magic %u/%u air %d rupees %u", (unsigned long long)interp::logic_steps(),
             ld32(link + kProcOffset), double(u32_as_f32(ld32(link + 0x314))), double(u32_as_f32(ld32(link + 0x31C))),
-            double(u32_as_f32(ld32(link + 0x6A14))), int(int16_t(ld16(link + kSpinCounter))), ld8(save + 0x14), ld8(save + 0x13));
+            double(u32_as_f32(ld32(link + 0x6A14))), int(int16_t(ld16(link + kSpinCounter))), ld8(save + 0x14), ld8(save + 0x13),
+            int32_t(ld32(GD(0x1046F0B0) + kAirLeft)), ld16(save + 4));
 }
 
 }  // namespace equipment
