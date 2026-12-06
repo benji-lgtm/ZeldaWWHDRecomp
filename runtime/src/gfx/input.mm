@@ -416,6 +416,11 @@ static std::string io_device_name(uintptr_t) { return "HID controller"; }
 #endif
 
 // each connected controller's values, keyed by the controller: a reconnected one is a new object
+// the host's controllers; none with WWHD_NO_CONTROLLERS (test runs: a pad in the room must not steer the scenario)
+static NSArray<GCController*>* host_controllers() {
+    static const bool off = getenv("WWHD_NO_CONTROLLERS") != nullptr;
+    return off ? @[] : [GCController controllers];
+}
 static std::vector<std::pair<uintptr_t, overlay::PadValues>> devices_values(std::vector<GCController*>* pads = nullptr) {
     std::vector<std::pair<uintptr_t, overlay::PadValues>> out;
     // Only an unambiguous Steam pair may replace a physical source. A virtual pad must never
@@ -423,13 +428,13 @@ static std::vector<std::pair<uintptr_t, overlay::PadValues>> devices_values(std:
 #ifdef WWHD_HAS_IOKIT
     unsigned steam_count = 0, virtual_count = 0;
     bool virtual_input = false;
-    for (GCController* c in [GCController controllers]) if (c.extendedGamepad && steam_controller(c)) ++steam_count;
+    for (GCController* c in host_controllers()) if (c.extendedGamepad && steam_controller(c)) ++steam_count;
     for (const auto* p : g_io_pads) if (p->virtualPad && p->layout == hid_gamepad::Layout::kSteamVirtual) {
         ++virtual_count;
         virtual_input |= p->input_seen;
     }
 #endif
-    for (GCController* c in [GCController controllers]) {
+    for (GCController* c in host_controllers()) {
 #ifdef WWHD_HAS_IOKIT
         if (hid_gamepad::replace_steam_source(steam_controller(c), steam_count, virtual_count, virtual_input)) continue;
 #endif
@@ -835,7 +840,7 @@ static void update_motion_sensors() API_AVAILABLE(macos(11.0)) {
     const bool want = motion::wants_controller_sensors() && !getenv("WWHD_NO_HOST_INPUT");
     static NSMutableSet* active = [NSMutableSet set];  // controllers whose handler is installed
     int n = 0;
-    NSArray<GCController*>* connected = [GCController controllers];
+    NSArray<GCController*>* connected = host_controllers();
     // controllers that went away: their handler goes with them (a reconnected controller is a new object)
     for (GCController* c in [active allObjects])
         if (![connected containsObject:c]) {
@@ -958,10 +963,11 @@ void init() {
     [GCController startWirelessControllerDiscoveryWithCompletionHandler:nil];
     // the Automatic face preset follows the pad that was plugged in first (issue #78 follow-up)
     g_connect_order = [NSMutableArray array];
-    for (GCController* c in [GCController controllers]) { [g_connect_order addObject:c]; haptic_start(c); log_controller(c); }
+    for (GCController* c in host_controllers()) { [g_connect_order addObject:c]; haptic_start(c); log_controller(c); }
     NSNotificationCenter* nc = [NSNotificationCenter defaultCenter];
     [nc addObserverForName:GCControllerDidConnectNotification object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification* n) {
         GCController* c = n.object;
+        if (getenv("WWHD_NO_CONTROLLERS")) return;
         if (c && ![g_connect_order containsObject:c]) [g_connect_order addObject:c];
         log_controller(c);
         haptic_start(c);

@@ -1295,7 +1295,7 @@ static void cache_record_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, 
 
 static id<MTLRenderPipelineState> get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, LatteFetchShader* fs,
                                                uint64_t fsKey, const TargetFormats& tf, unsigned backdropCoverage = 0,
-                                               bool tag = false, bool* soft = nullptr) {
+                                               bool tag = false, bool* soft = nullptr, bool untag = false) {
     // Great Sea: the program that also writes its material tag, colour 0's alpha written (great_sea.h)
     if (tag && ps->tagged && tf.color[0]) {
         retry_failed_compile(ps->tagged);
@@ -1347,6 +1347,7 @@ static id<MTLRenderPipelineState> get_pipeline(const uint32_t* regs, Shader* vs,
     if (backdropCoverage) h = hash_bytes(&backdropCoverage, sizeof backdropCoverage, h);
     if (tag) h ^= 0x9E3779B97F4A7C15ull;
     if (softPipe) h ^= 0xC2B2AE3D27D4EB4Full;
+    if (untag) h ^= 0xD6E8FEB86659FD93ull;
     auto it = g_pipelines.find(h);
     Pipeline* pl;
     if (it != g_pipelines.end()) {
@@ -1360,7 +1361,7 @@ static id<MTLRenderPipelineState> get_pipeline(const uint32_t* regs, Shader* vs,
         pl = new Pipeline();
         g_pipelines[h] = pl;
         render_objects::set_pipelines(g_pipelines.size());
-        if (!backdropCoverage && !tag && !softPipe) cache_record_pipeline(regs, vs, ps, fsKey, tf);
+        if (!backdropCoverage && !tag && !softPipe && !untag) cache_record_pipeline(regs, vs, ps, fsKey, tf);
         pipeline_groups::note_created();
         // the setup's model sweep, record only (WWHD_DSWEEP_RECORD_ONLY=1): the recipe is appended, the pipeline never
         // built; its draws are left out (nobody sees the hidden sweep)
@@ -1438,6 +1439,12 @@ static id<MTLRenderPipelineState> get_pipeline(const uint32_t* regs, Shader* vs,
             }
         }
         if (tag && i == 0) ca.writeMask |= MTLColorWriteMaskAlpha;  // unblended only (draw): the tag is the alpha
+        if (untag && i == 0 && ca.blendingEnabled) {  // the tag under it fades by its opacity (draw)
+            ca.writeMask |= MTLColorWriteMaskAlpha;
+            ca.alphaBlendOperation = MTLBlendOperationAdd;
+            ca.sourceAlphaBlendFactor = MTLBlendFactorZero;
+            ca.destinationAlphaBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
+        }
     }
     if (backdropCoverage)
         gamepad_capture_coverage(d.colorAttachments[0], backdropCoverage == 2);
@@ -2982,6 +2989,13 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     const bool blended = (regs[REGADDR::CB_COLOR_CONTROL] >> 8) & 1;
     const bool tag = !backdropReplay && !blended && ps->tagged && colors[0] && great_sea::tags_active() &&
                      colors[0]->addr == great_sea::scene_target();
+    // the realistic sea: a see-through model (the sail) fades the water tag under it by its opacity (it writes no
+    // depth: the pass would take it for the sea and paint over it); not particles and sprites (the game's white
+    // wave sprites stay under the realistic sea)
+    const bool untag = !backdropReplay && blended && !tag &&
+                       (ps->material == great_sea::Material::World || ps->material == great_sea::Material::Actor) && colors[0] &&
+                       great_sea::tags_active() && colors[0]->addr == great_sea::scene_target() &&
+                       great_sea::ocean_mode_env().strength > 0.0f;
     // the rupee as a jewel, never waited for (as the tagged variants)
     bool jewel = false;
     if (ps->jewel && !backdropReplay && colors[0] && great_sea::tags_active() && colors[0]->addr == great_sea::scene_target()) {
@@ -3004,8 +3018,8 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         if (ps->gsShadow->state.load(std::memory_order_acquire) == CS_READY) ps = ps->gsShadow, gsShadow = true;
     }
     bool soft = softDepth != nil;
-    id<MTLRenderPipelineState> pipe = soft ? get_pipeline(regs, vs, ps, fs, fsKey, tf, 0, false, &soft) : nil;
-    if (!pipe) soft = false, pipe = get_pipeline(regs, vs, ps, fs, fsKey, tf, backdropReplay ? backdropCapture->coverage : 0, tag);
+    id<MTLRenderPipelineState> pipe = soft ? get_pipeline(regs, vs, ps, fs, fsKey, tf, 0, false, &soft, untag) : nil;
+    if (!pipe) soft = false, pipe = get_pipeline(regs, vs, ps, fs, fsKey, tf, backdropReplay ? backdropCapture->coverage : 0, tag, nullptr, untag);
     if (!pipe) {
         g_skip[SK_PIPE_COMPILING]++;
         if (!g_draw_must_run) leftOut();  // else the build failed for good

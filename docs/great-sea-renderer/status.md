@@ -382,11 +382,14 @@ forced ahead instead), storms at sea, `WWHD_GREAT_SEA_GLINT=0` / `2` visually.
   strength factor, which scales the 65x65 height table that both the sea mesh and daSea_calcWave read, so the open sea
   really rises and falls (about +-45 units in the game, +-90 here) and Link and the boat ride it; near islands the
   factor stays 0 (landings keep still water). `WWHD_GREAT_SEA_SWELL=x` sets the gain (1 = the game's; x3 sank the
-  camera into the troughs). The open sea also showed the game's own long white wave lines through the body colour:
-  the plain-water taps now also look above and below and pick the bluest water, never brighter. Thin lines and a
-  pale band right under the camera remain; the clean fix is the game's own water colour (its sea colour function
-  025602F0 gives 0 86 255 / 177 255 255 by day) instead of the pixels. About +0.9 ms over the cel sea at 1x
-  (machine under load): the 12 extra scene taps.
+  camera into the troughs).
+- **Play-test 2 fixes**: the body colour is now the game's own sea colour (its function 025602F0, read after the
+  sea's material setup in `interp_fx.cpp`; mapped to what the material draws, fitted by day and by night), not the
+  pixels: the cel sea's wave lines (white by day, cyan at night) no longer show, and at night the realistic sea no
+  longer looked like the cel one. The wake step's "game's own wake" rule (whitish water) is off under the realistic
+  sea (it painted the game's white lines back as foam bands). A see-through model drawn over the sea (the sail: no
+  depth, no tag) fades the water tag under it by its opacity (Metal and Vulkan blend state), so the pass no longer
+  paints the sea over the lower sail. About +0.6 ms over the cel sea (machine under load).
 - **For a full version**: real height (our own tessellated ocean mesh following the game's wave field, kept flat
   at landings); the swell from the game's own wave field (daSea_packet_c's 65x65 height table, +0x20C,
   grid origin +0x1FC/+0x200, strength CalcFlatInter +0x130) uploaded per frame, so the shaded swell and the boat's

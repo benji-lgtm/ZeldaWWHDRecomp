@@ -87,6 +87,7 @@ void f_027DF40C_orig(Cpu* c);  // key animator evaluation (btk/brk/...)
 void f_027F2FC4_orig(Cpu* c);  // J3DFrameCtrl::update
 void f_0246C5E8_orig(Cpu* c);  // daSea_packet_c: vertex grid from the height table
 void f_0246C7C8_orig(Cpu* c);  // daSea_packet_c: material setup (texture matrices, colours)
+void f_025602F0(Cpu* c);       // the sea colours: r3 the wave lines' (amb), r4 the water's (dif), RGBA8 each
 void f_028E93CC_orig(Cpu* c);  // PSMTXTrans
 void f_0246BD4C_orig(Cpu* c);  // daSea_packet_c::CalcFlatInter
 void f_025A8148_orig(Cpu* c);  // dPa_control_c: particle calc of groups 7-8 (then g_Counter.mTimer++)
@@ -1805,6 +1806,16 @@ extern "C" void hook_0246C7C8(Cpu* c) {
     g_sea_scroll_half = on(2) && halfway();
     f_0246C7C8_orig(c);
     g_sea_scroll_half = false;
+    // the realistic sea's body colour: the game's own sea colours (great_sea_sea_ocean.h)
+    if (great_sea::ocean_mode_env().strength > 0.0f) {
+        Cpu tmp = *c;
+        const uint32_t out = c->r[1] - 0x40;  // below the caller's frame; the callee's frame goes under 0x400
+        tmp.r[1] = c->r[1] - 0x400, tmp.r[3] = out + 4, tmp.r[4] = out;  // (r3 the lines' colour, r4 the water's)
+        f_025602F0(&tmp);
+        for (int i = 0; i < 2; i++)
+            great_sea::g_sea_colour[i].store(int32_t(ld8(out + 4 * i) << 16 | ld8(out + 4 * i + 1) << 8 | ld8(out + 4 * i + 2)),
+                                             std::memory_order_relaxed);
+    }
 }
 #ifdef WWHD_DECOMP_FAST
 // cheapib stage 2 (cheapib/cheapib_s2_vertex.cpp): the sea scroll translation a full pass draws now (hook_0246C7C8 keeps
