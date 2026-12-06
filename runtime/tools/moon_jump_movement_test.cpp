@@ -16,7 +16,9 @@ float link_move_factor(uint32_t){return factor;}
 void move_start_effect(Cpu*,uint32_t){} void move_trail_effect(Cpu*,uint32_t){} void move_swim_effect(Cpu*,uint32_t){}
 SidleScope sidle_scope_begin(Cpu*,bool){return {};} void sidle_scope_end(const SidleScope&){}
 bool moon_jump_move(uint32_t link,float& x,float& z){if(!flying || link!=actor)return false;x=40;z=-10;return true;}
+void set_run_bonus(float){}  // the Pegasus Boots (not under test)
 }
+namespace equipment { float run_bonus(uint32_t){return 1.f;} }
 extern "C" void site_023FD39C(Cpu*);
 extern "C" void ppc_host_call(Cpu* c, PpcFunc fn) { fn(c); }  // (the decomp build's port point runs the site through it)
 extern "C" unsigned wwhd_link_move(Cpu*, unsigned, unsigned);

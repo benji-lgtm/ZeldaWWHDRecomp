@@ -32,6 +32,7 @@
 #include "mods/story_notebook.h"
 #include "mods/story_treasure.h"
 #include "mods/story_resident_routes.h"
+#include "mods/equipment.h"
 #include "mods/story_world_placement.h"
 #include "runtime.h"
 #ifdef _WIN32
@@ -39,6 +40,7 @@
 #else
 #include <sys/mman.h>
 #endif
+namespace equipment { Grant grant(Id, const char*, bool) { return Grant::kGranted; } }  // gear from story actors (not under test)
 namespace mods { bool naval_cursed(){return false;} }  // the cursed endless night (naval.cpp): never here
 namespace story_chart {
 // a dialogue's chart give: the chart's record, owned once (as story_chart.cpp gives it)

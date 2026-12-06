@@ -71,6 +71,7 @@ TOOL_FILES = [
     "tools/story_mods/export_glb.py",  # the editor's export_glb: a game room or piece as a GLB in the player's own exports folder
     "tools/story_mods/skinned_actor_model.py",  # original rigged GLB and player-local skin material
     "tools/story_mods/actor_animation.py",  # original skeletal clips in the native format
+    "tools/story_mods/tinted_item_model.py",  # a game item model in another colour, from the player's own files (gold and silver upgrades)
     "tools/savegame/gc2hd.py",
     "tools/savegame/wwsave.py",
     "tools/savegame/README.md",

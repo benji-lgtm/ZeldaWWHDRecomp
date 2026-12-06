@@ -159,7 +159,7 @@ int main() {
     for(const auto& entry:entries()) env(entry.startup_env,nullptr);
     env("WWHD_MOD_CAMERA_SPEED",nullptr);env("WWHD_MOD_MOUSE_SENS",nullptr);
     env("WWHD_MOD_MOVE_FACTOR",nullptr);env("WWHD_MOD_MOVE_SWIM",nullptr);env("WWHD_MOD_MOVE_STAMINA",nullptr);
-    assert(entries().size()==40);  // with the four travel and Tingle mods
+    assert(entries().size()==45);  // with the travel and Tingle, enemy AI, naval and treasure mods
     assert(find("boat-handling") && !find("boat-handling")->default_enabled);
     assert(find("cursed-storms") && !find("cursed-storms")->default_enabled);
     for(const char* id:{"flurry-rush","hit-stop","weapon-durability","grapple-pull","shield-parry","weapon-breaking","leaf-bombs","enemy-ai","naval-foes"})
