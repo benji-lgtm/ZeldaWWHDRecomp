@@ -88,6 +88,7 @@ A package with stages needs no other package: stages are not story content.
 | `joins` | Optional: pairs of rooms joined by an open passage without a door, `[[2, 3]]`. Both rooms are kept loaded and drawn while Link is in either (a room behind a door is loaded but not drawn until the door opens). |
 | `entries` | Optional, up to 4: boxes in rooms of the game that take Link into the stage. |
 | `warps` | Optional, up to 4: return warps (see [Return warps](#return-warps)). |
+| `boss` | Optional: a boss that floods its room as it weakens (see [Boss rooms](#boss-rooms)). |
 | `shaders` | Optional: a shader template (`.wwht`) in the package, so the stage's shaders are prepared before play (see [Shaders](#shaders)). |
 | `map` | Optional: `{"title": "Hidden Keep"}` gives the stage a dungeon map (see [The dungeon map](#the-dungeon-map)); the title (up to 40 characters) shows above its floors. Without it the map screen shows the sea chart, as in the game's caves. |
 
@@ -208,8 +209,10 @@ game's own do, and turning the mod off does not take it back. Give one deliberat
 most, and say so in the package's description.
 
 A Triforce Shard from a mod's chest is the game's own item, with its own get scene, and goes into the player's real
-save the same way. The game's own chest that holds the same shard still gives it too; a player who already has the
-shard gets it again, which changes nothing.
+save the same way. While a mod stage's chest holds Triforce Shard 4 and the player doesn't have it, the Ghost
+Ship's own chest (the only chest of the game with a shard) stands open; the save file keeps it closed, so the game's
+chest gives the shard again once the package is off. A player who already has a shard and opens a mod's chest of it
+gets it again, which changes nothing.
 
 `id` names the actor in the manifest (unique in the room), `position` and `angle` (degrees about the vertical
 axis) place it. The chests are numbered in the order they appear in the manifest, per save group, and a save
@@ -287,9 +290,33 @@ A boss room is a room behind the boss door, with something to beat, a reward and
 
 1. **The boss door**: a door with `"lock": "boss"` into the room, and a chest with `boss_key` somewhere
    before it (Check says when the key comes after its door).
-2. **The fight**: the game's enemies (a darknut is a strong one). There is no boss actor yet.
+2. **The fight**: the game's enemies (a darknut is a strong one), or a `boss` (below).
 3. **The reward**: a chest with `heart_container` (see the note under [Actors](#actors)).
 4. **The way out**: a return warp with `"after"` naming that chest, so it opens once the reward is taken.
+
+A stage's `boss` makes a darknut of the room fight in three phases, with water of the room's own (a water
+model whose `when` is the flood flag, and capstans that set and clear it):
+
+```json
+"boss": {"room": 7, "actor": "captain", "flood_flag": "vault.flood", "well_flag": "spring.cut"}
+```
+
+- At 2/3 of its health, and again at 1/3, the boss sets `flood_flag`: the room floods and Link swims up.
+- When it comes back it keeps the health it had: at most 2/3 in phase 2, 1/3 in phase 3 (its armour comes back
+  whole).
+- The game keeps these flags of the package up to date while Link is in the room (`captain` is the boss's id):
+
+| Flag | On while |
+|---|---|
+| `captain.tide2`, `captain.tide3` | phase 2, phase 3 have begun (kept in the save) |
+| `captain.away` | the room is flooded, or phase 3 has begun and `well_flag` is not set yet |
+| `captain.tide` | the room is flooded in phase 2 or 3 |
+| `captain.up` | the boss is in the room and not beaten |
+
+Give the boss `"when": {"flag": ..., "not_flag": "captain.away"}`, so it leaves with the water and comes back when
+the room is drained. Use `captain.tide` for enemies of the flood, `captain.tide3` for what phase 3 brings (an
+enemy whose `defeated_flag` is the `well_flag`), and `captain.up` for a talk that locks the capstans during the
+duel. These flags count as made by the package, so `when` and talks can name them. Only a darknut can be a boss.
 
 Rooms can take materials from different kit rooms: a hall drawn with Hyrule Castle's stone and an open-air
 arena with the Tower of the Gods' paving, say. Two rooms drawn as one place (a ground and the ruins on it, each

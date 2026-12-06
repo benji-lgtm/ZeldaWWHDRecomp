@@ -211,6 +211,9 @@ inline bool known_flag(const Value& m,const std::string& name) {
     }
     for(const auto&scene:m.get("scenes").array)for(const auto&step:scene.get("steps").array)
         if(step.get("type").string()=="end"&&writes(step.get("then")))return true;
+    // a stage's boss (mod_stages_boss.cpp) sets its flood flag and "<actor>.tide2/.tide3/.away/.tide/.up"
+    for(const auto&st:m.get("stages").array){const Value&b=st.get("boss");const std::string actor=b.get("actor").string();
+        if(!actor.empty()&&(produces(b.get("flood_flag"))||name==actor+".tide2"||name==actor+".tide3"||name==actor+".away"||name==actor+".tide"||name==actor+".up"))return true;}
     return false;
 }
 inline bool read_flag(const Value&m,const Value&v,std::string&out,std::string&why){
@@ -721,7 +724,8 @@ inline bool parse_actors_impl(const mods::json::Value& m,std::vector<ManifestAct
         }
         if(a.carry_enabled&&(a.rotation.x!=0||a.rotation.z!=0||a.scale.x!=1||a.scale.y!=1||a.scale.z!=1))return why="carry actors require yaw-only rotation and scale 1",false;
         if(switch_actor||door){
-            if(v.object.contains("params")||v.object.contains("parameters")||v.object.contains("flag")||v.object.contains("lines")||v.object.contains("then")||v.object.contains("broken_flag")||v.object.contains("drops"))return why="switches and doors cannot use native parameters, dialogue, drops or generic flags",false;
+            // a switch's "then" runs when the enemies naming it (defeat_switch) set it (story_actors apply_defeat_switches)
+            if(v.object.contains("params")||v.object.contains("parameters")||v.object.contains("flag")||v.object.contains("lines")||(door&&v.object.contains("then"))||v.object.contains("broken_flag")||v.object.contains("drops"))return why="switches and doors cannot use native parameters, dialogue, drops or generic flags; doors no then",false;
             if(a.rotation.x!=0||a.rotation.z!=0||a.scale.x!=1||a.scale.y!=1||a.scale.z!=1)return why="switches and doors require yaw-only rotation and scale 1",false;
             if(switch_actor){
                 if(!flag_id(v.get("switch_flag"))||v.object.contains("switch"))return why="switch requires its own switch_flag and no source switch",false;
@@ -774,7 +778,7 @@ inline bool parse_actors_impl(const mods::json::Value& m,std::vector<ManifestAct
         if(!actor_condition(m,v.get("when"),a,why))return false;
         if(v.get("lines").type!=Value::Null&&!lines(v.get("lines"),a.lines))return why="invalid actor dialogue",false;
         if(!actions(m,v.get("then"),a.then,why))return false;
-        if(!a.then.empty()&&a.lines.empty())return why="actor then requires dialogue lines",false;
+        if(!a.then.empty()&&a.lines.empty()&&!switch_actor)return why="actor then requires dialogue lines",false;
         if(v.object.contains("talks")){
             const auto&talks=v.get("talks");
             const bool dialogue=a.actor=="resident"||a.actor=="sign"||(a.actor=="mod"&&!a.combat_enabled&&!a.carry_enabled);

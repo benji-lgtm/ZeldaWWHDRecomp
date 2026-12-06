@@ -125,7 +125,7 @@ void hud_fade_step(const playctx::PlayContext& c) {
     if (c.has(playctx::kInGame) && info >= mem::kMem2Start && info <= mem::kMem2End - 0x100) {
         const uint32_t s = info + 0x20;  // dSv_player_c: max life, life, rupees (u16); magic +0x14 (cheats.cpp)
         in.max_life = ld16(s), in.life = ld16(s + 2), in.rupees = ld16(s + 4), in.magic = ld8(s + 0x14);
-        in.save = in.max_life >= 12 && in.max_life <= 80 && in.life <= in.max_life;
+        in.save = in.max_life >= 12 && in.max_life <= 120 && in.life <= in.max_life;
     }
     bool want[kCount];
     std::lock_guard<std::mutex> lk(g_mu);

@@ -69,7 +69,9 @@
 #include "story_mail_book.h"
 #include "story_chart.h"
 #include "map_pins.h"
+#include "equipment.h"
 #include "heat_tunic.h"
+#include "treasure.h"
 #include "story_treasure.h"
 #include "story_actors.h"
 #include "story_scene_needs.h"
@@ -94,7 +96,7 @@
 #include "mod_hash.h"
 #include "story_item_buttons.h"
 #include "story_bag.h"
-#include "heat_outfit_row.h"
+#include "gear_tab.h"
 #include "story_manifest.h"
 #include "story_store.h"
 #include "story_takeover.h"
@@ -125,6 +127,9 @@
 #include "runtime.h"
 #include "../platform/host.h"
 #include "wwhd_guest_abi.h"
+// the Hylian Shield's model and picture (runtime/assets/equipment, embedded by cmake/EmbedBytes.cmake)
+extern const unsigned char wwhd_hylian_shield_glb[],wwhd_hylian_shield_png[];
+extern const unsigned long wwhd_hylian_shield_glb_size,wwhd_hylian_shield_png_size;
 
 namespace {std::recursive_mutex&native_hook_mutex(){static std::recursive_mutex mutex;return mutex;}
 std::atomic<bool> native_hooks_sealed{false},native_hooks_fault{false},guest_init_started{false};
@@ -1603,6 +1608,7 @@ void init() {
     // The item icons (item_icons.h): the notebook (key 0), then the mod items in declaration order (frames
     // 56...), built into the game's 2D pack before the game opens it; the mod items draw from those frames.
     // (test aid WWHD_TEST_ITEM_ICONS=a.png,b.png adds pictures as more items)
+    if(g_story_package&&treasure::enabled())story_mail::note_import();  // built-in Treasure overhaul: a chest's clue in its get message
     if(g_story_package)heat_tunic::declare(g_icon_cache);  // built-in Heat tunic: the outfits as items (before their icons)
     if(g_story_package&&heat_tunic::enabled()) {
         // ... and the tunic Link holds up when he gets it: the game's own hero's clothes (the player's Vfuku), made
@@ -1623,6 +1629,42 @@ void init() {
                 throw std::runtime_error(why);
             LOG("[heat] the heat tunic's held model is ready: the hero's clothes in red (%s)",identity.c_str());
         } catch(const std::exception& e) {LOG("[heat] the heat tunic's held model is not ready (the get shows its caption): %s",e.what());}
+    }
+    if(g_story_package) {
+        // the Hylian Shield's own model (equipment.cpp): the player's, put in the story data folder as
+        // equipment/hylian-shield.glb (tools/story_mods/prepare_equipment_model.py makes one), turned into the game's
+        // model format with the item models' toon material (actor_model.py); without it the shield is drawn as the
+        // Hero's Shield
+        namespace fs=std::filesystem;
+        const fs::path glb=fs::path(g_icon_cache)/"equipment"/"hylian-shield.glb";
+        std::error_code ec;
+        // the shipped model and picture (runtime/assets/equipment) unless the player has put their own there
+        const auto ship=[&](const fs::path& to,const unsigned char* bytes,unsigned long size) {
+            if(fs::exists(to,ec))return;
+            fs::create_directories(to.parent_path(),ec);
+            const fs::path part=to.string()+".part";
+            if(std::ofstream(part,std::ios::binary).write(reinterpret_cast<const char*>(bytes),std::streamsize(size)))fs::rename(part,to,ec);
+            std::error_code had;
+            if(ec||!fs::exists(to,had))LOG("[equip] the shipped %s could not be written",to.filename().string().c_str()),fs::remove(part,ec);
+        };
+        ship(glb,wwhd_hylian_shield_glb,wwhd_hylian_shield_glb_size);
+        ship(fs::path(g_icon_cache)/"equipment"/"pictures"/"hylian-shield.png",wwhd_hylian_shield_png,wwhd_hylian_shield_png_size);
+        if(fs::is_regular_file(glb,ec)) try {
+            const std::string identity="hs"+mods::hash::sha256_file(glb.string()).substr(0,29);
+            const fs::path out=fs::path(g_icon_cache)/"equipment"/(identity+".szs");
+            if(!fs::is_regular_file(out,ec)) {
+                const auto bridge=BuildBridge::installed(std::string(),false);
+                const auto tool=fs::path(bridge.builder).parent_path().parent_path()/"story_mods"/"actor_model.py";
+                auto command=bridge.tool_python();
+                command.insert(command.end(),{tool.string(),"--glb",glb.string(),"--game",config::game_dir,"--identity",identity,"--out",out.string()});
+                const auto process=host::run_process(command);
+                if(!process.error.empty()||process.code!=0)throw std::runtime_error(process.error.empty()?process.output.substr(0,200):process.error);
+            }
+            if(!actor_model_cache::register_external(identity,out.string()))throw std::runtime_error("its archive could not be registered");
+            if(!story_item_models::declare_archive(identity))throw std::runtime_error("its archive could not be served");
+            equipment::set_shield_model(identity);
+            LOG("[equip] the Hylian Shield's model is prepared (%s)",identity.c_str());
+        } catch(const std::exception& e) {LOG("[equip] the Hylian Shield's model is not ready (drawn as the Hero's Shield): %s",e.what());}
     }
     if(g_story_package) {
         std::vector<item_icons::Item> icons;
@@ -1647,6 +1689,14 @@ void init() {
         seal_startup();
         return;
     }
+    // Treasure overhaul: the chest create hook (treasure.h); it doesn't need the story system, only its clue does
+    treasure::install(call_original,[](uint32_t addr,PpcFunc fn) {
+        int ordinal=ordinal_of(addr);
+        Chain& ch=g_chains[addr];
+        if(ordinal<0||ch.replace){LOG("[treasure] %08X is replaced by %s: not installed",addr,ch.replace_mod.c_str());return;}
+        ch.addr=addr;ch.ordinal=uint32_t(ordinal);ch.replace=fn;ch.replace_mod="the port's Treasure overhaul";
+        set_mod_hook_flag(ordinal);
+    });
     // The story system runs only with its required package, the Story Notebook (packages.cpp makes every
     // quest mod depend on it); without it: no letters, takeovers, chart marks or notebook, the game as it is.
     if((story_mail::imported()||story_chart::imported()||story_notebook::imported())&&!g_story_package) {
@@ -1691,6 +1741,14 @@ void init() {
         Chain& ch=g_chains[addr];
         if(ordinal<0||ch.replace){LOG("[heat] %08X is replaced by %s: not installed",addr,ch.replace_mod.c_str());return;}
         ch.addr=addr;ch.ordinal=uint32_t(ordinal);ch.replace=fn;ch.replace_mod="the port's Heat tunic";
+        set_mod_hook_flag(ordinal);
+    });
+    // Equipment: the incoming-damage site (daPy_lk_c::setDamagePoint, equipment.h), with the story system
+    equipment::install(call_original,[](uint32_t addr,PpcFunc fn) {
+        int ordinal=ordinal_of(addr);
+        Chain& ch=g_chains[addr];
+        if(ordinal<0||ch.replace){LOG("[equip] %08X is replaced by %s: not installed",addr,ch.replace_mod.c_str());return;}
+        ch.addr=addr;ch.ordinal=uint32_t(ordinal);ch.replace=fn;ch.replace_mod="the port's Equipment";
         set_mod_hook_flag(ordinal);
     });
     // Mod charts: host replacements of the sea chart menu's story marks, only when a loaded mod uses
@@ -1865,8 +1923,11 @@ void init() {
     // the Delivery Bag's extra pages for mod items (story_bag.h): a second layout with the item screen
     story_bag::set_game_calls(call_original,[](Cpu* c,uint32_t fn,std::initializer_list<uint32_t> args){return guest_call(c,fn,args);});
     story_bag::set_after_assign(story_item_buttons::refresh_strip);  // X/Y on a bag page: the item menu's strip shows it at once
-    if(g_story_package&&!g_story_data.empty())story_bag::configure(std::filesystem::path(g_story_data)/"bag_page");
-    if(g_story_package&&!g_story_data.empty())heat_outfit_row::configure(std::filesystem::path(g_story_data)/"outfit_row");  // built-in Heat tunic
+    gear_tab::set_after_assign(story_item_buttons::refresh_strip);   // ... and on the Gear tab
+    // the item menu's Gear tab (outfits, gear, mod items); its grid takes the place of the Delivery Bag's extra
+    // pages, which are only set up when the tab can't be
+    if(g_story_package&&!g_story_data.empty()&&!gear_tab::configure(std::filesystem::path(g_story_data)/"gear_tab"))
+        story_bag::configure(std::filesystem::path(g_story_data)/"bag_page");
     story_lyt::set_game_calls(call_original,[](Cpu* c,uint32_t fn,std::initializer_list<uint32_t> args){return guest_call(c,fn,args);});
     story_lyt::install([](uint32_t,PpcFunc){});
     story_lyt_screen::set_game_calls(call_original,[](Cpu* c,uint32_t fn,std::initializer_list<uint32_t> args){return guest_call(c,fn,args);});
@@ -1933,7 +1994,7 @@ void init() {
         set_mod_hook_flag(ordinal);
     });
     story_store::set_game_calls(call_original);
-    story_store::set_progress_loaded(story_item_models::progress_loaded);
+    story_store::set_progress_loaded([]{story_item_models::progress_loaded();equipment::progress_loaded();});
     story_store::install([](uint32_t addr) {
         auto it=g_chains.find(addr);return it==g_chains.end()?std::string():it->second.replace_mod;
     },[](uint32_t addr,PpcFunc fn) {
@@ -2277,7 +2338,7 @@ void state_loaded() {
     story_chart::state_loaded();
     story_notebook::state_loaded();
     story_bag::state_loaded();
-    heat_outfit_row::state_loaded();
+    gear_tab::state_loaded();
     story_lyt_screen::state_loaded();
     story_actors::restore_talk_text(); // Hydrate only after every old host text owner has been cleared.
     for(auto& mod:g_loaded)mod.hud_called=false;

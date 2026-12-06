@@ -47,16 +47,19 @@ BEAM_TILE = 2.0
 
 
 class Room:
-    def __init__(self):
-        self.parts = {}   # visible: material -> (pos, nrm, uv, idx)
-        self.col = {}     # collision: surface -> (pos, nrm, uv, idx)
+    def __init__(self, ribs=False):
+        self.parts = {}   # visible: material -> (pos, nrm, uv, idx, shade)
+        self.col = {}     # collision: surface -> (pos, nrm, uv, idx, shade)
+        self.ribs = ribs  # hull ribs on tall walls and joists under ceilings
+        self.tint = 1.0   # vertex colour of what is drawn next: the kit's wood darkened to read as iron, say
 
-    def quad(self, material, a, b, c, d, uvs, surface=None):
-        """a quad a b c d (counter-clockwise seen from the side it faces) with its four uvs"""
+    def quad(self, material, a, b, c, d, uvs, surface=None, shade=None):
+        """a quad a b c d (counter-clockwise seen from the side it faces) with its four uvs; `shade` darkens its
+        corners (vertex colours, which the kit materials multiply their texture by), undersides always"""
         for target, name in ((self.parts, material), (self.col, surface)):
             if name is None:
                 continue
-            pos, nrm, uv, idx = target.setdefault(name, ([], [], [], []))
+            pos, nrm, uv, idx, col = target.setdefault(name, ([], [], [], [], []))
             u = [b[k] - a[k] for k in range(3)]
             v = [(c if d == c else d)[k] - a[k] for k in range(3)]
             n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
@@ -64,10 +67,11 @@ class Room:
             n = tuple(x / ln for x in n)
             k = len(pos)
             corners = (a, b, c) if d == c else (a, b, c, d)  # d == c: a triangle
-            for p, t in zip(corners, uvs):
+            for i, (p, t) in enumerate(zip(corners, uvs)):
                 pos.append(p)
                 nrm.append(n)
                 uv.append(t)
+                col.append(self.tint * (shade[i] if shade else 1.0) * (0.6 if n[1] < -0.5 else 1.0))
             idx.extend((k, k + 1, k + 2) if d == c else (k, k + 1, k + 2, k, k + 2, k + 3))
 
     # a floor at height y over x0..x1, z0..z1, facing up, in plank bands across z
@@ -83,6 +87,16 @@ class Room:
     def ceiling(self, x0, x1, z0, z1, y):
         self.quad('ceiling', (x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1),
                   [(x0 / WALL_TILE, 0.02), (x1 / WALL_TILE, 0.02), (x1 / WALL_TILE, 0.98), (x0 / WALL_TILE, 0.98)], 'col_wall')
+        if self.ribs and min(x1 - x0, z1 - z0) >= 3.0:   # joists across the short way, every 2 m
+            along_x = x1 - x0 <= z1 - z0
+            a0, a1 = (z0, z1) if along_x else (x0, x1)
+            k = a0 + 1.0
+            while k < a1 - 0.5:
+                if along_x:
+                    self.box(x0, x1, y - 0.22, y, k - 0.1, k + 0.1)
+                else:
+                    self.box(k - 0.1, k + 0.1, y - 0.22, y, z0, z1)
+                k += 2.0
 
     def wall(self, p0, p1, y0, y1, inward, gaps=()):
         """a vertical wall from p0 to p1 (x, z), facing `inward` (a unit (x, z) direction), with doorways
@@ -109,7 +123,29 @@ class Room:
             # the quad's normal is (-dz, 0, dx) in this winding; flip it to face inward
             if -dz * inward[0] + dx * inward[1] < 0:
                 q, t = q[::-1], t[::-1]
-            self.quad('wall', *q, t, 'col_wall')
+            self.quad('wall', *q, t, 'col_wall', [0.68 + 0.3 * min(1.0, (p[1] - y0) / 3.0) for p in q])  # dark at its foot
+        # hull ribs: a post every 3 m, clear of the ends and of the doorways (drawn only: 15 cm never reaches Link)
+        if self.ribs and y1 - y0 >= 3.0:
+            s = 1.5
+            while s < length - 1.0:
+                if all(s < g0 - 0.7 or s > g1 + 0.7 for g0, g1, _ in gaps):
+                    (ax, az), (bx, bz) = at(s - 0.15), at(s + 0.15)
+                    ix, iz = ax + inward[0] * 0.15, az + inward[1] * 0.15
+                    self.box(min(ax, bx, ix), max(ax, bx, ix), y0, y1, min(az, bz, iz), max(az, bz, iz))
+                s += 3.0
+        # a frame round each doorway (3 m and wider), on this room's side only: the wall is a plane, so seen at a slant
+        # the hole's edge shows the next room (not drawn while its door is shut) as a black sliver beside the door
+        for g0, g1, top in gaps:
+            if g1 - g0 < 2.9:
+                continue
+            # flush with the opening: the door is exactly 3 m by 3 m, and a frame reaching into the opening cut the
+            # sliding door's edges (they flickered where they met)
+            for s0, s1, ya, yb in ((g0 - 0.35, g0, y0, top + 0.25), (g1, g1 + 0.35, y0, top + 0.25),
+                                   (g0 - 0.35, g1 + 0.35, top, top + 0.25)):
+                (ax, az), (bx, bz) = at(s0), at(s1)
+                ix, iz = ax + inward[0] * 0.3, az + inward[1] * 0.3
+                jx, jz = bx - inward[0] * 0.02, bz - inward[1] * 0.02
+                self.box(min(ax, bx, ix, jx), max(ax, bx, ix, jx), ya, min(yb, y1), min(az, bz, iz, jz), max(az, bz, iz, jz), 'beam')
 
     def box(self, x0, x1, y0, y1, z0, z1, material='beam', solid=False):
         """a box seen from outside (a beam, a post); `solid` also makes it collision"""
@@ -127,7 +163,53 @@ class Room:
             span = max(abs(f[1][k] - f[0][k]) for k in range(3)) or 1.0
             along = max(abs(f[3][k] - f[0][k]) for k in range(3)) or 1.0
             self.quad(material, *f, [(-0.5, 0), (0.5, 0), (0.5, along / L), (-0.5, along / L)] if along >= span else
-                      [(-0.5, 0), (-0.5, span / L), (0.5, span / L), (0.5, 0)], surface)
+                      [(-0.5, 0), (-0.5, span / L), (0.5, span / L), (0.5, 0)], surface,
+                      [0.72 + 0.28 * min(1.0, (p[1] - y0) / max(0.5, y1 - y0)) for p in f])
+
+    def tquad(self, material, pts, uvs, out):
+        """a quad facing the direction `out`, whichever way its corners were listed"""
+        u = [pts[1][k] - pts[0][k] for k in range(3)]
+        v = [pts[3][k] - pts[0][k] for k in range(3)]
+        n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+        if sum(n[k] * out[k] for k in range(3)) < 0:
+            pts, uvs = pts[::-1], uvs[::-1]
+        self.quad(material, *pts, uvs)
+
+    def lathe(self, material, cx, cz, profile, n=16, ribs=0.0, cap=True):
+        """a turned shape about the vertical line through (cx, cz): profile [(y, radius)] from the bottom up;
+        `ribs` pulls every other vertex in by that fraction (staves, a capstan's whelps); a cap closes the top"""
+        def p(i, y, rad):
+            a = 2 * math.pi * i / n
+            k = 1.0 - ribs * (i % 2)
+            return (cx + rad * k * math.sin(a), y, cz + rad * k * math.cos(a))
+        for (y0, r0), (y1, r1) in zip(profile, profile[1:]):
+            for i in range(n):
+                a = 2 * math.pi * (i + 0.5) / n
+                self.tquad(material, [p(i, y0, r0), p(i + 1, y0, r0), p(i + 1, y1, r1), p(i, y1, r1)],
+                           [(i / n * 2, 0), ((i + 1) / n * 2, 0), ((i + 1) / n * 2, (y1 - y0) / BEAM_TILE), (i / n * 2, (y1 - y0) / BEAM_TILE)],
+                           (math.sin(a), (r0 - r1) / max(1e-6, y1 - y0) * 0, math.cos(a)))
+        if cap:
+            y, rad = profile[-1]
+            for i in range(n):
+                self.tquad(material, [(cx, y, cz), p(i, y, rad), p(i + 1, y, rad), p(i + 1, y, rad)],
+                           [(0.5, 0.5), (0.5, 0), (0.6, 0), (0.6, 0)], (0, 1, 0))
+
+    def pipe(self, material, a, b, rad, n=10):
+        """a round bar from a to b (points on the x, y or z axis's direction only), open at its ends"""
+        axis = max(range(3), key=lambda k: abs(b[k] - a[k]))
+        e1, e2 = [k for k in range(3) if k != axis]
+        length = abs(b[axis] - a[axis])
+        for i in range(n):
+            c = []
+            for j in (i, i + 1, i + 0.5):
+                ang = 2 * math.pi * j / n
+                o = [0.0, 0.0, 0.0]
+                o[e1], o[e2] = math.cos(ang), math.sin(ang)
+                c.append(o)
+            pts = []
+            for end, o in ((a, c[0]), (a, c[1]), (b, c[1]), (b, c[0])):
+                pts.append(tuple(end[k] + rad * o[k] for k in range(3)))
+            self.tquad(material, pts, [(i / n, 0), ((i + 1) / n, 0), ((i + 1) / n, length / BEAM_TILE), (i / n, length / BEAM_TILE)], c[2])
 
     def pier(self, x0, x1, z0, z1, y0, top, material='floor', gaps=None):
         """a solid block standing from y0 to top: a deck on top, plank sides facing out; `gaps` opens spans of a
@@ -160,6 +242,159 @@ class Room:
         self.wall((x0 + 1, z1), (x0 + 1, z1 + 1), bottom, 0.0, (1, 0))
         self.wall((x1 - 1, z1 + 1), (x1 - 1, z1), bottom, 0.0, (-1, 0))
         self.floor(x0 + 1, x1 - 1, z1, z1 + 1, bottom)
+
+
+IRON = 0.3   # the kit's wood darkened this far reads as black iron
+
+
+def barrel(r, x, z, y, h=0.9):
+    """a barrel standing at (x, y, z): bulging staves and two dark hoops, solid"""
+    r.lathe('beam', x, z, [(y, 0.28), (y + h * 0.2, 0.34), (y + h * 0.5, 0.37), (y + h * 0.8, 0.34), (y + h, 0.28)], 14, 0.04)
+    r.tint = IRON
+    for t in (0.14, 0.86):
+        rad = 0.335 if t < 0.5 else 0.335
+        r.lathe('trim', x, z, [(y + h * t - 0.03, rad + 0.015), (y + h * t + 0.03, rad + 0.015)], 14, 0.0, cap=False)
+    r.tint = 1.0
+    r.box(x - 0.3, x + 0.3, y, y + h, z - 0.3, z + 0.3, None, solid=True)
+
+
+def crate(r, x0, x1, z0, z1, y, h):
+    """a crate with battens round its edges, solid"""
+    r.box(x0, x1, y, y + h, z0, z1, 'beam', solid=True)
+    e = 0.06
+    r.tint = 0.75
+    for yy in (y, y + h - 0.12):
+        r.box(x0 - e, x1 + e, yy, yy + 0.12, z0 - e, z0 + 0.02)
+        r.box(x0 - e, x1 + e, yy, yy + 0.12, z1 - 0.02, z1 + e)
+        r.box(x0 - e, x0 + 0.02, yy, yy + 0.12, z0, z1)
+        r.box(x1 - 0.02, x1 + e, yy, yy + 0.12, z0, z1)
+    r.tint = 1.0
+
+
+def obox(r, material, cx, cz, y0, y1, hx, hz, deg, solid=False):
+    """a box turned `deg` about the vertical (a plank or crate lying askew); `solid` gives it upright box collision"""
+    a = math.radians(deg)
+    ca, sa = math.cos(a), math.sin(a)
+    c = [(cx + ca * dx - sa * dz, cz + sa * dx + ca * dz) for dx, dz in ((-hx, -hz), (hx, -hz), (hx, hz), (-hx, hz))]
+    r.tquad(material, [(x, y1, z) for x, z in c], [(0, 0), (1, 0), (1, 1), (0, 1)], (0, 1, 0))
+    for i in range(4):
+        (ax, az), (bx, bz) = c[i], c[(i + 1) % 4]
+        mx, mz = (ax + bx) / 2 - cx, (az + bz) / 2 - cz
+        r.tquad(material, [(ax, y0, az), (bx, y0, bz), (bx, y1, bz), (ax, y1, az)],
+                [(0, 0), (math.hypot(bx - ax, bz - az) / BEAM_TILE, 0), (math.hypot(bx - ax, bz - az) / BEAM_TILE, 0.3), (0, 0.3)], (mx, 0, mz))
+    if solid:
+        e = max(hx, hz)
+        r.box(cx - e, cx + e, y0, y1, cz - e, cz + e, None, solid=True)
+
+
+def debris(r, x, z, y, seed):
+    """a few broken planks lying askew on a floor"""
+    for k in range(4):
+        t = (seed * 7 + k * 13) % 17 / 17.0
+        obox(r, 'floor', x + (k - 1.5) * 0.45, z + (t - 0.5) * 0.8, y, y + 0.05 + 0.03 * (k % 2), 0.6 + 0.4 * t, 0.1, 25 + 110 * t)
+
+
+def chain(r, x, z, y_top, y_bot):
+    """an iron chain hanging from y_top to y_bot, links alternately across x and z (drawn only)"""
+    r.tint = IRON
+    y, k = y_top, 0
+    while y - 0.2 > y_bot:
+        if k % 2:
+            r.box(x - 0.09, x + 0.09, y - 0.22, y, z - 0.02, z + 0.02, 'trim')
+        else:
+            r.box(x - 0.02, x + 0.02, y - 0.22, y, z - 0.09, z + 0.09, 'trim')
+        y -= 0.18
+        k += 1
+    r.tint = 1.0
+
+
+def lantern(r, x, z, y_top, drop):
+    """an unlit ship's lantern on a chain `drop` below y_top: a hood, four corner posts and a dark pane box"""
+    chain(r, x, z, y_top, y_top - drop)
+    y = y_top - drop
+    r.tint = IRON
+    r.lathe('trim', x, z, [(y - 0.06, 0.2), (y + 0.02, 0.12), (y + 0.06, 0.03)], 8)
+    for dx, dz in ((-0.13, -0.13), (0.13, -0.13), (0.13, 0.13), (-0.13, 0.13)):
+        r.box(x + dx - 0.02, x + dx + 0.02, y - 0.5, y - 0.06, z + dz - 0.02, z + dz + 0.02, 'trim')
+    r.box(x - 0.16, x + 0.16, y - 0.56, y - 0.5, z - 0.16, z + 0.16, 'trim')
+    r.tint = 0.55
+    r.box(x - 0.11, x + 0.11, y - 0.48, y - 0.08, z - 0.11, z + 0.11, 'beam')
+    r.tint = 1.0
+
+
+def strongbox(r, x0, x1, z0, z1, y, h=0.6):
+    """an iron-bound chest: a wooden box, a lid, two iron straps over it and a lock plate on its +z or -z face"""
+    r.box(x0, x1, y, y + h, z0, z1, 'beam', solid=True)
+    r.tint = 0.85
+    r.box(x0 - 0.02, x1 + 0.02, y + h, y + h + 0.12, z0 - 0.02, z1 + 0.02, 'trim')
+    r.tint = IRON
+    for t in (0.25, 0.75):
+        xm = x0 + (x1 - x0) * t
+        r.box(xm - 0.04, xm + 0.04, y - 0.01, y + h + 0.14, z0 - 0.03, z1 + 0.03, 'trim')
+    xm = (x0 + x1) / 2
+    r.box(xm - 0.07, xm + 0.07, y + h - 0.2, y + h + 0.02, z0 - 0.04, z1 + 0.04, 'trim')
+    r.tint = 1.0
+
+
+def sack(r, x, z, y, h=0.6):
+    """a grain sack: a squat rounded lathe, tied at its neck"""
+    r.tint = 0.9
+    r.lathe('floor', x, z, [(y, 0.2), (y + h * 0.15, 0.3), (y + h * 0.6, 0.27), (y + h * 0.85, 0.12), (y + h, 0.06), (y + h * 1.12, 0.1)], 10, 0.08)
+    r.tint = 1.0
+    r.box(x - 0.25, x + 0.25, y, y + h, z - 0.25, z + 0.25, None, solid=True)
+
+
+def coil(r, x, z, y):
+    """a coil of rope on the deck: three stacked turns, the middle dark"""
+    r.tint = 0.85
+    for k in range(3):
+        r.lathe('trim', x, z, [(y + k * 0.07, 0.42 - k * 0.02), (y + k * 0.07 + 0.07, 0.4 - k * 0.02)], 14, 0.06, cap=False)
+    r.tint = 0.3
+    r.lathe('trim', x, z, [(y + 0.19, 0.3)], 14)
+    r.tint = 1.0
+
+
+def shot(r, x, z, y):
+    """a pyramid of cannonballs: three on the deck, one on top"""
+    r.tint = IRON
+    for dx, dz, dy in ((-0.12, -0.07, 0), (0.12, -0.07, 0), (0, 0.14, 0), (0, 0.0, 0.19)):
+        cy = y + 0.12 + dy
+        r.lathe('trim', x + dx, z + dz, [(cy - 0.12, 0.01), (cy - 0.08, 0.09), (cy, 0.12), (cy + 0.08, 0.09), (cy + 0.12, 0.01)], 8, cap=False)
+    r.tint = 1.0
+
+
+def anchor(r, x, z, y_top, drop):
+    """a spare anchor hung on its chain: shank, stock across the top, arms and upturned flukes along x"""
+    chain(r, x, z, y_top, y_top - drop)
+    y = y_top - drop
+    r.tint = IRON
+    r.box(x - 0.13, x + 0.13, y - 2.6, y, z - 0.13, z + 0.13, 'trim')
+    r.box(x - 0.1, x + 0.1, y - 0.35, y - 0.18, z - 1.1, z + 1.1, 'trim')
+    r.box(x - 1.0, x + 1.0, y - 2.75, y - 2.5, z - 0.12, z + 0.12, 'trim')
+    for ex in (-1.0, 1.0):
+        r.box(x + ex - 0.14, x + ex + 0.14, y - 2.75, y - 1.9, z - 0.12, z + 0.12, 'trim')
+        r.box(x + ex - 0.24, x + ex + 0.24, y - 2.3, y - 1.95, z - 0.04, z + 0.04, 'trim')
+    r.tint = 1.0
+
+
+def cannon(r, x, z, y, facing):
+    """a cannon on its carriage, its muzzle towards the wall at z + 1.5 * facing (facing +1 or -1), and the
+    gunport behind it: a dark square on the wall"""
+    r.tint = 0.8
+    r.box(x - 0.4, x + 0.4, y + 0.15, y + 0.42, z - 0.6, z + 0.6, 'trim', solid=True)
+    r.tint = 0.5
+    for wx in (x - 0.46, x + 0.34):
+        for wz in (z - 0.4, z + 0.4):
+            r.pipe('trim', (wx, y + 0.17, wz), (wx + 0.12, y + 0.17, wz), 0.17, 8)
+    r.tint = IRON
+    r.pipe('trim', (x, y + 0.6, z - 0.75 * facing), (x, y + 0.6, z + 1.25 * facing), 0.15, 12)
+    r.pipe('trim', (x, y + 0.6, z + 1.05 * facing), (x, y + 0.6, z + 1.25 * facing), 0.19, 12)   # the muzzle's swell
+    r.pipe('trim', (x, y + 0.6, z - 0.95 * facing), (x, y + 0.6, z - 0.75 * facing), 0.2, 12)    # the breech
+    wz = z + 1.48 * facing
+    r.tint = 0.12
+    r.tquad('wall', [(x - 0.45, y + 0.25, wz), (x + 0.45, y + 0.25, wz), (x + 0.45, y + 1.0, wz), (x - 0.45, y + 1.0, wz)],
+            [(0, 0), (1, 0), (1, 1), (0, 1)], (0, 0, -facing))
+    r.tint = 1.0
 
 
 def gun_deck():
@@ -202,6 +437,21 @@ def gun_deck():
             if x == 0.0 and z > 0:
                 continue  # the alcove
             r.box(x - 0.25, x + 0.25, 0.0, H - 0.5, z - 0.25, z + 0.25, solid=True)
+    # the guns: four along the north wall, two along the south, between the posts and clear of the sign and pots
+    for x in (-12.5, -7.5, 2.5, 7.5):
+        cannon(r, x, Z1 - 1.5, 0.0, 1)
+    for x in (-2.5, 2.5):
+        cannon(r, x, Z0 + 1.5, 0.0, -1)
+    # powder barrels at the stern, a stack of shot crates in the bow corner
+    for x, z in ((-14.4, -1.0), (-14.4, -0.25), (-13.7, -0.6), (-14.4, 1.6)):
+        barrel(r, x, z, 0.0)
+    crate(r, 13.2, 14.8, 2.7, 4.3, 0.0, 1.0)
+    crate(r, 13.5, 14.6, 3.0, 4.0, 1.0, 0.7)
+    for x, z in ((-10.0, 5.9), (5.0, 5.9), (0.0, -5.9), (-5.0, 5.9)):
+        shot(r, x, z, 0.0)
+    coil(r, -14.2, 5.8, 0.0)
+    for x in (-5.0, 5.0):
+        lantern(r, x, 0.0, H - 0.5, 1.2)
     return r
 
 
@@ -212,8 +462,9 @@ def ramp(r, x_low, y_low, x_high, y_high, z0, z1, steps):
         m = Room()
         ramp(m, x_high, y_low, x_low, y_high, z0, z1, steps)
         for target_src, target in ((m.parts, r.parts), (m.col, r.col)):
-            for name, (pos, nrm, uv, idx) in target_src.items():
-                tp, tn, tu, ti = target.setdefault(name, ([], [], [], []))
+            for name, (pos, nrm, uv, idx, sh) in target_src.items():
+                tp, tn, tu, ti, ts = target.setdefault(name, ([], [], [], [], []))
+                ts.extend(sh)
                 k = len(tp)
                 tp.extend((2 * mid - x, y, z) for x, y, z in pos)
                 tn.extend((-a, b, c) for a, b, c in nrm)
@@ -231,7 +482,7 @@ def ramp(r, x_low, y_low, x_high, y_high, z0, z1, steps):
 
 
 def crew_quarters():
-    r = Room()
+    r = Room(ribs=True)
     X0, X1, Z0, Z1, H = 15.0, 31.0, -6.0, 6.0, 6.0
     # the other well (x 21..25, z -2..2, 4 m deep): it joins the bow, so it is full when the hold is dry
     WX0, WX1, WZ0, WZ1 = 21.0, 25.0, -2.0, 2.0
@@ -253,6 +504,24 @@ def crew_quarters():
                     r.box(px, px + 0.15, 0.6, 2.2, pz, pz + 0.15, solid=True)
     for x in (20.0, 26.0):
         r.box(x - 0.25, x + 0.25, H - 0.5, H, Z0, Z1)
+    # the mess table and its benches by the bow wall, barrels in the corner
+    r.box(27.6, 29.8, 0.75, 0.85, 1.6, 3.2, 'trim', solid=True)
+    for px in (27.8, 29.5):
+        for pz in (1.8, 2.9):
+            r.box(px, px + 0.12, 0.0, 0.75, pz, pz + 0.12)
+    for bz in (1.0, 3.8):
+        r.box(27.8, 29.6, 0.4, 0.48, bz - 0.2, bz + 0.2, 'trim', solid=True)
+        for px in (27.9, 29.4):
+            r.box(px, px + 0.1, 0.0, 0.4, bz - 0.05, bz + 0.05)
+    for x, z in ((30.4, 5.4), (30.4, 4.7), (29.7, 5.4)):
+        barrel(r, x, z, 0.0)
+    # sea chests between the bunks, a lantern over each well end, sacks by the bow wall
+    strongbox(r, 21.35, 22.15, -5.95, -5.4, 0.0, 0.45)
+    strongbox(r, 26.6, 27.4, 5.4, 5.95, 0.0, 0.45)
+    for x in (20.0, 26.0):
+        lantern(r, x, 0.0, H - 0.5, 1.4)
+    for x, z in ((30.4, -1.8), (30.5, -2.5)):
+        sack(r, x, z, 0.0)
     return r
 
 
@@ -268,7 +537,7 @@ NET_GAPS = {'N': {'-z': [(3.0, 5.0)]}, 'W': {'+x': [(2.0, 4.0)]}}
 CRANE = (-17.0, -9.0, -30.0, -22.0)
 DAIS, DAIS_TOP = (1.5, 5.0, -22.0, -19.0), -11.0   # x0 on the block grid: 2 pushes south, 4 east and the block touches it
 LANE_CRATES, LANE_Z = ((-7.0, -6.0), (-4.5, -3.5)), (-19.0, -15.5)   # the block (1.5 m) starts between them
-VESTIBULE_X, VESTIBULE_Z = (-0.65, 2.65), -28.0
+VESTIBULE_X, VESTIBULE_Z = (-0.65, 2.65), -26.0   # out over the kerb: the gate (a world object) must stand 3 m from R4's door
 CRANE_TOP = -2.0
 SHAFT, SHAFT_TOP = (-9.0, -5.0, -28.0, -23.0), -5.0   # the lift (P6), against the crane platform's east face
 SHAFT_DOOR = (-27.0, -25.0)                            # its doorway (z) in the east wall, 2.5 m high
@@ -276,7 +545,7 @@ SHAFT_NET = (-26.5, -24.5)                             # z span of the net up th
 
 
 def cargo_hold():
-    r = Room()
+    r = Room(ribs=True)
     X0, X1, Z0, Z1 = HOLD
     Y0, Y1 = HOLD_FLOOR, 6.0
     r.floor(X0, X1, Z0, Z1, Y0)
@@ -313,6 +582,9 @@ def cargo_hold():
     r.net((-13.0, -17.0), (-13.0, -19.0), Y0, KERB)
     for x in (-3.0, 9.0):
         r.box(x - 0.25, x + 0.25, Y1 - 0.5, Y1, Z0, Z1)
+    # low cross-beams the Keese hang from (hold-keese-a z -18, b z -23.5); no collision, so the crane swing is clear
+    for z in (-18.0, -23.5):
+        r.box(X0, X1, -4.3, -3.8, z - 0.25, z + 0.25)
     # crates on the floor, under water at flood
     for x0, x1, y1, z0, z1 in ((6.0, 9.0, -12.0, -15.0, -12.0), (-12.0, -10.0, -12.5, -21.5, -19.0)):
         r.box(x0, x1, Y0, y1, z0, z1, 'beam', solid=True)
@@ -327,9 +599,31 @@ def cargo_hold():
         for k in range(studs):
             x = 9.25 + (k - (studs - 1) / 2) * 0.4
             r.box(x - 0.08, x + 0.08, Y0 + 0.08, Y0 + 0.2, (z0 + z1) / 2 - 0.08, (z0 + z1) / 2 + 0.08, 'trim')
-    # the S gallery's vestibule before the door to R4: two walls to the ceiling, the gate across its mouth
+    # the S gallery's vestibule before the door to R4: two walls to the ceiling, the gate across its mouth on the kerb
     for x in VESTIBULE_X:
-        r.box(x - 0.15, x + 0.15, GALLERY, Y1, Z0, VESTIBULE_Z, 'wall', solid=True)
+        r.box(x - 0.15, x + 0.15, KERB, Y1, Z0, VESTIBULE_Z, 'wall', solid=True)
+    # dressing: chains and lanterns from the ceiling (high above every path), stores against the galleries' walls,
+    # crates on the crane platform's far corner, and wreckage on the floor that the ebb uncovers
+    chain(r, 12.5, -11.0, Y1, -2.0)
+    chain(r, 6.0, -28.8, Y1, -1.0)
+    chain(r, -15.8, -11.2, Y1, -4.0)
+    for x, z in ((9.0, -13.0), (9.0, -27.0), (-3.0, -27.5), (-3.0, -12.5)):
+        lantern(r, x, z, Y1 - 0.5, 3.5)
+    for x, z in ((-2.5, -29.5), (4.5, -29.5), (14.5, -23.5), (14.5, -16.5), (-16.5, -15.5)):
+        barrel(r, x, z, GALLERY)
+    sack(r, 13.9, -16.4, GALLERY)
+    crate(r, -16.7, -15.2, -29.7, -28.2, CRANE_TOP, 1.1)
+    crate(r, -16.5, -15.4, -29.5, -28.4, CRANE_TOP + 1.1, 0.7)
+    coil(r, -16.2, -22.7, CRANE_TOP)
+    r.pipe('beam', (6.4, Y0 + 0.35, -29.4), (7.4, Y0 + 0.35, -29.4), 0.35, 12)    # barrels rolled on their sides
+    r.pipe('beam', (8.6, Y0 + 0.35, -28.6), (9.6, Y0 + 0.35, -28.6), 0.35, 12)
+    r.box(6.4, 9.6, Y0, Y0 + 0.7, -29.8, -28.2, None, solid=True)
+    obox(r, 'beam', 10.6, -28.9, Y0, Y0 + 1.1, 0.55, 0.55, 22, solid=True)
+    debris(r, 8.0, -27.4, Y0, 1)
+    for x, z in ((-11.0, -10.6), (-10.3, -10.6)):
+        barrel(r, x, z, Y0)
+    debris(r, -10.5, -12.0, Y0, 2)
+    debris(r, -1.0, -16.5, Y0, 3)
     return r
 
 
@@ -340,7 +634,7 @@ ALCOVE = (-29.0, -27.0, -26.0, -23.0)
 
 
 def pump_room():
-    r = Room()
+    r = Room(ribs=True)
     X0, X1, Z0, Z1 = PUMP
     Y0, H = -8.0, 4.0
     SX0, SX1, SZ0, SZ1 = SUMP
@@ -350,7 +644,7 @@ def pump_room():
     r.wall((X0, Z1), (X1, Z1), Y0, Y0 + H, (0, -1))
     r.wall((X1, Z0), (X0, Z0), SUMP_BOTTOM, Y0 + H, (0, 1))
     r.wall((X0, Z0), (X0, Z1), SUMP_BOTTOM, Y0 + H, (1, 0))
-    r.wall((X1, Z1), (X1, Z0), Y0, Y0 + H, (-1, 0), [(4.5, 7.5, Y0 + 3.0)])  # the door to R2 (z -19.5..-16.5)
+    r.wall((X1, Z1), (X1, Z0), Y0, Y0 + H, (-1, 0), [(2.5, 5.5, Y0 + 3.0)])  # the door to R2 (z -19.5..-16.5; from Z1 -14 along -z)
     # the sump: its bottom (x -27..-24), a ramp up along +x to the deck at x -18, its north wall
     r.floor(SX0, -24.0, SZ0, SZ1, SUMP_BOTTOM)
     ramp(r, -24.0, SUMP_BOTTOM, SX1, Y0, SZ0, SZ1, 12)
@@ -361,12 +655,40 @@ def pump_room():
     r.pier(AX0, AX1, AZ0, AZ1, SUMP_BOTTOM, KERB, 'beam')
     r.wall((AX0, AZ1), (AX1, AZ1), KERB, Y0 + H, (0, -1))
     r.wall((AX1, AZ1), (AX0, AZ1), Y0, Y0 + H, (0, 1))
+    # the pump the Main Pump's capstan (x -23, z -19) drives: a hooped barrel of a cylinder west of it by the
+    # sump, a suction pipe down the sump's wall, and the delivery pipe up and along under the ceiling to the hold
+    PX, PZ = -25.5, -21.0   # west of the capstan: the tide scene looks from the capstan over the sump
+    r.lathe('beam', PX, PZ, [(Y0, 0.55), (Y0 + 1.9, 0.55)], 16, 0.05, cap=False)
+    r.tint = IRON
+    for y in (Y0 + 0.1, Y0 + 0.9, Y0 + 1.7):
+        r.lathe('trim', PX, PZ, [(y, 0.58), (y + 0.1, 0.58)], 16, 0.0, cap=False)
+    r.lathe('trim', PX, PZ, [(Y0 + 1.9, 0.6), (Y0 + 2.0, 0.6), (Y0 + 2.15, 0.32), (Y0 + 2.2, 0.16)], 16)
+    r.pipe('trim', (PX, Y0 + 2.2, PZ), (PX, Y0 + H - 0.45, PZ), 0.14)
+    r.pipe('trim', (PX, Y0 + H - 0.45, PZ), (X1, Y0 + H - 0.45, PZ), 0.14)
+    for x in (PX, -21.0, -19.0, X1 - 0.05):
+        r.pipe('trim', (x - 0.05, Y0 + H - 0.45, PZ), (x + 0.05, Y0 + H - 0.45, PZ), 0.2)
+    r.pipe('trim', (PX, Y0 + 0.5, PZ - 0.55), (PX, Y0 + 0.5, SZ1 - 0.12), 0.12)
+    r.pipe('trim', (PX, Y0 + 0.5, SZ1 - 0.12), (PX, SUMP_BOTTOM + 0.3, SZ1 - 0.12), 0.12)
+    r.pipe('trim', (PX, SUMP_BOTTOM + 0.3, SZ1 - 0.12), (PX, SUMP_BOTTOM + 0.5, SZ1 - 0.12), 0.2)   # the strainer
+    # the rocker: a post by the cylinder and a beam from its head over the pump rod
+    r.tint = 0.8
+    r.box(PX + 0.75, PX + 0.95, Y0, Y0 + 2.9, PZ - 0.1, PZ + 0.1)
+    r.box(PX - 0.2, PX + 1.0, Y0 + 2.9, Y0 + 3.05, PZ - 0.08, PZ + 0.08)
+    r.tint = 1.0
+    r.box(PX - 0.62, PX + 0.62, Y0, Y0 + 2.2, PZ - 0.62, PZ + 0.62, None, solid=True)
+    # stores along the north wall, clear of the pots in the west corner
+    for x in (-20.6, -19.9):
+        barrel(r, x, -14.45, Y0)
+    crate(r, -18.9, -17.4, -15.4, -14.1, Y0, 1.1)
+    lantern(r, -21.0, -16.0, Y0 + H, 0.8)
+    coil(r, -18.0, -22.4, Y0)
+    debris(r, -25.5, -24.5, SUMP_BOTTOM, 4)
     return r
 
 
 def bosun_store():
     """R4: a dry deck (x -6..8, z -44..-30, floor -8, 5 m high), the door to R2 in its north wall, a ring of crates"""
-    r = Room()
+    r = Room(ribs=True)
     X0, X1, Z0, Z1, Y0, H = -6.0, 8.0, -44.0, -30.0, -8.0, 5.0
     r.floor(X0, X1, Z0, Z1, Y0)
     r.ceiling(X0, X1, Z0, Z1, Y0 + H)
@@ -376,7 +698,16 @@ def bosun_store():
     r.wall((X1, Z1), (X1, Z0), Y0, Y0 + H, (-1, 0))
     for x0, x1, z0, z1, h in ((-5.5, -3.5, -36.0, -34.0, 1.2), (5.5, 7.5, -36.5, -34.5, 1.5), (-5.0, -3.0, -41.0, -39.0, 1.5),
                               (5.0, 7.0, -41.5, -39.5, 1.2), (-1.0, 0.5, -43.5, -42.5, 1.0), (2.5, 4.0, -43.5, -42.5, 1.0)):
-        r.box(x0, x1, Y0, Y0 + h, z0, z1, 'beam', solid=True)
+        crate(r, x0, x1, z0, z1, Y0, h)
+    for x, z in ((-5.4, -37.5), (7.4, -38.0), (7.4, -37.3), (-1.8, -43.4)):
+        barrel(r, x, z, Y0)
+    crate(r, -5.3, -3.7, -35.8, -34.2, Y0 + 1.2, 0.8)
+    coil(r, 4.5, -30.7, Y0)
+    for x, z in ((5.2, -43.4), (4.7, -43.5), (5.0, -42.9)):
+        sack(r, x, z, Y0)
+    strongbox(r, 6.6, 7.6, -37.0, -36.6, Y0, 0.5)
+    for z in (-34.0, -40.0):
+        lantern(r, 1.0, z, Y0 + H - 0.5, 0.9)
     for z in (-34.0, -40.0):
         r.box(X0, X1, Y0 + H - 0.5, Y0 + H, z - 0.25, z + 0.25)
     return r
@@ -395,7 +726,7 @@ BELL_PLATES = ((32.0, -8.0, -13.4), (25.9, -11.5, -18.4), (33.0, -8.0, -30.6))  
 def bow_tank():
     """R5: a tank (floor -14) with a landing by the door from R2's E gallery, an island with the chain well
     beside it, a U of ledges (N, E, S) at y -8, and the stairs up to R1 behind the gate in the north wall"""
-    r = Room()
+    r = Room(ribs=True)
     X0, X1, Z0, Z1 = BOW
     Y0, Y1 = HOLD_FLOOR, 0.0
     r.floor(X0, X1, Z0, Z1, Y0)
@@ -442,6 +773,20 @@ def bow_tank():
         for k in range(n):
             sx = x + (k - (n - 1) / 2) * 0.3
             r.box(sx - 0.07, sx + 0.07, y + 0.06, y + 0.16, z - 0.07, z + 0.07, 'trim')
+    # dressing: a spare anchor on its chain over the south floor, lanterns from the beams, chains by the walls,
+    # stores on the E ledge clear of the switch and the grating, wreckage on the floor
+    anchor(r, 21.0, -28.0, Y1, 4.0)   # its flukes 1.5 m over the flood line
+    for x, z in ((22.0, -14.0), (30.0, -31.0), (30.0, -16.0)):
+        lantern(r, x, z, Y1 - 0.5, 2.5)
+    chain(r, 36.6, -33.0 + 0.4, Y1, -6.0)
+    chain(r, 15.4, -12.0, Y1, -9.0)
+    for x, z in ((36.5, -15.5), (36.5, -28.4)):
+        barrel(r, x, z, GALLERY)
+    sack(r, 36.4, -27.6, GALLERY)
+    debris(r, 21.5, -12.5, Y0, 5)
+    debris(r, 30.0, -32.2, Y0, 6)
+    r.pipe('beam', (32.0, Y0 + 0.35, -12.0), (33.0, Y0 + 0.35, -12.0), 0.35, 12)
+    r.box(32.0, 33.0, Y0, Y0 + 0.7, -12.4, -11.6, None, solid=True)
     # the stairs to R1, outside the tank (z -11..-6): flight 1 (z -11..-9) climbs west from the bottom landing
     # behind the gate (x 34..37, y -8) to a turn (x 15..18, y -3); flight 2 (z -9..-7) climbs east to the top
     # landing (x 28..31, y 0) and the back door in R1's south wall (z -6)
@@ -509,7 +854,7 @@ def bilge():
     """R6: the landing by the door from R2's floor (y -14), chamber A (floor -17.5, 3 m down), the weir (a kerb),
     chamber B (floor -19.5, 5.5 m across, too wide to jump) and the boss door's ledge; nets from A up to the
     landing and from B up to the weir, so a fall into a dry pit never strands Link"""
-    r = Room()
+    r = Room(ribs=True)
     X0, X1, Z0, Z1 = BILGE
     Y1, TOP = -9.0, HOLD_FLOOR
     r.ceiling(X0, X1, Z0, Z1, Y1)
@@ -528,6 +873,16 @@ def bilge():
     r.pier(*BILGE_LANDING, Z0, Z1, BILGE_A_FLOOR, TOP)
     for x in (-36.0, -26.0):
         r.box(x - 0.25, x + 0.25, Y1 - 0.5, Y1, Z0, Z1)
+    # dressing: chains down into both pits, a lantern over the landing, wreckage on the pits' floors
+    chain(r, -27.0, -8.5, Y1, -15.5)
+    chain(r, -35.5, -15.5, Y1, -16.5)
+    chain(r, -22.0, -15.5, Y1, -13.0)
+    lantern(r, -18.5, -8.6, Y1, 0.6)
+    r.pipe('beam', (-23.2, BILGE_A_FLOOR + 0.35, -15.4), (-22.2, BILGE_A_FLOOR + 0.35, -15.4), 0.35, 12)
+    r.box(-23.2, -22.2, BILGE_A_FLOOR, BILGE_A_FLOOR + 0.7, -15.8, -15.0, None, solid=True)
+    debris(r, -29.5, -9.2, BILGE_A_FLOOR, 7)
+    debris(r, -37.0, -9.4, BILGE_B_FLOOR, 8)
+    obox(r, 'beam', -37.6, -15.1, BILGE_B_FLOOR, BILGE_B_FLOOR + 1.0, 0.5, 0.5, 35, solid=True)
     return r
 
 
@@ -545,7 +900,7 @@ def strongroom():
     """R7: the balcony by the boss door (y -14) with a net down to the floor (-19), the far gallery (-14), the
     island and the walled well in the middle (as in the bow), an alcove at floor level in the south wall, and the
     treasure nook in the north wall behind the grating"""
-    r = Room()
+    r = Room(ribs=True)
     X0, X1, Z0, Z1 = VAULT
     Y0, Y1 = VAULT_FLOOR, -10.0
     r.floor(X0, X1, Z0, Z1, Y0)
@@ -593,6 +948,21 @@ def strongroom():
     r.box(wx1 - T, wx1, Y0, VAULT_WELL_FLOOR, GZ0, GZ1, 'beam', solid=True)
     for z in (-21.0, -15.0):
         r.box(X0, X1, Y1 - 0.5, Y1, z - 0.25, z + 0.25)
+    # the captain's hoard: strongboxes along the north and south walls clear of the nook, the alcove and the
+    # fighters, barrels on the far gallery, lanterns from the beams, a chain in the corner
+    strongbox(r, -55.2, -54.2, -9.9, -9.3, Y0)
+    strongbox(r, -54.0, -53.2, -9.9, -9.3, Y0, 0.5)
+    strongbox(r, -55.0, -54.4, -9.85, -9.35, Y0 + 0.72, 0.4)
+    strongbox(r, -46.4, -45.4, -9.9, -9.3, Y0)
+    strongbox(r, -55.2, -54.2, -26.7, -26.1, Y0)
+    strongbox(r, -44.6, -43.6, -26.7, -26.1, Y0)
+    strongbox(r, -43.4, -42.6, -26.7, -26.1, Y0, 0.5)
+    for x, z in ((-58.4, -26.4), (-58.4, -9.6), (-57.7, -26.4)):
+        barrel(r, x, z, VAULT_TOP)
+    for x, z in ((-45.0, -21.0), (-54.0, -15.0), (-54.0, -21.0)):
+        lantern(r, x, z, Y1 - 0.5, 1.5)
+    chain(r, -41.5, -26.5, Y1, -17.0)
+    debris(r, -45.5, -18.0, Y0, 9)
     return r
 
 
@@ -663,26 +1033,41 @@ def water():
 
 
 def capstan(bars=False):
-    """a capstan: a drum on a foot, 0.9 m high; bare (the Capstan Bar is the item), or with four bars (the Main Pump)"""
+    """a capstan, 1 m high: an iron foot with its pawls, a ribbed drum (whelps) between iron bands, the drumhead
+    with four square bar sockets and an iron cap; bare (the Capstan Bar is the item), or with its four bars (the
+    Main Pump)"""
     r = Room()
+    r.lathe('iron', 0, 0, [(0.0, 0.5), (0.1, 0.5), (0.14, 0.44)], 8)
+    for k in range(8):   # the pawls the drum's foot ratchets against
+        a = 2 * math.pi * (k + 0.5) / 8
+        x, z = 0.4 * math.sin(a), 0.4 * math.cos(a)
+        r.box(x - 0.04, x + 0.04, 0.14, 0.22, z - 0.04, z + 0.04, 'iron')
+    r.lathe('wood', 0, 0, [(0.14, 0.36), (0.3, 0.34), (0.55, 0.27), (0.76, 0.29)], 16, 0.18, cap=False)
+    for y, rad in ((0.16, 0.37), (0.72, 0.3)):
+        r.lathe('iron', 0, 0, [(y, rad), (y + 0.06, rad)], 16, 0.0, cap=False)
+    r.lathe('wood', 0, 0, [(0.76, 0.44), (0.96, 0.44)], 16)
+    for k in range(4):
+        a = k * math.pi / 2
+        ca, sa = math.cos(a), math.sin(a)
+        c = (0.445 * ca, 0.86, 0.445 * sa)
+        t = (-sa, 0.0, ca)
+        pts = [tuple(c[i] + t[i] * dx + (0, dy, 0)[i] for i in range(3)) for dx, dy in ((-0.06, -0.06), (0.06, -0.06), (0.06, 0.06), (-0.06, 0.06))]
+        r.tquad('iron', pts, [(0, 0), (1, 0), (1, 1), (0, 1)], (ca, 0, sa))
+    r.lathe('iron', 0, 0, [(0.96, 0.2), (1.0, 0.2), (1.04, 0.1)], 12)
     if bars:
         for k in range(4):
             a = k * math.pi / 2
-            ca, sa = math.cos(a), math.sin(a)
-            # a bar 0.9 m long out of the drum at 0.7 m, as two boxes along x or z
-            x0, x1 = (0.3, 1.2) if ca > 0.5 else (-1.2, -0.3) if ca < -0.5 else (-0.04, 0.04)
-            z0, z1 = (0.3, 1.2) if sa > 0.5 else (-1.2, -0.3) if sa < -0.5 else (-0.04, 0.04)
-            r.box(x0, x1, 0.66, 0.74, z0, z1, 'wood')
-    n = 16
-    for y0, y1, rad in ((0.0, 0.15, 0.45), (0.15, 0.85, 0.32), (0.85, 0.95, 0.42)):
-        for i in range(n):
-            a0, a1 = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
-            p = lambda a, y: (rad * math.sin(a), y, rad * math.cos(a))
-            r.quad('wood', p(a0, y0), p(a1, y0), p(a1, y1), p(a0, y1),
-                   [(i / n, 1), ((i + 1) / n, 1), ((i + 1) / n, 0), (i / n, 0)])
-            c = (0.0, y1, 0.0)
-            r.quad('wood', c, p(a0, y1), p(a1, y1), p(a1, y1), [(0.5, 0.5), (0.5 + 0.5 * math.sin(a0), 0.5 + 0.5 * math.cos(a0)),
-                                                               (0.5 + 0.5 * math.sin(a1), 0.5 + 0.5 * math.cos(a1))])
+            ca, sa = round(math.cos(a)), round(math.sin(a))
+            r.pipe('wood', (0.3 * ca, 0.86, 0.3 * sa), (1.25 * ca, 0.86, 1.25 * sa), 0.045, 8)
+    return r
+
+
+def crane():
+    """the crane (P14): a post 6.6 m high with a boom 7.5 m long along +z; the grapple point is under the boom's tip"""
+    r = Room()
+    r.box(-0.2, 0.2, 0.0, 6.6, -0.2, 0.2, 'wood', solid=True)
+    r.box(-0.15, 0.15, 6.0, 6.5, -0.3, 7.5, 'wood', solid=True)
+    r.box(-0.05, 0.05, 4.2, 6.0, 0.3, 2.0, 'wood')   # the brace
     return r
 
 
@@ -706,8 +1091,9 @@ def glb(room, name, textures=None):
 
     def mesh(parts, mesh_name):
         prims = []
-        for mname, (pos, nrm, uv, idx) in parts.items():
+        for mname, (pos, nrm, uv, idx, shade) in parts.items():
             p, n, t = floats(pos, 3), floats(nrm, 3), floats(uv, 2)
+            extra = {} if textures or mesh_name.endswith('_col') else {'COLOR_0': floats([(v, v, v, 1.0) for v in shade], 4)}
             accessors.append({'bufferView': view(struct.pack('<%dH' % len(idx), *idx)), 'componentType': 5123, 'count': len(idx), 'type': 'SCALAR'})
             if mname not in mat_index:
                 mat_index[mname] = len(materials)
@@ -717,7 +1103,7 @@ def glb(room, name, textures=None):
                     tex.append({'source': len(images) - 1, 'sampler': 0})
                     material['pbrMetallicRoughness'] = {'baseColorTexture': {'index': len(tex) - 1}, 'metallicFactor': 0.0}
                 materials.append(material)
-            prims.append({'attributes': {'POSITION': p, 'NORMAL': n, 'TEXCOORD_0': t}, 'indices': len(accessors) - 1, 'material': mat_index[mname]})
+            prims.append({'attributes': dict({'POSITION': p, 'NORMAL': n, 'TEXCOORD_0': t}, **extra), 'indices': len(accessors) - 1, 'material': mat_index[mname]})
         meshes.append({'name': mesh_name, 'primitives': prims})
         nodes.append({'mesh': len(meshes) - 1, 'name': mesh_name})
 
@@ -776,8 +1162,10 @@ if __name__ == '__main__':
     here = Path(__file__).parent
     for rname, make in ROOMS.items():
         (here / (rname + '.glb')).write_bytes(glb(make(), rname))
-    for mname, make, tex_name in (('water', water, 'water'), ('hold_water', hold_water, 'water'), ('capstan', capstan, 'wood'),
-                                     ('capstan_bars', capstan_bars, 'wood'), ('capstan_bar', capstan_bar, 'wood'), ('grate', grate, 'iron')):
+    for mname, make, tex_name in (('water', water, 'water'), ('hold_water', hold_water, 'water'), ('capstan_bar', capstan_bar, 'wood'), ('grate', grate, 'iron'),
+                                     ('crane', crane, 'wood')):
         (here / (mname + '.glb')).write_bytes(glb(make(), mname, {tex_name: texture(tex_name)}))
+    for mname, make in (('capstan', capstan), ('capstan_bars', capstan_bars)):
+        (here / (mname + '.glb')).write_bytes(glb(make(), mname, {'wood': texture('wood'), 'iron': texture('iron')}))
     (here / 'bell.glb').write_bytes(glb(bell(), 'bell', {'wood': texture('wood'), 'iron': texture('iron')}))
     (here / 'capstan_bar.png').write_bytes(icon())

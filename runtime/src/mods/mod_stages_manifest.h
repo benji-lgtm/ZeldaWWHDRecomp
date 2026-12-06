@@ -117,6 +117,17 @@ struct Warp {
     std::string then;     // story actions (JSON) when Link takes it ("" none)
     bool operator==(const Warp&) const = default;
 };
+// A boss (docs/mod-stages.md, "Boss"): the room's v3 enemy `actor` floods the room (sets `flood_flag`) at 2/3 and
+// at 1/3 of its health and keeps that health when it comes back; mod_stages_boss.cpp.
+struct Boss {
+    unsigned room = 0;
+    std::string actor, flood_flag, well_flag;  // actor "" when the stage has none
+    bool operator==(const Boss&) const = default;
+};
+// The boss's health rules: the phase its health has reached (2 at 2/3 of `full`, 3 at 1/3; 1 before, or when
+// it is down), and the most health it comes back with in a phase.
+inline unsigned boss_phase(int health, int full) { return health <= 0 || full <= 0 ? 1 : health * 3 <= full ? 3 : health * 3 <= full * 2 ? 2 : 1; }
+inline int boss_cap(unsigned phase, int full) { return phase >= 3 ? full / 3 : phase == 2 ? full * 2 / 3 : full; }
 struct Stage {
     std::string id, template_stage, kind = "cave", music_like;
     std::string light_stage;  // "light": a stage of the game whose light, sky colours and clock the stage takes ("" the template's)
@@ -129,6 +140,7 @@ struct Stage {
     std::vector<std::pair<unsigned, unsigned>> joins;  // rooms joined by an open passage (no door)
     std::vector<Entry> entries;
     std::vector<Warp> warps;
+    Boss boss;
     bool keys = false;  // the key counter shows (a small-key door or a small key in the stage)
     bool map = false;   // the stage has a dungeon map (the map screen's dungeon view, drawn by the port)
     std::string map_title;  // its title on the map screen ("" none)
@@ -242,7 +254,7 @@ inline bool parse(const Value& m, std::vector<Stage>& out, std::string& why, boo
     if (list.type != Value::Array || list.array.size() > kMaxStagesPerMod) return why = "stages must be a list of up to " + std::to_string(kMaxStagesPerMod), false;
     for (const auto& v : list.array) {
         Stage s;
-        if (!keys(v, {"id", "template", "kind", "music_like", "light", "save_group", "entrance", "rooms", "doors", "joins", "entries", "warps", "map", "shaders"})) return why = "unknown stage field", false;
+        if (!keys(v, {"id", "template", "kind", "music_like", "light", "save_group", "entrance", "rooms", "doors", "joins", "entries", "warps", "map", "shaders", "boss"})) return why = "unknown stage field", false;
         if (!id(v.get("id"))) return why = "invalid stage id", false;
         s.id = v.get("id").text;
         const std::string at = "stage " + s.id + ": ";
@@ -478,6 +490,14 @@ inline bool parse(const Value& m, std::vector<Stage>& out, std::string& why, boo
             for (const auto& old : s.warps)
                 if (old.id == w.id) return why = at + "duplicate warp id", false;
             s.warps.push_back(w);
+        }
+        if (const Value& bv = v.get("boss"); bv.type != Value::Null) {
+            if (!keys(bv, {"room", "actor", "flood_flag", "well_flag"}) || !integer(bv.get("room"), 0, 63, s.boss.room) || s.boss.room >= s.rooms.size() ||
+                !id(bv.get("actor")) || bv.get("actor").text.size() > 26 || !id(bv.get("flood_flag")) || !id(bv.get("well_flag")))
+                return why = at + "boss is {room, actor (an enemy id), flood_flag, well_flag}", false;
+            s.boss.actor = bv.get("actor").text;
+            s.boss.flood_flag = bv.get("flood_flag").text;
+            s.boss.well_flag = bv.get("well_flag").text;
         }
         out.push_back(std::move(s));
     }

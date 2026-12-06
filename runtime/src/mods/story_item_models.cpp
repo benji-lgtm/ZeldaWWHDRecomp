@@ -15,6 +15,7 @@
 namespace story_item_models { namespace {
 struct Decl{uint16_t key;std::string archive;unsigned frames;std::string hash;};
 std::vector<Decl> declarations;
+std::vector<std::string> extra_archives;  // archives served for other code (declare_archive), no held model
 uint32_t area=0;void(*original)(Cpu*,uint32_t)=nullptr;Invoke invoke=nullptr;bool installed=false;bool progress_cancel=false;
 // Item get (hold_up, the header): the queue of items to show (host), the text arming, and the guest
 // record of the running demo at kDemoOffset: magic, phase (1 ordering, 2 running), the demo item's
@@ -66,15 +67,16 @@ void create(Cpu*c){auto*d=definition(ld32(area+4));if(!d||ld32(area+32))return;
 }
 }
 bool declare(uint16_t key,const std::string&archive,unsigned frames,std::string&why,const std::string&asset_digest){if(installed||!key||archive.empty()||archive.size()>95||frames<1||frames>300||declarations.size()>=8)return why="invalid held model or more than eight item models",false;for(unsigned char c:archive)if(!(std::isalnum(c)||c=='_'||c=='-'))return why="invalid prepared archive identity",false;if(definition(key))return why="duplicate item model key",false;declarations.push_back({key,archive,frames,fingerprint(key,archive+":"+asset_digest,frames)});return true;}
-bool declared(){return !declarations.empty();}
+bool declared(){return !declarations.empty()||!extra_archives.empty();}
+bool declare_archive(const std::string&archive){if(installed||archive.empty()||archive.size()>95||extra_archives.size()>=8)return false;for(unsigned char c:archive)if(!(std::isalnum(c)||c=='_'||c=='-'))return false;extra_archives.push_back(archive);return true;}
 size_t checkpoint(){return declarations.size();}
 void rollback(size_t n) noexcept{if(!installed&&n<=declarations.size())declarations.resize(n);}
 void configure(uint32_t memory,void(*o)(Cpu*,uint32_t),Invoke i){area=memory;original=o;invoke=i;if(trace())LOG("[item_model] scratch=%08X bytes=%u",area,kMemoryBytes);}
-bool install(const std::function<std::string(uint32_t)>&owner,const std::function<void(uint32_t,void(*)(Cpu*))>&replace){if(installed)return true;if(declarations.empty())return true;if(!area||area<mem::kRuntimeStart||area>mem::kHostStart-kMemoryBytes||!original||!invoke||!owner(GC(0x02403C24)).empty()||!owner(GC(0x023DBBE4)).empty())return false;const uint32_t res[]={GC(0x02604550),GC(0x02604EB4),GC(0x02612E64)};unsigned empty=0;for(auto fn:res){const auto who=owner(fn);if(who.empty())++empty;else if(who!="the port's world actors")return false;}if(empty!=0&&empty!=3)return false;std::memset(mem::ptr(area),0,kMemoryBytes);
+bool install(const std::function<std::string(uint32_t)>&owner,const std::function<void(uint32_t,void(*)(Cpu*))>&replace){if(installed)return true;if(!declared())return true;if(!area||area<mem::kRuntimeStart||area>mem::kHostStart-kMemoryBytes||!original||!invoke||!owner(GC(0x02403C24)).empty()||!owner(GC(0x023DBBE4)).empty())return false;const uint32_t res[]={GC(0x02604550),GC(0x02604EB4),GC(0x02612E64)};unsigned empty=0;for(auto fn:res){const auto who=owner(fn);if(who.empty())++empty;else if(who!="the port's world actors")return false;}if(empty!=0&&empty!=3)return false;std::memset(mem::ptr(area),0,kMemoryBytes);
  if(empty==3){replace(res[0],table_hook);replace(res[1],archive_hook);replace(res[2],backing_hook);}
  // the demo item's draw (daDitem_Draw) is story_item_get_icon's hook, which asks draw_demo_item() first
  replace(GC(0x02403C24),hooks::hand);replace(GC(0x023DBBE4),hooks::draw);installed=true;return true;}
-bool owns_archive(const std::string& name){return std::any_of(declarations.begin(),declarations.end(),[&](const Decl&d){return d.archive==name;});}
+bool owns_archive(const std::string& name){return std::any_of(declarations.begin(),declarations.end(),[&](const Decl&d){return d.archive==name;})||std::find(extra_archives.begin(),extra_archives.end(),name)!=extra_archives.end();}
 namespace {
 std::string archive_arg(Cpu*c){uint32_t key=c->r[4];if(!span(key,4))return {};uint32_t p=ld32(key);if(!span(p,96))return {};const char* s=reinterpret_cast<const char*>(mem::ptr(p));const void* end=std::memchr(s,0,96);return end?std::string(s,static_cast<const char*>(end)):std::string();}
 void table_hook(Cpu*c){if(!resource_table(c))original(c,GC(0x02604550));}
@@ -147,7 +149,7 @@ void tick(Cpu*c){if(!installed||!c)return;Keep keep(c);if(progress_cancel){if(va
 void progress_loaded(){progress_cancel=true;}
 void state_loaded(){progress_cancel=false;/* Guest area, native heap and phase restore together. No host pointer or replay. */
  {std::lock_guard lock(queue_mu);queue.clear();}rearm=area&&ld32(area+Demo)==DemoMagic;}
-void reset(){declarations.clear();area=0;original=nullptr;invoke=nullptr;installed=false;progress_cancel=false;{std::lock_guard lock(queue_mu);queue.clear();}arm=nullptr;rearm=false;}
+void reset(){declarations.clear();extra_archives.clear();area=0;original=nullptr;invoke=nullptr;installed=false;progress_cancel=false;{std::lock_guard lock(queue_mu);queue.clear();}arm=nullptr;rearm=false;}
 namespace hooks {
 void hand(Cpu*c){uint32_t a=c->r[3];original(c,GC(0x02403C24));Keep keep(c);if(!exact(a)||ld32(area+Retiring)||ld32(area+36)||!span(ld32(area+28),0x144))return;st32(area+248,0);uint32_t m=ld32(a+0x448);if(!span(m,0x30))return;uint32_t b=ld32(m+0x2C);if(!span(b,0x14))return;uint32_t mat=ld32(b+0x10)+8*0x30;if(!span(mat,0x30))return;for(unsigned i=0;i<12;++i)if(!std::isfinite(u32_as_f32(ld32(mat+i*4))))return;std::memcpy(mem::ptr(area+Matrix),mem::ptr(mat),0x30);std::memcpy(mem::ptr(ld32(area+28)+0xC8),mem::ptr(mat),0x30);st32(area+248,1);}
 void draw(Cpu*c){uint32_t a=c->r[3];original(c,GC(0x023DBBE4));Keep keep(c);if(!exact(a)||ld32(area+Retiring)||ld32(area+36)||!ld32(area+248)||!span(ld32(area+28),0x144))return;if(invoke(c,GC(0x02444E58),{a}))return;uint32_t m=ld32(area+28);uint32_t env=invoke(c,GC(0x02555D0C),{});invoke(c,GC(0x025626A4),{env,0,a+0x314,area+512});invoke(c,GC(0x02562F5C),{env,m,area+512});invoke(c,GC(0x025E2DE0),{m,0});}

@@ -19,6 +19,7 @@
 #include "guest_addr.h"
 #include "runtime.h"
 #include "story_store.h"
+#include "story_actors.h"
 #include "mod_hash.h"
 #include "../platform/host.h"
 #include "guest_build.h"
@@ -37,6 +38,7 @@ extern "C" void f_025B9174_orig(Cpu* c);
 
 namespace mod_stages {
 void draw_map();
+void boss_step(Cpu* c, const std::string& mod, const Boss& b);  // mod_stages_boss.cpp
 namespace {
 namespace fs = std::filesystem;
 
@@ -364,6 +366,11 @@ std::vector<BuildResult> declare_stages(const std::string& mod, const std::vecto
         }
         r.rooms = unsigned(b.info.rooms.size());
         r.notes = b.notes;
+        if (const auto& boss = s.boss.actor; !boss.empty()) {
+            std::string why;
+            if (!story_actors::register_flags(mod, {boss + ".tide2", boss + ".tide3", boss + ".away", boss + ".tide", boss + ".up"}, why))
+                LOG("[mod-stages] %s: stage %s's boss flags: %s", mod.c_str(), s.id.c_str(), why.c_str());
+        }
         std::lock_guard lock(g_mutex);
         if (live) g_pending.push_back(std::move(b));
         else g_stages.push_back(std::move(b));
@@ -514,7 +521,7 @@ void enter(const std::string& name, unsigned room, unsigned point, uint8_t wipe)
 }
 
 void watch_stage_events();
-void logic(Cpu*) {
+void logic(Cpu* c) {
     apply_pending();
     if (g_stages.empty()) return;
     draw_map();
@@ -529,6 +536,8 @@ void logic(Cpu*) {
         armed.clear();  // arriving inside a box (back from the stage, say) takes nobody anywhere
         g_lift.on = false;
     }
+    for (const auto& b : g_stages)
+        if (!b.stage.boss.actor.empty() && b.info.name == p.stage && p.room == int(b.stage.boss.room)) boss_step(c, b.info.mod, b.stage.boss);
     if (g_lift.on) {
         if (p.pos[1] >= g_lift.start_y + g_lift.height || g_lift.steps >= kLiftMaxSteps) {
             g_lift.on = false;
@@ -927,10 +936,46 @@ bool reset_save(const std::string& mod, const std::string& group, std::string& w
 }
 }  // namespace mod_stages
 
+namespace {
+// The game's own chest of a Triforce Shard that a mod stage's chest gives instead (the Ghost Ship's: PShip, chest 23,
+// Shard 4). While the player hasn't that shard, it stands open: its bit is set in the working copy of the stage's
+// record as the stage loads and cleared before the record goes back into the save, so the save file never changes
+// and the game's chest gives the shard again once the package is off.
+// shortcut: one known chest (the only chest of the game that holds a shard); add rows if another turns up.
+struct HeldChest { const char* stage; unsigned flag, shard; };
+constexpr HeldChest kHeldChests[] = {{"PShip", 23, 4}};
+bool shard_in_mod_chest(unsigned shard) {
+    const std::string item = "triforce_shard_" + std::to_string(shard);
+    for (const auto& b : g_stages)
+        for (const auto& r : b.stage.rooms)
+            for (const auto& a : r.actors)
+                if (a.actor == "chest" && a.item == item) return true;
+    return false;
+}
+// open: set the chest's bit (getSave, and after putSave); else clear it (before putSave). True when the stage
+// being loaded or kept has such a chest and the player lacks its shard (dSv_info_c + 0xBE: the shards, bit n-1).
+bool hold_chest(uint32_t info, bool open) {
+    const std::string here = current_stage();
+    for (const auto& h : kHeldChests) {
+        if (here != h.stage || !shard_in_mod_chest(h.shard)) continue;
+        const uint32_t chests = ld32(info + kWorkingRecord), bit = 1u << h.flag;
+        if ((ld8(info + 0xBE) >> (h.shard - 1)) & 1u) {
+            if (open) LOG("[mod-stages] %s: chest %u as the save has it (%s): the player has Triforce Shard %u", h.stage, h.flag, chests & bit ? "open" : "closed", h.shard);
+            continue;
+        }
+        st32(info + kWorkingRecord, open ? chests | bit : chests & ~bit);
+        LOG("[mod-stages] %s: chest %u %s (a mod stage gives Triforce Shard %u)", h.stage, h.flag, open ? "stands open" : "closed again for the save file", h.shard);
+        return true;
+    }
+    return false;
+}
+}  // namespace
+
 // dSv_info_c::getSave(info, stage number): the stage's record into the working copy
 extern "C" void hook_025B9C9C(Cpu* c) {
     const uint32_t info = c->r[3], number = c->r[4];
     f_025B9C9C_orig(c);
+    if (!g_stages.empty() && number != 15 && hold_chest(info, true)) return;
     if (g_stages.empty() || number != 15) return;
     const Built* b = loading_stage();
     g_loaded_record = b;
@@ -945,6 +990,11 @@ extern "C" void hook_025B9C9C(Cpu* c) {
 // dSv_info_c::putSave(info, stage number): the working copy back into the stage's record
 extern "C" void hook_025B9D24(Cpu* c) {
     const uint32_t info = c->r[3], number = c->r[4];
+    if (!g_stages.empty() && number != 15 && hold_chest(info, false)) {
+        f_025B9D24_orig(c);
+        hold_chest(info, true);  // still in the stage: the chest stays open in the working copy
+        return;
+    }
     const Built* b = g_stages.empty() || number != 15 ? nullptr : by_name(current_stage());
     if (!b || b != g_loaded_record) {
         if (b && g_loaded_record && b->group_key == g_loaded_record->group_key) b = g_loaded_record;

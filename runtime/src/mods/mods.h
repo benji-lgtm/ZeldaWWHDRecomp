@@ -125,6 +125,8 @@ uint32_t move_speed_button();
 void set_move_speed_button(uint32_t button);
 void move_speed_input(uint32_t buttons); // actual active-controller sample, including replay/held half steps
 float link_move_factor(uint32_t link);
+// the Pegasus Boots' factor this step (link_move_hooks.cpp): Link's run clips play this much faster with it
+void set_run_bonus(float bonus);
 void move_start_effect(Cpu* c, uint32_t link); // consume a new grounded sprint's one-shot dust burst
 void move_trail_effect(Cpu* c, uint32_t link); // small puffs behind the feet while running under boost
 void move_swim_effect(Cpu* c, uint32_t link);  // splash per arm pull and a foam trail while swimming under boost

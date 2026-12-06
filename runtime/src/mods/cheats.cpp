@@ -19,6 +19,7 @@
 // Explicit story-grant test aid: WWHD_STORY_ITEM=nayru,din,farore,sword requires
 // WWHD_STORY_ITEM_ACK=1; WWHD_STORY_ITEM_AT=logic_step delays it until a portable load settles.
 // It uses the same mandatory backup as the UI and never sets story event/placement flags.
+#include <algorithm>
 #include <atomic>
 #include <cstdlib>
 #include <cstring>
@@ -87,7 +88,7 @@ bool save_loaded(uint32_t s) {
     std::string st = stage();
     if (st.empty() || st == "sea_T" || st == "Name") return false;  // title, file select
     uint16_t max = ld16(s + kMaxLife), life = ld16(s + kLife);
-    if (max < 12 || max > 80 || life > max || ld16(s + kRupee) > 5000 || ld8(s + kWallet) > 2) return false;
+    if (max < 12 || max > 120 || life > max || ld16(s + kRupee) > 5000 || ld8(s + kWallet) > 2) return false;
     // the return stage: a NUL-terminated name in 8 bytes, at least 3 characters ("sea", "sea_T", "M_NewD2")
     int n = 0;
     for (; n < 8; n++) {
@@ -143,8 +144,9 @@ void best_sword(uint32_t s) {
 }
 
 void max_stats(uint32_t s) {
-    st16(s + kMaxLife, 80);  // 20 hearts
-    st16(s + kLife, 80);
+    const uint16_t max = std::max<uint16_t>(ld16(s + kMaxLife), 80);  // at least 20 hearts; never takes mod hearts away
+    st16(s + kMaxLife, max);
+    st16(s + kLife, max);
     st8(s + kWallet, 2);     // 5000
     st16(s + kRupee, 5000);
     st8(s + kMaxMagic, 32);  // double magic

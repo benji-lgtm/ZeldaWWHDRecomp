@@ -114,6 +114,11 @@ namespace heat_tunic {
 static bool ht_on = false;
 bool enabled() { return ht_on; } void set_enabled(bool b) { ht_on = b; }
 }
+// the built-in Treasure overhaul (mods/treasure.cpp)
+namespace treasure {
+static bool tr_on = false;
+bool enabled() { return tr_on; } void set_enabled(bool b) { tr_on = b; }
+}
 // the built-in Map pins (mods/map_pins.cpp)
 namespace map_pins {
 static bool mp_on = false;

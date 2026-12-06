@@ -109,6 +109,7 @@ std::atomic<bool> g_scenes{env_on("WWHD_MOD_FAST_SCENES")};
 // records what the game asked for, the per-step tick follows the ramp, and the authored rate goes
 // back when the boost ends. An entry the game overwrote itself is dropped, so the mod never fights
 // the game for a field it owns.
+std::atomic<float> g_run_bonus{1.f};  // the Pegasus Boots / Zora Tunic (set_run_bonus), with the boost's ramp below
 struct AnimCtrl { uint32_t ctrl; float authored, written; };
 AnimCtrl g_anim[4];
 int g_anim_n = 0;
@@ -123,7 +124,7 @@ void anim_scale(uint32_t ctrl, float authored, float factor) {
     if (g_anim_n < (int)(sizeof g_anim / sizeof g_anim[0])) g_anim[g_anim_n++] = {ctrl, authored, authored * factor};
 }
 void apply_anim_ramp() {
-    const float ramp = animation_factor(g_move_ramp.load(std::memory_order_relaxed));
+    const float ramp = animation_factor(g_move_ramp.load(std::memory_order_relaxed)) * g_run_bonus.load(std::memory_order_relaxed);
     for (int i = 0; i < g_anim_n;) {
         AnimCtrl& a = g_anim[i];
         if (u32_as_f32(ld32(a.ctrl)) != a.written) { a = g_anim[--g_anim_n]; continue; }
@@ -216,6 +217,9 @@ MoveHud move_hud() {
 // One logic step of the boost. Called from the 023FD39C site (game_hooks.cpp) on each of Link's
 // steps; the state advances once per 30 Hz step. Returns the factor
 // the site multiplies the horizontal speed by, which is exactly 1 whenever the mod is off.
+void set_run_bonus(float bonus) {
+    if (g_run_bonus.exchange(bonus) != bonus) apply_anim_ramp();  // clips already playing follow
+}
 float link_move_factor(uint32_t link) {
     if (!move_speed() || !link) {
         g_move_engaged = false;
@@ -459,8 +463,10 @@ void move_swim_effect(Cpu* c, uint32_t link) {
 // with the ground instead of skating. Scaling the argument also covers the next animation the
 // procedure starts; apply_anim_ramp keeps a running one in step while the ramp moves.
 extern "C" void hook_023DE788(Cpu* c) {
-    const float factor = animation_factor(g_move_ramp.load(std::memory_order_relaxed));
-    if (factor != 1.f && move_speed() && is_move_proc(ld32(c->r[3] + 0x65F0))) {
+    const uint32_t proc = ld32(c->r[3] + 0x65F0);
+    const float bonus = is_move_proc(proc) ? g_run_bonus.load(std::memory_order_relaxed) : 1.f;  // boots or Zora Tunic
+    const float factor = animation_factor(g_move_ramp.load(std::memory_order_relaxed)) * bonus;
+    if (factor != 1.f && (move_speed() || bonus != 1.f) && is_move_proc(proc)) {
         anim_scale(c->r[4], (float)c->f[1].ps0, factor);
         c->f[1].ps0 = (float)(c->f[1].ps0 * factor);
     } else {

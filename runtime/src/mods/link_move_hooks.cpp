@@ -1,6 +1,7 @@
 // Link's movement hooks for the mods (tools/recomp/hooks.txt; formerly in the retired True 60 code):
 // the speed factor, moon jump and move effects at posMoveFromFootPos, faster sidling at
 // setNormalSpeedF. With the mods off the game's own code runs bit for bit.
+#include "equipment.h"
 #include "runtime.h"
 #include "mods/mods.h"
 #include "port_points.h"
@@ -13,7 +14,9 @@ extern "C" void f_02416230_orig(Cpu* c);  // daPy_lk_c::setNormalSpeedF
 extern "C" void site_023FD39C(Cpu* c) {
     constexpr uint32_t kLinkSpeed = 0x33C;  // fopAc_ac_c::speed
     const uint32_t link = c->r[4] - kLinkSpeed;  // the vector argument is &Link->speed
-    const float factor = mods::link_move_factor(link);
+    const float bonus = equipment::run_bonus(link);  // the Pegasus Boots running, the Zora Tunic swimming (equipment.h)
+    mods::set_run_bonus(bonus);
+    const float factor = mods::link_move_factor(link) * bonus;
     mods::move_start_effect(c, link);
     mods::move_trail_effect(c, link);
     mods::move_swim_effect(c, link);

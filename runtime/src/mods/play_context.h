@@ -475,7 +475,7 @@ PlayContext read(const Mem& m, const Addresses& a, const GameUiSignals& ui, cons
     if (m.object(info, 0x20 + kSaveInventory + 21)) {
         const uint32_t s = info + 0x20;
         const uint16_t max_life = m.u16(s + kSaveMaxLife), life = m.u16(s + kSaveLife);
-        if (max_life >= 12 && max_life <= 80 && life <= max_life)
+        if (max_life >= 12 && max_life <= 120 && life <= max_life)
             for (uint32_t i = 0; i < 21; i++) {
                 const uint8_t item = m.u8(s + kSaveInventory + i);
                 if (item == kItemWindWaker) c.flags |= kHasWindWaker;

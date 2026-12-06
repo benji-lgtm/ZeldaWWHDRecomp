@@ -12,6 +12,9 @@ using Invoke=uint32_t(*)(Cpu*,uint32_t,std::initializer_list<uint32_t>);
 bool declare(uint16_t key,const std::string& archive,unsigned frames,std::string& why,const std::string& asset_digest={});
 // a held model is declared (start-up): only then does guestmods allocate the record and hook
 bool declared();
+// an archive (actor_model_cache::register_external) the resource hooks serve for other code, e.g. the equipment
+// layer's shield models (start-up, before install); false: invalid identity or more than eight
+bool declare_archive(const std::string& archive);
 size_t checkpoint();
 void rollback(size_t) noexcept;
 void configure(uint32_t memory,void(*original)(Cpu*,uint32_t),Invoke);

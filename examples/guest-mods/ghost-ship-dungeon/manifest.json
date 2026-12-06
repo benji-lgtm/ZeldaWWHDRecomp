@@ -2,7 +2,7 @@
   "format_version": 1,
   "id": "ghost-ship-dungeon",
   "name": "The Drowned Decks",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "A dungeon under the Ghost Ship's hold, built around the Tide: pumps move one body of water through the ship (the whole dungeon, up to the Phantom Captain; its heart container raises the hearts of your real save). Walk to the far end of the hold's lower deck to drop through the broken planks; the ladder alcove takes you back up. Needs the Story Notebook and code mods.",
   "game_id": "wwhd",
   "kind": "content",
@@ -19,6 +19,7 @@
         "room": 2
       },
       "music_like": "PShip",
+      "shaders": "assets/stage.wwht",
       "map": {
         "title": "The Drowned Decks"
       },
@@ -38,7 +39,7 @@
           "material": "kaizokusen_v_2_",
           "materials": {
             "floor": "kaizokusen_v_2_",
-            "wall": "test_kabe_v_2_",
+            "wall": "kaizokusen_v_2_",
             "ceiling": "tenjou_v_2_",
             "beam": "lambert73_v_3_",
             "trim": "hashiramoyou_v_2_"
@@ -137,7 +138,7 @@
           "material": "kaizokusen_v_2_",
           "materials": {
             "floor": "kaizokusen_v_2_",
-            "wall": "test_kabe_v_2_",
+            "wall": "kaizokusen_v_2_",
             "ceiling": "tenjou_v_2_",
             "beam": "lambert73_v_3_",
             "trim": "hashiramoyou_v_2_"
@@ -196,7 +197,7 @@
           "material": "kaizokusen_v_2_",
           "materials": {
             "floor": "kaizokusen_v_2_",
-            "wall": "test_kabe_v_2_",
+            "wall": "kaizokusen_v_2_",
             "ceiling": "tenjou_v_2_",
             "beam": "lambert73_v_3_",
             "trim": "hashiramoyou_v_2_"
@@ -264,7 +265,7 @@
           "material": "kaizokusen_v_2_",
           "materials": {
             "floor": "kaizokusen_v_2_",
-            "wall": "test_kabe_v_2_",
+            "wall": "kaizokusen_v_2_",
             "ceiling": "tenjou_v_2_",
             "beam": "lambert73_v_3_",
             "trim": "hashiramoyou_v_2_"
@@ -334,7 +335,7 @@
           "material": "kaizokusen_v_2_",
           "materials": {
             "floor": "kaizokusen_v_2_",
-            "wall": "test_kabe_v_2_",
+            "wall": "kaizokusen_v_2_",
             "ceiling": "tenjou_v_2_",
             "beam": "lambert73_v_3_",
             "trim": "hashiramoyou_v_2_"
@@ -372,6 +373,11 @@
                   "action": "flag",
                   "id": "bosun.defeated",
                   "value": true
+                },
+                {
+                  "action": "quest_step",
+                  "id": "drowned-decks",
+                  "step": 2
                 }
               ]
             },
@@ -422,7 +428,7 @@
           "material": "kaizokusen_v_2_",
           "materials": {
             "floor": "kaizokusen_v_2_",
-            "wall": "test_kabe_v_2_",
+            "wall": "kaizokusen_v_2_",
             "ceiling": "tenjou_v_2_",
             "beam": "lambert73_v_3_",
             "trim": "hashiramoyou_v_2_"
@@ -455,11 +461,18 @@
               "actor": "chest",
               "item": "boss_key",
               "position": {
-                "x": 3920,
+                "x": 3960,
                 "y": -800,
                 "z": -2200
               },
-              "angle": 270
+              "angle": 270,
+              "then": [
+                {
+                  "action": "quest_step",
+                  "id": "drowned-decks",
+                  "step": 3
+                }
+              ]
             },
             {
               "id": "pot-e",
@@ -490,7 +503,7 @@
           "material": "kaizokusen_v_2_",
           "materials": {
             "floor": "kaizokusen_v_2_",
-            "wall": "test_kabe_v_2_",
+            "wall": "kaizokusen_v_2_",
             "ceiling": "tenjou_v_2_",
             "beam": "lambert73_v_3_",
             "trim": "hashiramoyou_v_2_"
@@ -556,7 +569,7 @@
           "material": "kaizokusen_v_2_",
           "materials": {
             "floor": "kaizokusen_v_2_",
-            "wall": "test_kabe_v_2_",
+            "wall": "kaizokusen_v_2_",
             "ceiling": "tenjou_v_2_",
             "beam": "lambert73_v_3_",
             "trim": "hashiramoyou_v_2_"
@@ -593,7 +606,14 @@
                 "y": -1900,
                 "z": -640
               },
-              "angle": 180
+              "angle": 180,
+              "then": [
+                {
+                  "action": "quest_step",
+                  "id": "drowned-decks",
+                  "step": 5
+                }
+              ]
             },
             {
               "id": "shard",
@@ -605,24 +625,6 @@
                 "z": -640
               },
               "angle": 180
-            },
-            {
-              "id": "pot-i",
-              "actor": "pot",
-              "position": {
-                "x": -5750,
-                "y": -1400,
-                "z": -1100
-              }
-            },
-            {
-              "id": "pot-j",
-              "actor": "pot",
-              "position": {
-                "x": -5750,
-                "y": -1400,
-                "z": -2500
-              }
             }
           ]
         }
@@ -645,7 +647,14 @@
           "to": {
             "room": 0,
             "point": 0
-          }
+          },
+          "then": [
+            {
+              "action": "quest_step",
+              "id": "drowned-decks",
+              "step": 1
+            }
+          ]
         }
       ],
       "doors": [
@@ -763,9 +772,21 @@
             "y": 200,
             "z": 150
           },
-          "after": "heart"
+          "after": "heart",
+          "then": [
+            {
+              "action": "quest_done",
+              "id": "drowned-decks"
+            }
+          ]
         }
-      ]
+      ],
+      "boss": {
+        "room": 7,
+        "actor": "captain",
+        "flood_flag": "vault.flood",
+        "well_flag": "spring.cut"
+      }
     }
   ],
   "requires": {
@@ -853,6 +874,23 @@
       }
     },
     {
+      "kind": "mod",
+      "model": "hold_water",
+      "stage": "stage:decks",
+      "room": 2,
+      "id": "hold-water-anim",
+      "position": {
+        "x": -100,
+        "y": -1450,
+        "z": -2000
+      },
+      "collision": {
+        "radius": 1,
+        "height": 1,
+        "mode": "solid"
+      }
+    },
+    {
       "id": "sump-water",
       "kind": "mod",
       "model": "water",
@@ -874,6 +912,28 @@
       },
       "when": {
         "not_flag": "tide.ebb"
+      }
+    },
+    {
+      "kind": "mod",
+      "model": "water",
+      "stage": "stage:decks",
+      "room": 3,
+      "id": "sump-water-anim",
+      "position": {
+        "x": -2350,
+        "y": -1300,
+        "z": -2450
+      },
+      "collision": {
+        "radius": 1,
+        "height": 1,
+        "mode": "solid"
+      },
+      "scale": {
+        "x": 5.5,
+        "y": 1,
+        "z": 1.5
       }
     },
     {
@@ -916,15 +976,8 @@
           ],
           "then": [
             {
-              "action": "flag",
-              "id": "tide.ebb",
-              "value": false
-            },
-            {
-              "action": "stage",
-              "id": "decks",
-              "room": 3,
-              "point": 30
+              "action": "scene",
+              "id": "tide-main-pump-0"
             }
           ]
         },
@@ -939,10 +992,8 @@
               "value": true
             },
             {
-              "action": "stage",
-              "id": "decks",
-              "room": 3,
-              "point": 30
+              "action": "scene",
+              "id": "tide-main-pump-1"
             }
           ]
         }
@@ -998,15 +1049,27 @@
     },
     {
       "id": "hold-gate",
-      "actor": "door",
+      "kind": "mod",
+      "model": "grate",
+      "behaviour": "static",
       "stage": "stage:decks",
       "room": 2,
       "position": {
         "x": 100,
-        "y": -800,
-        "z": -2800
+        "y": -840,
+        "z": -2685
       },
-      "switch": "dais-switch"
+      "scale": {
+        "x": 1.2,
+        "y": 1,
+        "z": 0.1
+      },
+      "collision": {
+        "mesh": "grate"
+      },
+      "when": {
+        "not_flag": "hold.gate"
+      }
     },
     {
       "id": "hold-block",
@@ -1059,7 +1122,7 @@
       "room": 2,
       "position": {
         "x": 300,
-        "y": -450,
+        "y": -445,
         "z": -1800
       },
       "defeated_flag": "hold-keese-a.defeated",
@@ -1075,7 +1138,7 @@
       "room": 2,
       "position": {
         "x": -300,
-        "y": -450,
+        "y": -445,
         "z": -2350
       },
       "defeated_flag": "hold-keese-b.defeated",
@@ -1119,10 +1182,8 @@
               "value": false
             },
             {
-              "action": "stage",
-              "id": "decks",
-              "room": 4,
-              "point": 40
+              "action": "scene",
+              "id": "tide-bosun-capstan-0"
             }
           ]
         },
@@ -1140,10 +1201,8 @@
               "value": true
             },
             {
-              "action": "stage",
-              "id": "decks",
-              "room": 4,
-              "point": 40
+              "action": "scene",
+              "id": "tide-bosun-capstan-0"
             }
           ]
         },
@@ -1184,15 +1243,8 @@
           ],
           "then": [
             {
-              "action": "flag",
-              "id": "tide.ebb",
-              "value": false
-            },
-            {
-              "action": "stage",
-              "id": "decks",
-              "room": 2,
-              "point": 21
+              "action": "scene",
+              "id": "tide-lift-capstan-0"
             }
           ]
         },
@@ -1208,6 +1260,33 @@
           "lines": [
             "A bare capstan. It wants a bar."
           ]
+        }
+      ]
+    },
+    {
+      "id": "crane-beam",
+      "kind": "mod",
+      "model": "crane",
+      "behaviour": "static",
+      "stage": "stage:decks",
+      "room": 2,
+      "position": {
+        "x": -1050,
+        "y": -200,
+        "z": -2300
+      },
+      "collision": {
+        "mesh": "crane"
+      },
+      "grapple_points": [
+        {
+          "id": "boom",
+          "position": {
+            "x": 0,
+            "y": 620,
+            "z": 720
+          },
+          "yaw": 90
         }
       ]
     },
@@ -1233,6 +1312,28 @@
       },
       "when": {
         "flag": "tide.ebb"
+      }
+    },
+    {
+      "kind": "mod",
+      "model": "water",
+      "stage": "stage:decks",
+      "room": 5,
+      "id": "bow-water-anim",
+      "position": {
+        "x": 2600,
+        "y": -1450,
+        "z": -2200
+      },
+      "collision": {
+        "radius": 1,
+        "height": 1,
+        "mode": "solid"
+      },
+      "scale": {
+        "x": 8.0,
+        "y": 1,
+        "z": 8.0
       }
     },
     {
@@ -1270,10 +1371,8 @@
               "value": false
             },
             {
-              "action": "stage",
-              "id": "decks",
-              "room": 5,
-              "point": 50
+              "action": "scene",
+              "id": "tide-ballast-capstan-0"
             }
           ]
         },
@@ -1286,15 +1385,8 @@
           ],
           "then": [
             {
-              "action": "flag",
-              "id": "tide.ebb",
-              "value": true
-            },
-            {
-              "action": "stage",
-              "id": "decks",
-              "room": 5,
-              "point": 50
+              "action": "scene",
+              "id": "tide-ballast-capstan-1"
             }
           ]
         },
@@ -1340,10 +1432,8 @@
               "value": false
             },
             {
-              "action": "stage",
-              "id": "decks",
-              "room": 5,
-              "point": 51
+              "action": "scene",
+              "id": "tide-ballast-capstan-0"
             }
           ]
         },
@@ -1356,15 +1446,8 @@
           ],
           "then": [
             {
-              "action": "flag",
-              "id": "tide.ebb",
-              "value": true
-            },
-            {
-              "action": "stage",
-              "id": "decks",
-              "room": 5,
-              "point": 51
+              "action": "scene",
+              "id": "tide-ballast-capstan-1"
             }
           ]
         },
@@ -1406,6 +1489,12 @@
           },
           "lines": [
             "The bell rings out. The grating is already gone."
+          ],
+          "then": [
+            {
+              "action": "scene",
+              "id": "bell-north-ring"
+            }
           ]
         },
         {
@@ -1422,6 +1511,10 @@
               "action": "flag",
               "id": "bells.2",
               "value": false
+            },
+            {
+              "action": "scene",
+              "id": "bell-north-ring"
             }
           ]
         }
@@ -1458,6 +1551,12 @@
           },
           "lines": [
             "The bell rings out. The grating is already gone."
+          ],
+          "then": [
+            {
+              "action": "scene",
+              "id": "bell-well-ring"
+            }
           ]
         },
         {
@@ -1477,12 +1576,17 @@
               "action": "flag",
               "id": "bells.2",
               "value": true
+            },
+            {
+              "action": "scene",
+              "id": "bell-well-ring"
             }
           ]
         },
         {
           "lines": [
-            "The bell clanks, out of turn. The count starts again."
+            "Clank! A sour note. The tune is broken.",
+            "Start again from the first bell."
           ],
           "then": [
             {
@@ -1494,6 +1598,10 @@
               "action": "flag",
               "id": "bells.2",
               "value": false
+            },
+            {
+              "action": "scene",
+              "id": "bell-clank"
             }
           ]
         }
@@ -1530,6 +1638,12 @@
           },
           "lines": [
             "The bell rings out. The grating is already gone."
+          ],
+          "then": [
+            {
+              "action": "scene",
+              "id": "bell-south-done"
+            }
           ]
         },
         {
@@ -1544,12 +1658,17 @@
               "action": "flag",
               "id": "bells.done",
               "value": true
+            },
+            {
+              "action": "scene",
+              "id": "bell-south-done"
             }
           ]
         },
         {
           "lines": [
-            "The bell clanks, out of turn. The count starts again."
+            "Clank! A sour note. The tune is broken.",
+            "Start again from the first bell."
           ],
           "then": [
             {
@@ -1561,6 +1680,10 @@
               "action": "flag",
               "id": "bells.2",
               "value": false
+            },
+            {
+              "action": "scene",
+              "id": "bell-clank"
             }
           ]
         }
@@ -1623,15 +1746,17 @@
       "stage": "stage:decks",
       "room": 5,
       "position": {
-        "x": 3550,
+        "x": 3760,
         "y": -800,
-        "z": -1300
+        "z": -2200
       },
       "switch_flag": "bow.gate"
     },
     {
       "id": "back-door-gate",
-      "actor": "door",
+      "kind": "mod",
+      "model": "grate",
+      "behaviour": "static",
       "stage": "stage:decks",
       "room": 5,
       "position": {
@@ -1639,7 +1764,17 @@
         "y": -800,
         "z": -1100
       },
-      "switch": "back-door-switch"
+      "scale": {
+        "x": 1.2,
+        "y": 1,
+        "z": 0.1
+      },
+      "collision": {
+        "mesh": "grate"
+      },
+      "when": {
+        "not_flag": "bow.gate"
+      }
     },
     {
       "id": "bilge-water-a",
@@ -1666,6 +1801,28 @@
       }
     },
     {
+      "kind": "mod",
+      "model": "water",
+      "stage": "stage:decks",
+      "room": 6,
+      "id": "bilge-water-a-anim",
+      "position": {
+        "x": -2600,
+        "y": -1800,
+        "z": -1200
+      },
+      "collision": {
+        "radius": 1,
+        "height": 1,
+        "mode": "solid"
+      },
+      "scale": {
+        "x": 5.0,
+        "y": 1,
+        "z": 4.0
+      }
+    },
+    {
       "id": "bilge-water-b",
       "kind": "mod",
       "model": "water",
@@ -1687,6 +1844,28 @@
       },
       "when": {
         "flag": "bilge.b"
+      }
+    },
+    {
+      "kind": "mod",
+      "model": "water",
+      "stage": "stage:decks",
+      "room": 6,
+      "id": "bilge-water-b-anim",
+      "position": {
+        "x": -3575,
+        "y": -1800,
+        "z": -1200
+      },
+      "collision": {
+        "radius": 1,
+        "height": 1,
+        "mode": "solid"
+      },
+      "scale": {
+        "x": 2.75,
+        "y": 1,
+        "z": 4.0
       }
     },
     {
@@ -1719,19 +1898,12 @@
           "then": [
             {
               "action": "flag",
-              "id": "bilge.a",
-              "value": true
-            },
-            {
-              "action": "flag",
               "id": "bilge.b",
               "value": false
             },
             {
-              "action": "stage",
-              "id": "decks",
-              "room": 6,
-              "point": 60
+              "action": "scene",
+              "id": "tide-bilge-capstan-0"
             }
           ]
         },
@@ -1777,15 +1949,8 @@
               "value": false
             },
             {
-              "action": "flag",
-              "id": "bilge.b",
-              "value": true
-            },
-            {
-              "action": "stage",
-              "id": "decks",
-              "room": 6,
-              "point": 62
+              "action": "scene",
+              "id": "tide-weir-capstan-0"
             }
           ]
         },
@@ -1874,7 +2039,7 @@
       "room": 6,
       "position": {
         "x": -3500,
-        "y": -1150,
+        "y": -935,
         "z": -1000
       },
       "defeated_flag": "bilge-keese-a.defeated",
@@ -1890,7 +2055,7 @@
       "room": 6,
       "position": {
         "x": -3700,
-        "y": -1150,
+        "y": -935,
         "z": -1400
       },
       "defeated_flag": "bilge-keese-b.defeated",
@@ -1921,6 +2086,28 @@
       },
       "when": {
         "flag": "vault.flood"
+      }
+    },
+    {
+      "kind": "mod",
+      "model": "water",
+      "stage": "stage:decks",
+      "room": 7,
+      "id": "vault-water-anim",
+      "position": {
+        "x": -5000,
+        "y": -1950,
+        "z": -1800
+      },
+      "collision": {
+        "radius": 1,
+        "height": 1,
+        "mode": "solid"
+      },
+      "scale": {
+        "x": 5.0,
+        "y": 1,
+        "z": 9.0
       }
     },
     {
@@ -1958,17 +2145,14 @@
               "value": false
             },
             {
-              "action": "stage",
-              "id": "decks",
-              "room": 7,
-              "point": 70
+              "action": "scene",
+              "id": "tide-vault-capstan-0"
             }
           ]
         },
         {
           "when": {
-            "flag": "moorings.cut",
-            "not_flag": "captain.defeated"
+            "flag": "captain.up"
           },
           "lines": [
             "A cold hand holds the bar. It will not turn."
@@ -1983,15 +2167,8 @@
           ],
           "then": [
             {
-              "action": "flag",
-              "id": "vault.flood",
-              "value": true
-            },
-            {
-              "action": "stage",
-              "id": "decks",
-              "room": 7,
-              "point": 70
+              "action": "scene",
+              "id": "tide-vault-capstan-2"
             }
           ]
         },
@@ -2037,17 +2214,14 @@
               "value": false
             },
             {
-              "action": "stage",
-              "id": "decks",
-              "room": 7,
-              "point": 71
+              "action": "scene",
+              "id": "tide-vault-capstan-0"
             }
           ]
         },
         {
           "when": {
-            "flag": "moorings.cut",
-            "not_flag": "captain.defeated"
+            "flag": "captain.up"
           },
           "lines": [
             "A cold hand holds the bar. It will not turn."
@@ -2062,15 +2236,8 @@
           ],
           "then": [
             {
-              "action": "flag",
-              "id": "vault.flood",
-              "value": true
-            },
-            {
-              "action": "stage",
-              "id": "decks",
-              "room": 7,
-              "point": 71
+              "action": "scene",
+              "id": "tide-vault-capstan-2"
             }
           ]
         },
@@ -2133,7 +2300,18 @@
         "y": -1900,
         "z": -1800
       },
-      "switch_flag": "moorings.cut"
+      "switch_flag": "moorings.cut",
+      "then": [
+        {
+          "action": "quest_step",
+          "id": "drowned-decks",
+          "step": 4
+        },
+        {
+          "action": "scene",
+          "id": "captain-rises"
+        }
+      ]
     },
     {
       "id": "vault-redead-a",
@@ -2207,10 +2385,42 @@
       "drops": [],
       "when": {
         "flag": "moorings.cut",
-        "not_flag": "vault.flood"
+        "not_flag": "captain.away"
       },
       "parameters": {
         "variant": "mighty"
+      }
+    },
+    {
+      "id": "spring-bubble",
+      "actor": "bubble",
+      "stage": "stage:decks",
+      "room": 7,
+      "position": {
+        "x": -4950,
+        "y": -1750,
+        "z": -1675
+      },
+      "defeated_flag": "spring.cut",
+      "drops": [],
+      "when": {
+        "flag": "captain.tide3"
+      }
+    },
+    {
+      "id": "tide-octorok",
+      "actor": "octorok",
+      "stage": "stage:decks",
+      "room": 7,
+      "position": {
+        "x": -5300,
+        "y": -1430,
+        "z": -2300
+      },
+      "defeated_flag": "tide-octorok.defeated",
+      "drops": [],
+      "when": {
+        "flag": "captain.tide"
       }
     },
     {
@@ -2231,6 +2441,60 @@
       "when": {
         "not_flag": "captain.defeated"
       }
+    },
+    {
+      "id": "decks-sign",
+      "actor": "sign",
+      "stage": "stage:decks",
+      "room": 0,
+      "position": {
+        "x": -250,
+        "y": 0,
+        "z": 600
+      },
+      "rotation": {
+        "x": 0,
+        "y": 270,
+        "z": 0
+      },
+      "scale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      },
+      "flag": "decks-sign.read",
+      "lines": [
+        "THE DROWNED DECKS",
+        "Her pumps move one sea through the ship.",
+        "Drain one deck and another floods."
+      ]
+    },
+    {
+      "id": "bells-sign",
+      "actor": "sign",
+      "stage": "stage:decks",
+      "room": 5,
+      "position": {
+        "x": 1800,
+        "y": -800,
+        "z": -1700
+      },
+      "rotation": {
+        "x": 0,
+        "y": 270,
+        "z": 0
+      },
+      "scale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      },
+      "flag": "bells-sign.read",
+      "lines": [
+        "THE WATCH BELLS",
+        "Ring us in the order the hatch covers",
+        "lie in the hold. A wrong bell: begin again."
+      ]
     }
   ],
   "models": [
@@ -2261,6 +2525,10 @@
     {
       "id": "bell",
       "source": "assets/bell.glb"
+    },
+    {
+      "id": "crane",
+      "source": "assets/crane.glb"
     }
   ],
   "items": [
@@ -2271,6 +2539,2203 @@
       "icon": "assets/capstan_bar.png",
       "held_model": "capstan_bar",
       "hold_up": true
+    }
+  ],
+  "quests_format": 1,
+  "quests": [
+    {
+      "id": "drowned-decks",
+      "title": "The Drowned Decks",
+      "journal": "on_trigger",
+      "start": {
+        "text": "Something lies below the Ghost Ship's broken hold."
+      },
+      "reward": {
+        "text": "A heart container and Triforce Shard 4"
+      },
+      "steps": [
+        {
+          "n": 1,
+          "text": "Under the Ghost Ship's hold the sea comes and goes. Find what moves it."
+        },
+        {
+          "n": 2,
+          "text": "The Bosun's Capstan Bar fits the bare capstans. Turn them and work the Tide."
+        },
+        {
+          "n": 3,
+          "text": "The Boss Key opens the door at the far end of the Bilge."
+        },
+        {
+          "n": 4,
+          "text": "The three burning skulls are out. The Phantom Captain stands: face him."
+        },
+        {
+          "n": 5,
+          "text": "The Captain has fallen. Take what he guarded, then the light home."
+        }
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "id": "captain-rises",
+      "steps": [
+        {
+          "type": "fade",
+          "direction": "out",
+          "frames": 20
+        },
+        {
+          "type": "camera",
+          "eye": {
+            "x": -4250,
+            "y": -1550,
+            "z": -1850
+          },
+          "frames": 20,
+          "target": {
+            "x": -4700,
+            "y": -1780,
+            "z": -1500
+          }
+        },
+        {
+          "type": "fade",
+          "direction": "in",
+          "frames": 20
+        },
+        {
+          "type": "camera",
+          "eye": {
+            "x": -4250,
+            "y": -1550,
+            "z": -1850
+          },
+          "frames": 100,
+          "target": {
+            "x": -4700,
+            "y": -1780,
+            "z": -1500
+          }
+        },
+        {
+          "type": "say",
+          "actor": "captain",
+          "text": "Who cuts my moorings?\nCome, then. The sea keeps what it takes.",
+          "seconds": 20
+        },
+        {
+          "type": "end"
+        }
+      ]
+    },
+    {
+      "id": "hold-gate-opens",
+      "trigger": {
+        "type": "area",
+        "stage": "Zqrd46f",
+        "room": 2,
+        "position": {
+          "x": 350,
+          "y": -1100,
+          "z": -2050
+        },
+        "radius": 70
+      },
+      "steps": [
+        {
+          "type": "demo",
+          "frames": 100,
+          "camera": {
+            "eye": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": 100,
+                    "y": -450,
+                    "z": -2150
+                  }
+                }
+              ]
+            },
+            "target": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": 100,
+                    "y": -720,
+                    "z": -2685
+                  }
+                }
+              ]
+            }
+          },
+          "sounds": [
+            {
+              "frame": 8,
+              "id": 27060,
+              "position": {
+                "x": 100,
+                "y": -700,
+                "z": -2685
+              }
+            },
+            {
+              "frame": 55,
+              "id": 2054,
+              "position": {
+                "x": 100,
+                "y": -700,
+                "z": -2685
+              }
+            }
+          ]
+        },
+        {
+          "type": "end"
+        }
+      ]
+    },
+    {
+      "id": "bell-north-ring",
+      "steps": [
+        {
+          "type": "demo",
+          "frames": 108,
+          "camera": {
+            "eye": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": 3370,
+                    "y": -570,
+                    "z": -1740
+                  }
+                }
+              ]
+            },
+            "target": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": 3200,
+                    "y": -670,
+                    "z": -1260
+                  }
+                }
+              ]
+            }
+          },
+          "actors": [
+            {
+              "id": "bell",
+              "character": "bell-north",
+              "position": {
+                "keys": [
+                  {
+                    "frame": 0,
+                    "value": {
+                      "x": 3200,
+                      "y": -800,
+                      "z": -1260
+                    }
+                  }
+                ]
+              },
+              "rotation": {
+                "curve": "smooth",
+                "keys": [
+                  {
+                    "frame": 0,
+                    "value": {
+                      "x": 0,
+                      "y": 0,
+                      "z": 0
+                    }
+                  },
+                  {
+                    "frame": 8,
+                    "value": {
+                      "x": 22,
+                      "y": 0,
+                      "z": 0
+                    }
+                  },
+                  {
+                    "frame": 20,
+                    "value": {
+                      "x": -13.2,
+                      "y": 0,
+                      "z": 0
+                    }
+                  },
+                  {
+                    "frame": 30,
+                    "value": {
+                      "x": 0,
+                      "y": 0,
+                      "z": 0
+                    }
+                  },
+                  {
+                    "frame": 42,
+                    "value": {
+                      "x": 22,
+                      "y": 0,
+                      "z": 0
+                    }
+                  },
+                  {
+                    "frame": 54,
+                    "value": {
+                      "x": -13.2,
+                      "y": 0,
+                      "z": 0
+                    }
+                  },
+                  {
+                    "frame": 64,
+                    "value": {
+                      "x": 0,
+                      "y": 0,
+                      "z": 0
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "sounds": [
+            {
+              "frame": 10,
+              "id": 27091,
+              "position": {
+                "x": 3200,
+                "y": -650,
+                "z": -1260
+              }
+            },
+            {
+              "frame": 44,
+              "id": 27091,
+              "position": {
+                "x": 3200,
+                "y": -650,
+                "z": -1260
+              }
+            }
+          ]
+        },
+        {
+          "type": "end"
+        }
+      ]
+    },
+    {
+      "id": "bell-well-ring",
+      "steps": [
+        {
+          "type": "demo",
+          "frames": 142,
+          "camera": {
+            "eye": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": 2590,
+                    "y": -700,
+                    "z": -2060
+                  }
+                }
+              ]
+            },
+            "target": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": 2590,
+                    "y": -1020,
+                    "z": -1760
+                  }
+                }
+              ]
+            }
+          },
+          "actors": [
+            {
+              "id": "bell",
+              "character": "bell-well",
+              "position": {
+                "keys": [
+                  {
+                    "frame": 0,
+                    "value": {
+                      "x": 2590,
+                      "y": -1150,
+                      "z": -1760
+                    }
+                  }
+                ]
+              },
+              "rotation": {
+                "curve": "smooth",
+                "keys": [
+                  {
+                    "frame": 0,
+                    "value": {
+                      "x": 0,
+                      "y": 0,
+                      "z": 0
+                    }
+                  },
+                  {
+                    "frame": 8,
+                    "value": {
+                      "x": 22,
+                      "y": 0,
+                      "z": 0
+                    }
+                  },
+                  {
+                    "frame": 20,
+                    "value": {
+                      "x": -13.2,
+                      "y": 0,
+                      "z": 0
+                    }
+                  },
+                  {
+                    "frame": 30,
+                    "value": {
+                      "x": 0,
+                      "y": 0,
+                      "z": 0
+                    }
+                  },
+                  {
+                    "frame": 42,
+                    "value": {
+                      "x": 22,
+                      "y": 0,
+                      "z": 0
+                    }
+                  },
+                  {
+                    "frame": 54,
+                    "value": {
+                      "x": -13.2,
+                      "y": 0,
+                      "z": 0
+                    }
+                  },
+                  {
+                    "frame": 64,
+                    "value": {
+                      "x": 0,
+                      "y": 0,
+                      "z": 0
+                    }
+                  },
+                  {
+                    "frame": 76,
+                    "value": {
+                      "x": 22,
+                      "y": 0,
+                      "z": 0
+                    }
+                  },
+                  {
+                    "frame": 88,
+                    "value": {
+                      "x": -13.2,
+                      "y": 0,
+                      "z": 0
+                    }
+                  },
+                  {
+                    "frame": 98,
+                    "value": {
+                      "x": 0,
+                      "y": 0,
+                      "z": 0
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "sounds": [
+            {
+              "frame": 10,
+              "id": 27091,
+              "position": {
+                "x": 2590,
+                "y": -1000,
+                "z": -1760
+              }
+            },
+            {
+              "frame": 44,
+              "id": 27091,
+              "position": {
+                "x": 2590,
+                "y": -1000,
+                "z": -1760
+              }
+            },
+            {
+              "frame": 78,
+              "id": 27091,
+              "position": {
+                "x": 2590,
+                "y": -1000,
+                "z": -1760
+              }
+            }
+          ]
+        },
+        {
+          "type": "end"
+        }
+      ]
+    },
+    {
+      "id": "bell-south-done",
+      "steps": [
+        {
+          "type": "demo",
+          "frames": 74,
+          "camera": {
+            "eye": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": 3470,
+                    "y": -570,
+                    "z": -2690
+                  }
+                }
+              ]
+            },
+            "target": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": 3300,
+                    "y": -670,
+                    "z": -3170
+                  }
+                }
+              ]
+            }
+          },
+          "actors": [
+            {
+              "id": "bell",
+              "character": "bell-south",
+              "position": {
+                "keys": [
+                  {
+                    "frame": 0,
+                    "value": {
+                      "x": 3300,
+                      "y": -800,
+                      "z": -3170
+                    }
+                  }
+                ]
+              },
+              "rotation": {
+                "curve": "smooth",
+                "keys": [
+                  {
+                    "frame": 0,
+                    "value": {
+                      "x": 0,
+                      "y": 0,
+                      "z": 0
+                    }
+                  },
+                  {
+                    "frame": 8,
+                    "value": {
+                      "x": 22,
+                      "y": 0,
+                      "z": 0
+                    }
+                  },
+                  {
+                    "frame": 20,
+                    "value": {
+                      "x": -13.2,
+                      "y": 0,
+                      "z": 0
+                    }
+                  },
+                  {
+                    "frame": 30,
+                    "value": {
+                      "x": 0,
+                      "y": 0,
+                      "z": 0
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "sounds": [
+            {
+              "frame": 10,
+              "id": 27091,
+              "position": {
+                "x": 3300,
+                "y": -650,
+                "z": -3170
+              }
+            }
+          ]
+        },
+        {
+          "type": "demo",
+          "frames": 90,
+          "camera": {
+            "eye": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": 3150,
+                    "y": -450,
+                    "z": -2200
+                  }
+                }
+              ]
+            },
+            "target": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": 3565,
+                    "y": -750,
+                    "z": -2200
+                  }
+                }
+              ]
+            }
+          },
+          "sounds": [
+            {
+              "frame": 5,
+              "id": 27044,
+              "position": {
+                "x": 3565,
+                "y": -800,
+                "z": -2200
+              }
+            },
+            {
+              "frame": 40,
+              "id": 2054,
+              "position": {
+                "x": 3565,
+                "y": -800,
+                "z": -2200
+              }
+            }
+          ]
+        },
+        {
+          "type": "end"
+        }
+      ]
+    },
+    {
+      "id": "bell-clank",
+      "steps": [
+        {
+          "type": "demo",
+          "frames": 40,
+          "origin": "link",
+          "camera": {
+            "eye": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": 220,
+                    "y": 260,
+                    "z": 220
+                  }
+                }
+              ]
+            },
+            "target": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": 0,
+                    "y": 110,
+                    "z": 0
+                  }
+                }
+              ]
+            }
+          },
+          "sounds": [
+            {
+              "frame": 4,
+              "id": 26921,
+              "position": {
+                "x": 0,
+                "y": 150,
+                "z": 0
+              }
+            }
+          ]
+        },
+        {
+          "type": "end"
+        }
+      ]
+    },
+    {
+      "id": "tide-main-pump-0",
+      "steps": [
+        {
+          "type": "demo",
+          "frames": 160,
+          "camera": {
+            "eye": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": -2277,
+                    "y": -460,
+                    "z": -1651
+                  }
+                }
+              ]
+            },
+            "target": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": -2350,
+                    "y": -930,
+                    "z": -2450
+                  }
+                }
+              ]
+            }
+          },
+          "actors": [
+            {
+              "id": "sump-water",
+              "character": "sump-water-anim",
+              "position": {
+                "curve": "smooth",
+                "keys": [
+                  {
+                    "frame": 0,
+                    "value": {
+                      "x": -2350,
+                      "y": -1300,
+                      "z": -2450
+                    }
+                  },
+                  {
+                    "frame": 130,
+                    "value": {
+                      "x": -2350,
+                      "y": -830,
+                      "z": -2450
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "sounds": [
+            {
+              "frame": 0,
+              "id": 26906,
+              "position": {
+                "x": -2350,
+                "y": -830,
+                "z": -2450
+              }
+            },
+            {
+              "frame": 35,
+              "id": 26906,
+              "position": {
+                "x": -2350,
+                "y": -830,
+                "z": -2450
+              }
+            },
+            {
+              "frame": 70,
+              "id": 26906,
+              "position": {
+                "x": -2350,
+                "y": -830,
+                "z": -2450
+              }
+            },
+            {
+              "frame": 105,
+              "id": 26906,
+              "position": {
+                "x": -2350,
+                "y": -830,
+                "z": -2450
+              }
+            },
+            {
+              "frame": 135,
+              "id": 2054,
+              "position": {
+                "x": -2350,
+                "y": -830,
+                "z": -2450
+              }
+            }
+          ]
+        },
+        {
+          "type": "demo",
+          "frames": 2,
+          "camera": {
+            "eye": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": -2277,
+                    "y": -460,
+                    "z": -1651
+                  }
+                }
+              ]
+            },
+            "target": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": -2350,
+                    "y": -930,
+                    "z": -2450
+                  }
+                }
+              ]
+            }
+          },
+          "actors": [
+            {
+              "id": "sump-water",
+              "character": "sump-water-anim",
+              "position": {
+                "curve": "smooth",
+                "keys": [
+                  {
+                    "frame": 0,
+                    "value": {
+                      "x": -2350,
+                      "y": -1300,
+                      "z": -2450
+                    }
+                  },
+                  {
+                    "frame": 1,
+                    "value": {
+                      "x": -2350,
+                      "y": -1300,
+                      "z": -2450
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "end",
+          "then": [
+            {
+              "action": "flag",
+              "id": "tide.ebb",
+              "value": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tide-main-pump-1",
+      "steps": [
+        {
+          "type": "demo",
+          "frames": 160,
+          "camera": {
+            "eye": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": -2277,
+                    "y": -460,
+                    "z": -1651
+                  }
+                }
+              ]
+            },
+            "target": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": -2350,
+                    "y": -930,
+                    "z": -2450
+                  }
+                }
+              ]
+            }
+          },
+          "actors": [
+            {
+              "id": "sump-water",
+              "character": "sump-water-anim",
+              "position": {
+                "curve": "smooth",
+                "keys": [
+                  {
+                    "frame": 0,
+                    "value": {
+                      "x": -2350,
+                      "y": -830,
+                      "z": -2450
+                    }
+                  },
+                  {
+                    "frame": 130,
+                    "value": {
+                      "x": -2350,
+                      "y": -1300,
+                      "z": -2450
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "sounds": [
+            {
+              "frame": 0,
+              "id": 26906,
+              "position": {
+                "x": -2350,
+                "y": -830,
+                "z": -2450
+              }
+            },
+            {
+              "frame": 35,
+              "id": 26906,
+              "position": {
+                "x": -2350,
+                "y": -830,
+                "z": -2450
+              }
+            },
+            {
+              "frame": 70,
+              "id": 26906,
+              "position": {
+                "x": -2350,
+                "y": -830,
+                "z": -2450
+              }
+            },
+            {
+              "frame": 105,
+              "id": 26906,
+              "position": {
+                "x": -2350,
+                "y": -830,
+                "z": -2450
+              }
+            },
+            {
+              "frame": 135,
+              "id": 2054,
+              "position": {
+                "x": -2350,
+                "y": -830,
+                "z": -2450
+              }
+            }
+          ]
+        },
+        {
+          "type": "end"
+        }
+      ]
+    },
+    {
+      "id": "tide-bosun-capstan-0",
+      "steps": [
+        {
+          "type": "demo",
+          "frames": 160,
+          "camera": {
+            "eye": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": 100,
+                    "y": -360,
+                    "z": -4250
+                  }
+                }
+              ]
+            },
+            "target": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": 100,
+                    "y": -800,
+                    "z": -4250
+                  }
+                }
+              ]
+            }
+          },
+          "sounds": [
+            {
+              "frame": 0,
+              "id": 26906,
+              "position": {
+                "x": 100,
+                "y": -700,
+                "z": -4250
+              }
+            },
+            {
+              "frame": 35,
+              "id": 26906,
+              "position": {
+                "x": 100,
+                "y": -700,
+                "z": -4250
+              }
+            },
+            {
+              "frame": 70,
+              "id": 26906,
+              "position": {
+                "x": 100,
+                "y": -700,
+                "z": -4250
+              }
+            },
+            {
+              "frame": 105,
+              "id": 26906,
+              "position": {
+                "x": 100,
+                "y": -700,
+                "z": -4250
+              }
+            },
+            {
+              "frame": 135,
+              "id": 2054,
+              "position": {
+                "x": 100,
+                "y": -700,
+                "z": -4250
+              }
+            }
+          ]
+        },
+        {
+          "type": "end"
+        }
+      ]
+    },
+    {
+      "id": "tide-lift-capstan-0",
+      "steps": [
+        {
+          "type": "demo",
+          "frames": 160,
+          "camera": {
+            "eye": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": 200,
+                    "y": -650,
+                    "z": -1600
+                  }
+                }
+              ]
+            },
+            "target": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": -680,
+                    "y": -1150,
+                    "z": -2530
+                  }
+                }
+              ]
+            }
+          },
+          "actors": [
+            {
+              "id": "hold-water",
+              "character": "hold-water-anim",
+              "position": {
+                "curve": "smooth",
+                "keys": [
+                  {
+                    "frame": 0,
+                    "value": {
+                      "x": -100,
+                      "y": -1450,
+                      "z": -2000
+                    }
+                  },
+                  {
+                    "frame": 130,
+                    "value": {
+                      "x": -100,
+                      "y": -830,
+                      "z": -2000
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "sounds": [
+            {
+              "frame": 0,
+              "id": 26906,
+              "position": {
+                "x": -100,
+                "y": -830,
+                "z": -2000
+              }
+            },
+            {
+              "frame": 35,
+              "id": 26906,
+              "position": {
+                "x": -100,
+                "y": -830,
+                "z": -2000
+              }
+            },
+            {
+              "frame": 70,
+              "id": 26906,
+              "position": {
+                "x": -100,
+                "y": -830,
+                "z": -2000
+              }
+            },
+            {
+              "frame": 105,
+              "id": 26906,
+              "position": {
+                "x": -100,
+                "y": -830,
+                "z": -2000
+              }
+            },
+            {
+              "frame": 135,
+              "id": 2054,
+              "position": {
+                "x": -100,
+                "y": -830,
+                "z": -2000
+              }
+            }
+          ]
+        },
+        {
+          "type": "demo",
+          "frames": 2,
+          "camera": {
+            "eye": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": 200,
+                    "y": -650,
+                    "z": -1600
+                  }
+                }
+              ]
+            },
+            "target": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": -680,
+                    "y": -1150,
+                    "z": -2530
+                  }
+                }
+              ]
+            }
+          },
+          "actors": [
+            {
+              "id": "hold-water",
+              "character": "hold-water-anim",
+              "position": {
+                "curve": "smooth",
+                "keys": [
+                  {
+                    "frame": 0,
+                    "value": {
+                      "x": -100,
+                      "y": -1450,
+                      "z": -2000
+                    }
+                  },
+                  {
+                    "frame": 1,
+                    "value": {
+                      "x": -100,
+                      "y": -1450,
+                      "z": -2000
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "end",
+          "then": [
+            {
+              "action": "flag",
+              "id": "tide.ebb",
+              "value": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tide-ballast-capstan-0",
+      "steps": [
+        {
+          "type": "demo",
+          "frames": 160,
+          "camera": {
+            "eye": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": 1420,
+                    "y": -350,
+                    "z": -1703
+                  }
+                }
+              ]
+            },
+            "target": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": 2600,
+                    "y": -930,
+                    "z": -2200
+                  }
+                }
+              ]
+            }
+          },
+          "actors": [
+            {
+              "id": "bow-water",
+              "character": "bow-water-anim",
+              "position": {
+                "curve": "smooth",
+                "keys": [
+                  {
+                    "frame": 0,
+                    "value": {
+                      "x": 2600,
+                      "y": -830,
+                      "z": -2200
+                    }
+                  },
+                  {
+                    "frame": 130,
+                    "value": {
+                      "x": 2600,
+                      "y": -1450,
+                      "z": -2200
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "sounds": [
+            {
+              "frame": 0,
+              "id": 26906,
+              "position": {
+                "x": 2600,
+                "y": -830,
+                "z": -2200
+              }
+            },
+            {
+              "frame": 35,
+              "id": 26906,
+              "position": {
+                "x": 2600,
+                "y": -830,
+                "z": -2200
+              }
+            },
+            {
+              "frame": 70,
+              "id": 26906,
+              "position": {
+                "x": 2600,
+                "y": -830,
+                "z": -2200
+              }
+            },
+            {
+              "frame": 105,
+              "id": 26906,
+              "position": {
+                "x": 2600,
+                "y": -830,
+                "z": -2200
+              }
+            },
+            {
+              "frame": 135,
+              "id": 2054,
+              "position": {
+                "x": 2600,
+                "y": -830,
+                "z": -2200
+              }
+            }
+          ]
+        },
+        {
+          "type": "end"
+        }
+      ]
+    },
+    {
+      "id": "tide-ballast-capstan-1",
+      "steps": [
+        {
+          "type": "demo",
+          "frames": 160,
+          "camera": {
+            "eye": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": 1420,
+                    "y": -350,
+                    "z": -1703
+                  }
+                }
+              ]
+            },
+            "target": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": 2600,
+                    "y": -930,
+                    "z": -2200
+                  }
+                }
+              ]
+            }
+          },
+          "actors": [
+            {
+              "id": "bow-water",
+              "character": "bow-water-anim",
+              "position": {
+                "curve": "smooth",
+                "keys": [
+                  {
+                    "frame": 0,
+                    "value": {
+                      "x": 2600,
+                      "y": -1450,
+                      "z": -2200
+                    }
+                  },
+                  {
+                    "frame": 130,
+                    "value": {
+                      "x": 2600,
+                      "y": -830,
+                      "z": -2200
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "sounds": [
+            {
+              "frame": 0,
+              "id": 26906,
+              "position": {
+                "x": 2600,
+                "y": -830,
+                "z": -2200
+              }
+            },
+            {
+              "frame": 35,
+              "id": 26906,
+              "position": {
+                "x": 2600,
+                "y": -830,
+                "z": -2200
+              }
+            },
+            {
+              "frame": 70,
+              "id": 26906,
+              "position": {
+                "x": 2600,
+                "y": -830,
+                "z": -2200
+              }
+            },
+            {
+              "frame": 105,
+              "id": 26906,
+              "position": {
+                "x": 2600,
+                "y": -830,
+                "z": -2200
+              }
+            },
+            {
+              "frame": 135,
+              "id": 2054,
+              "position": {
+                "x": 2600,
+                "y": -830,
+                "z": -2200
+              }
+            }
+          ]
+        },
+        {
+          "type": "demo",
+          "frames": 2,
+          "camera": {
+            "eye": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": 1420,
+                    "y": -350,
+                    "z": -1703
+                  }
+                }
+              ]
+            },
+            "target": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": 2600,
+                    "y": -930,
+                    "z": -2200
+                  }
+                }
+              ]
+            }
+          },
+          "actors": [
+            {
+              "id": "bow-water",
+              "character": "bow-water-anim",
+              "position": {
+                "curve": "smooth",
+                "keys": [
+                  {
+                    "frame": 0,
+                    "value": {
+                      "x": 2600,
+                      "y": -1450,
+                      "z": -2200
+                    }
+                  },
+                  {
+                    "frame": 1,
+                    "value": {
+                      "x": 2600,
+                      "y": -1450,
+                      "z": -2200
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "end",
+          "then": [
+            {
+              "action": "flag",
+              "id": "tide.ebb",
+              "value": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tide-bilge-capstan-0",
+      "steps": [
+        {
+          "type": "demo",
+          "frames": 160,
+          "camera": {
+            "eye": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": -1603,
+                    "y": -960,
+                    "z": -960
+                  }
+                }
+              ]
+            },
+            "target": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": -3088,
+                    "y": -1530,
+                    "z": -1200
+                  }
+                }
+              ]
+            }
+          },
+          "actors": [
+            {
+              "id": "bilge-water-a",
+              "character": "bilge-water-a-anim",
+              "position": {
+                "curve": "smooth",
+                "keys": [
+                  {
+                    "frame": 0,
+                    "value": {
+                      "x": -2600,
+                      "y": -1800,
+                      "z": -1200
+                    }
+                  },
+                  {
+                    "frame": 130,
+                    "value": {
+                      "x": -2600,
+                      "y": -1430,
+                      "z": -1200
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "bilge-water-b",
+              "character": "bilge-water-b-anim",
+              "position": {
+                "curve": "smooth",
+                "keys": [
+                  {
+                    "frame": 0,
+                    "value": {
+                      "x": -3575,
+                      "y": -1430,
+                      "z": -1200
+                    }
+                  },
+                  {
+                    "frame": 130,
+                    "value": {
+                      "x": -3575,
+                      "y": -1800,
+                      "z": -1200
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "sounds": [
+            {
+              "frame": 0,
+              "id": 26906,
+              "position": {
+                "x": -3088,
+                "y": -1430,
+                "z": -1200
+              }
+            },
+            {
+              "frame": 35,
+              "id": 26906,
+              "position": {
+                "x": -3088,
+                "y": -1430,
+                "z": -1200
+              }
+            },
+            {
+              "frame": 70,
+              "id": 26906,
+              "position": {
+                "x": -3088,
+                "y": -1430,
+                "z": -1200
+              }
+            },
+            {
+              "frame": 105,
+              "id": 26906,
+              "position": {
+                "x": -3088,
+                "y": -1430,
+                "z": -1200
+              }
+            },
+            {
+              "frame": 135,
+              "id": 2054,
+              "position": {
+                "x": -3088,
+                "y": -1430,
+                "z": -1200
+              }
+            }
+          ]
+        },
+        {
+          "type": "demo",
+          "frames": 2,
+          "camera": {
+            "eye": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": -1603,
+                    "y": -960,
+                    "z": -960
+                  }
+                }
+              ]
+            },
+            "target": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": -3088,
+                    "y": -1530,
+                    "z": -1200
+                  }
+                }
+              ]
+            }
+          },
+          "actors": [
+            {
+              "id": "bilge-water-a",
+              "character": "bilge-water-a-anim",
+              "position": {
+                "curve": "smooth",
+                "keys": [
+                  {
+                    "frame": 0,
+                    "value": {
+                      "x": -2600,
+                      "y": -1800,
+                      "z": -1200
+                    }
+                  },
+                  {
+                    "frame": 1,
+                    "value": {
+                      "x": -2600,
+                      "y": -1800,
+                      "z": -1200
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "end",
+          "then": [
+            {
+              "action": "flag",
+              "id": "bilge.a",
+              "value": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tide-weir-capstan-0",
+      "steps": [
+        {
+          "type": "demo",
+          "frames": 160,
+          "camera": {
+            "eye": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": -3303,
+                    "y": -990,
+                    "z": -1678
+                  }
+                }
+              ]
+            },
+            "target": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": -3088,
+                    "y": -1530,
+                    "z": -1200
+                  }
+                }
+              ]
+            }
+          },
+          "actors": [
+            {
+              "id": "bilge-water-a",
+              "character": "bilge-water-a-anim",
+              "position": {
+                "curve": "smooth",
+                "keys": [
+                  {
+                    "frame": 0,
+                    "value": {
+                      "x": -2600,
+                      "y": -1430,
+                      "z": -1200
+                    }
+                  },
+                  {
+                    "frame": 130,
+                    "value": {
+                      "x": -2600,
+                      "y": -1800,
+                      "z": -1200
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "bilge-water-b",
+              "character": "bilge-water-b-anim",
+              "position": {
+                "curve": "smooth",
+                "keys": [
+                  {
+                    "frame": 0,
+                    "value": {
+                      "x": -3575,
+                      "y": -1800,
+                      "z": -1200
+                    }
+                  },
+                  {
+                    "frame": 130,
+                    "value": {
+                      "x": -3575,
+                      "y": -1430,
+                      "z": -1200
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "sounds": [
+            {
+              "frame": 0,
+              "id": 26906,
+              "position": {
+                "x": -3088,
+                "y": -1430,
+                "z": -1200
+              }
+            },
+            {
+              "frame": 35,
+              "id": 26906,
+              "position": {
+                "x": -3088,
+                "y": -1430,
+                "z": -1200
+              }
+            },
+            {
+              "frame": 70,
+              "id": 26906,
+              "position": {
+                "x": -3088,
+                "y": -1430,
+                "z": -1200
+              }
+            },
+            {
+              "frame": 105,
+              "id": 26906,
+              "position": {
+                "x": -3088,
+                "y": -1430,
+                "z": -1200
+              }
+            },
+            {
+              "frame": 135,
+              "id": 2054,
+              "position": {
+                "x": -3088,
+                "y": -1430,
+                "z": -1200
+              }
+            }
+          ]
+        },
+        {
+          "type": "demo",
+          "frames": 2,
+          "camera": {
+            "eye": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": -3303,
+                    "y": -990,
+                    "z": -1678
+                  }
+                }
+              ]
+            },
+            "target": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": -3088,
+                    "y": -1530,
+                    "z": -1200
+                  }
+                }
+              ]
+            }
+          },
+          "actors": [
+            {
+              "id": "bilge-water-b",
+              "character": "bilge-water-b-anim",
+              "position": {
+                "curve": "smooth",
+                "keys": [
+                  {
+                    "frame": 0,
+                    "value": {
+                      "x": -3575,
+                      "y": -1800,
+                      "z": -1200
+                    }
+                  },
+                  {
+                    "frame": 1,
+                    "value": {
+                      "x": -3575,
+                      "y": -1800,
+                      "z": -1200
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "end",
+          "then": [
+            {
+              "action": "flag",
+              "id": "bilge.b",
+              "value": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tide-vault-capstan-0",
+      "steps": [
+        {
+          "type": "demo",
+          "frames": 160,
+          "camera": {
+            "eye": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": -4079,
+                    "y": -1060,
+                    "z": -818
+                  }
+                }
+              ]
+            },
+            "target": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": -5000,
+                    "y": -1530,
+                    "z": -1800
+                  }
+                }
+              ]
+            }
+          },
+          "actors": [
+            {
+              "id": "vault-water",
+              "character": "vault-water-anim",
+              "position": {
+                "curve": "smooth",
+                "keys": [
+                  {
+                    "frame": 0,
+                    "value": {
+                      "x": -5000,
+                      "y": -1430,
+                      "z": -1800
+                    }
+                  },
+                  {
+                    "frame": 130,
+                    "value": {
+                      "x": -5000,
+                      "y": -1950,
+                      "z": -1800
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "sounds": [
+            {
+              "frame": 0,
+              "id": 26906,
+              "position": {
+                "x": -5000,
+                "y": -1430,
+                "z": -1800
+              }
+            },
+            {
+              "frame": 35,
+              "id": 26906,
+              "position": {
+                "x": -5000,
+                "y": -1430,
+                "z": -1800
+              }
+            },
+            {
+              "frame": 70,
+              "id": 26906,
+              "position": {
+                "x": -5000,
+                "y": -1430,
+                "z": -1800
+              }
+            },
+            {
+              "frame": 105,
+              "id": 26906,
+              "position": {
+                "x": -5000,
+                "y": -1430,
+                "z": -1800
+              }
+            },
+            {
+              "frame": 135,
+              "id": 2054,
+              "position": {
+                "x": -5000,
+                "y": -1430,
+                "z": -1800
+              }
+            }
+          ]
+        },
+        {
+          "type": "end"
+        }
+      ]
+    },
+    {
+      "id": "tide-vault-capstan-2",
+      "steps": [
+        {
+          "type": "demo",
+          "frames": 160,
+          "camera": {
+            "eye": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": -4079,
+                    "y": -1060,
+                    "z": -818
+                  }
+                }
+              ]
+            },
+            "target": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": -5000,
+                    "y": -1530,
+                    "z": -1800
+                  }
+                }
+              ]
+            }
+          },
+          "actors": [
+            {
+              "id": "vault-water",
+              "character": "vault-water-anim",
+              "position": {
+                "curve": "smooth",
+                "keys": [
+                  {
+                    "frame": 0,
+                    "value": {
+                      "x": -5000,
+                      "y": -1950,
+                      "z": -1800
+                    }
+                  },
+                  {
+                    "frame": 130,
+                    "value": {
+                      "x": -5000,
+                      "y": -1430,
+                      "z": -1800
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "sounds": [
+            {
+              "frame": 0,
+              "id": 26906,
+              "position": {
+                "x": -5000,
+                "y": -1430,
+                "z": -1800
+              }
+            },
+            {
+              "frame": 35,
+              "id": 26906,
+              "position": {
+                "x": -5000,
+                "y": -1430,
+                "z": -1800
+              }
+            },
+            {
+              "frame": 70,
+              "id": 26906,
+              "position": {
+                "x": -5000,
+                "y": -1430,
+                "z": -1800
+              }
+            },
+            {
+              "frame": 105,
+              "id": 26906,
+              "position": {
+                "x": -5000,
+                "y": -1430,
+                "z": -1800
+              }
+            },
+            {
+              "frame": 135,
+              "id": 2054,
+              "position": {
+                "x": -5000,
+                "y": -1430,
+                "z": -1800
+              }
+            }
+          ]
+        },
+        {
+          "type": "demo",
+          "frames": 2,
+          "camera": {
+            "eye": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": -4079,
+                    "y": -1060,
+                    "z": -818
+                  }
+                }
+              ]
+            },
+            "target": {
+              "keys": [
+                {
+                  "frame": 0,
+                  "value": {
+                    "x": -5000,
+                    "y": -1530,
+                    "z": -1800
+                  }
+                }
+              ]
+            }
+          },
+          "actors": [
+            {
+              "id": "vault-water",
+              "character": "vault-water-anim",
+              "position": {
+                "curve": "smooth",
+                "keys": [
+                  {
+                    "frame": 0,
+                    "value": {
+                      "x": -5000,
+                      "y": -1950,
+                      "z": -1800
+                    }
+                  },
+                  {
+                    "frame": 1,
+                    "value": {
+                      "x": -5000,
+                      "y": -1950,
+                      "z": -1800
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "end",
+          "then": [
+            {
+              "action": "flag",
+              "id": "vault.flood",
+              "value": true
+            }
+          ]
+        }
+      ]
     }
   ]
 }

@@ -68,6 +68,10 @@ inline constexpr uint8_t kRecordMapPin = 29;
 inline constexpr uint8_t kRecordHeatTunic = 30;
 // Tingle's shop upgrades (travel_tingle_rules.h): key 0, value the Upgrade bits
 inline constexpr uint8_t kRecordTingleShop = 31;
+// 32..39 left for other branches.
+// Equipment (equipment.h): granted gear, the Hylian Shield / our tunics worn, merchant connections, unique merchant
+// purchases and auction rewards, potion recipes; keys in equipment.h
+inline constexpr uint8_t kRecordEquipment = 40;
 
 inline constexpr uint16_t kItemNotebook = 1;  // the story notebook
 
